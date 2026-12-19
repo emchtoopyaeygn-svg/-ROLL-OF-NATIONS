@@ -42,7 +42,7 @@ jobs:
           EOF
           test -x "$JAVA_DIR/bin/java"
           test -x "$ANDROID_HOME/platform-tools/adb"
-          yes | "$ANDROID_HOME/cmdline-tools/cmdline-tools/bin/sdkmanager" --licenses >/dev/null
+          yes | "$ANDROID_HOME/cmdline-tools/cmdline-tools/bin/sdkmanager" --licenses >/dev/null || true
           "$ANDROID_HOME/cmdline-tools/cmdline-tools/bin/sdkmanager" "platform-tools" "platforms;android-34" "build-tools;34.0.0"
       - name: Import project
         run: godot --headless --editor --path godot --quit
