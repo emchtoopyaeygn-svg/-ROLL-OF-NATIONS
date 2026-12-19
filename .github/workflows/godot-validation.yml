@@ -1,0 +1,25 @@
+name: Godot project validation
+on:
+  push:
+    branches:
+      - godot/android-migration
+    paths:
+      - "godot/**"
+      - ".github/workflows/godot-validation.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  validate:
+    runs-on: ubuntu-latest
+    container:
+      image: barichello/godot-ci:4.4.1
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+      - name: Import and parse project
+        run: godot --headless --editor --path godot --quit
+      - name: Launch smoke test
+        run: godot --headless --path godot --quit-after 5
