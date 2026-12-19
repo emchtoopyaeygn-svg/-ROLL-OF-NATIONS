@@ -1,0 +1,47 @@
+name: ROLL OF NATIONS Android APK
+
+on:
+  workflow_dispatch:
+  push:
+    branches:
+      - ci/android-apk-build
+    paths:
+      - "ROLL_OF_NATIONS_Starter_Project_v0.23_Playable_Unity_Project.zip"
+      - ".github/workflows/android-apk.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  build-android-apk:
+    name: Build Android APK
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Extract Unity project archive
+        shell: bash
+        run: |
+          unzip -q "ROLL_OF_NATIONS_Starter_Project_v0.23_Playable_Unity_Project.zip" -d extracted
+          test -d "extracted/ROLL_OF_NATIONS_Starter_Project/UnityProject"
+          echo "Unity project archive extracted."
+
+      - name: Build Android APK with Unity
+        uses: game-ci/unity-builder@v4
+        env:
+          UNITY_LICENSE: ${{ secrets.UNITY_LICENSE }}
+        with:
+          projectPath: extracted/ROLL_OF_NATIONS_Starter_Project/UnityProject
+          unityVersion: 2022.3.62f1
+          targetPlatform: Android
+          buildMethod: RollOfNations.Unity.Editor.BuildScript.BuildAndroidApk
+          customParameters: -ronOutput Build/Android/ROLL_OF_NATIONS_v0.23.apk
+
+      - name: Upload APK artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: ROLL-OF-NATIONS-v0.23-Android-APK
+          path: extracted/ROLL_OF_NATIONS_Starter_Project/UnityProject/Build/Android/ROLL_OF_NATIONS_v0.23.apk
+          if-no-files-found: error
+          retention-days: 14
