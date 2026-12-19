@@ -1,0 +1,63 @@
+name: Inspect ROLL OF NATIONS project
+on:
+  push:
+    branches:
+      - godot/android-migration
+    paths:
+      - "ROLL_OF_NATIONS_Starter_Project_v0.23_Playable_Unity_Project.zip"
+      - ".github/workflows/inspect-project.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  inspect:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Extract project and create inventory
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p extracted report
+          unzip -q ROLL_OF_NATIONS_Starter_Project_v0.23_Playable_Unity_Project.zip -d extracted
+          ROOT="extracted/ROLL_OF_NATIONS_Starter_Project/UnityProject"
+          if [ ! -d "$ROOT" ]; then
+            echo "Expected Unity project folder not found." | tee report/project-inventory.txt
+            find extracted -maxdepth 4 -type f -print >> report/project-inventory.txt
+            exit 1
+          fi
+          {
+            echo "ROLL OF NATIONS v0.23 project inventory"
+            echo "======================================"
+            echo
+            echo "Top-level folders:"
+            find "$ROOT" -mindepth 1 -maxdepth 1 -type d -printf '%f\n' | sort
+            echo
+            echo "Project files:"
+            find "$ROOT" -type f -printf '%P\n' | sort
+            echo
+            echo "Unity scenes, prefabs, scripts and assets:"
+            find "$ROOT" -type f \( -name '*.unity' -o -name '*.prefab' -o -name '*.cs' -o -name '*.asset' -o -name '*.asmdef' \) -printf '%P\n' | sort
+            echo
+            echo "C# source contents:"
+            while IFS= read -r f; do
+              echo
+              echo "----- $f -----"
+              sed -n '1,260p' "$f"
+            done < <(find "$ROOT" -type f -name '*.cs' | sort)
+          } > report/project-inventory.txt
+          cp -a "$ROOT" report/UnityProject
+          cd report
+          zip -qr ../roll-of-nations-project-inspection.zip .
+
+      - name: Upload inspection report and source project
+        uses: actions/upload-artifact@v4
+        with:
+          name: roll-of-nations-project-inspection
+          path: roll-of-nations-project-inspection.zip
+          if-no-files-found: error
+          retention-days: 7
