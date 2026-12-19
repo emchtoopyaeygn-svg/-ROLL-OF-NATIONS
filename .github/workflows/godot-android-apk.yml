@@ -53,6 +53,10 @@ jobs:
         run: |
           mkdir -p "$HOME/.android"
           keytool -genkeypair -v -keystore "$HOME/.android/debug.keystore" -storepass android -alias androiddebugkey -keypass android -dname "CN=Android Debug,O=Android,C=US" -keyalg RSA -keysize 2048 -validity 10000
+          sed -i "s|keystore/debug=\"\"|keystore/debug=\"$HOME/.android/debug.keystore\"|" godot/export_presets.cfg
+          cat "$HOME/.config/godot/editor_settings-4.4.tres"
+          ls -la "$ANDROID_HOME" "$ANDROID_HOME/platform-tools" "$ANDROID_HOME/platforms" "$ANDROID_HOME/build-tools"
+          find "$HOME/.local/share/godot/export_templates/4.4.1.stable" -maxdepth 1 -type f -printf '%f %s bytes\n' | sort
       - name: Export Android APK
         run: |
           mkdir -p godot/build
