@@ -1,0 +1,42 @@
+name: Build ROLL OF NATIONS Android APK
+on:
+  push:
+    branches:
+      - godot/android-migration
+    paths:
+      - "godot/**"
+      - ".github/workflows/godot-android-apk.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  android-apk:
+    runs-on: ubuntu-latest
+    container:
+      image: barichello/godot-ci:4.4.1
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+      - name: Import project
+        run: godot --headless --editor --path godot --quit
+      - name: Create temporary Android debug keystore
+        run: |
+          mkdir -p "$RUNNER_TEMP"
+          keytool -genkeypair -v -keystore "$RUNNER_TEMP/ron-debug.keystore" -storepass android -alias androiddebugkey -keypass android -dname "CN=Android Debug,O=Android,C=US" -keyalg RSA -keysize 2048 -validity 10000
+      - name: Export Android APK
+        env:
+          GODOT_ANDROID_KEYSTORE_DEBUG_PATH: ${{ runner.temp }}/ron-debug.keystore
+          GODOT_ANDROID_KEYSTORE_DEBUG_USER: androiddebugkey
+          GODOT_ANDROID_KEYSTORE_DEBUG_PASSWORD: android
+        run: |
+          mkdir -p godot/build
+          godot --headless --path godot --export-debug Android godot/build/ROLL_OF_NATIONS_v0.1-debug.apk
+      - name: Upload Android APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: ROLL_OF_NATIONS-v0.1-Android-APK
+          path: godot/build/ROLL_OF_NATIONS_v0.1-debug.apk
+          if-no-files-found: error
+          retention-days: 7
