@@ -42,6 +42,8 @@ jobs:
           EOF
           test -x "$JAVA_DIR/bin/java"
           test -x "$ANDROID_HOME/platform-tools/adb"
+          yes | "$ANDROID_HOME/cmdline-tools/cmdline-tools/bin/sdkmanager" --licenses >/dev/null
+          "$ANDROID_HOME/cmdline-tools/cmdline-tools/bin/sdkmanager" "platform-tools" "platforms;android-34" "build-tools;34.0.0"
       - name: Import project
         run: godot --headless --editor --path godot --quit
       - name: Create temporary Android debug keystore
@@ -55,7 +57,7 @@ jobs:
           GODOT_ANDROID_KEYSTORE_DEBUG_PASSWORD: android
         run: |
           mkdir -p godot/build
-          godot --headless --path godot --export-debug Android godot/build/ROLL_OF_NATIONS_v0.1-debug.apk
+          godot --headless --verbose --path godot --export-debug Android godot/build/ROLL_OF_NATIONS_v0.1-debug.apk 2>&1 | tee "$RUNNER_TEMP/godot-export.log"
       - name: Upload Android APK
         uses: actions/upload-artifact@v4
         with:
