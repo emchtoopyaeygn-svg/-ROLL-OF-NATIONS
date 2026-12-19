@@ -39,6 +39,9 @@ jobs:
           [resource]
           export/android/android_sdk_path = "$ANDROID_HOME"
           export/android/java_sdk_path = "$JAVA_DIR"
+          export/android/debug_keystore = "$HOME/.android/debug.keystore"
+          export/android/debug_keystore_user = "androiddebugkey"
+          export/android/debug_keystore_pass = "android"
           EOF
           test -x "$JAVA_DIR/bin/java"
           test -x "$ANDROID_HOME/platform-tools/adb"
@@ -48,13 +51,9 @@ jobs:
         run: godot --headless --editor --path godot --quit
       - name: Create temporary Android debug keystore
         run: |
-          mkdir -p "$RUNNER_TEMP"
-          keytool -genkeypair -v -keystore "$RUNNER_TEMP/ron-debug.keystore" -storepass android -alias androiddebugkey -keypass android -dname "CN=Android Debug,O=Android,C=US" -keyalg RSA -keysize 2048 -validity 10000
+          mkdir -p "$HOME/.android"
+          keytool -genkeypair -v -keystore "$HOME/.android/debug.keystore" -storepass android -alias androiddebugkey -keypass android -dname "CN=Android Debug,O=Android,C=US" -keyalg RSA -keysize 2048 -validity 10000
       - name: Export Android APK
-        env:
-          GODOT_ANDROID_KEYSTORE_DEBUG_PATH: ${{ runner.temp }}/ron-debug.keystore
-          GODOT_ANDROID_KEYSTORE_DEBUG_USER: androiddebugkey
-          GODOT_ANDROID_KEYSTORE_DEBUG_PASSWORD: android
         run: |
           mkdir -p godot/build
           godot --headless --verbose --path godot --export-debug Android godot/build/ROLL_OF_NATIONS_v0.1-debug.apk 2>&1 | tee "$RUNNER_TEMP/godot-export.log"
