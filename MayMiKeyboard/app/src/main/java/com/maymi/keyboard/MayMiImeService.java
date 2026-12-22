@@ -27,14 +27,12 @@ import org.json.JSONObject;
 import com.google.mlkit.common.MlKitException;
 import com.google.mlkit.common.model.DownloadConditions;
 import com.google.mlkit.common.model.RemoteModelManager;
-import com.google.mlkit.vision.digitalink.DigitalInkRecognition;
-import com.google.mlkit.vision.digitalink.DigitalInkRecognitionModel;
-import com.google.mlkit.vision.digitalink.DigitalInkRecognitionModelIdentifier;
-import com.google.mlkit.vision.digitalink.DigitalInkRecognizer;
-import com.google.mlkit.vision.digitalink.DigitalInkRecognizerOptions;
-import com.google.mlkit.vision.digitalink.Ink;
-import com.google.mlkit.vision.digitalink.RecognitionCandidate;
-import com.google.mlkit.vision.digitalink.RecognitionResult;
+import com.google.mlkit.vision.digitalink.recognition.DigitalInkRecognition;
+import com.google.mlkit.vision.digitalink.recognition.DigitalInkRecognitionModel;
+import com.google.mlkit.vision.digitalink.recognition.DigitalInkRecognitionModelIdentifier;
+import com.google.mlkit.vision.digitalink.recognition.DigitalInkRecognizer;
+import com.google.mlkit.vision.digitalink.recognition.DigitalInkRecognizerOptions;
+import com.google.mlkit.vision.digitalink.recognition.Ink;
 
 public class MayMiImeService extends InputMethodService {
     private boolean english=false, symbols=false, shift=false;
@@ -442,7 +440,7 @@ public class MayMiImeService extends InputMethodService {
         handwritingRecognizer.recognize(ink)
             .addOnSuccessListener(result->{
                 List<String> words=new ArrayList<>();
-                for(RecognitionCandidate candidate:result.getCandidates()){
+                for(var candidate:result.getCandidates()){
                     String value=candidate.getText();
                     if(value!=null && !value.trim().isEmpty() && !words.contains(value))
                         words.add(value);
