@@ -1,22 +1,30 @@
 # MayMi Keyboard — Handwriting Recognition Implementation Plan
 
 ## Goal
-Add an optional handwriting input mode to the existing Android IME without removing or changing the current Myanmar/English key layouts. The mode is intended to support Myanmar, English, and Pali, work offline after installation, and return editable Unicode text with candidate alternatives.
+Provide an optional handwriting input mode for Myanmar, English, and Pali without removing or changing the existing keyboard layouts. The target behavior is editable Unicode output, multiple candidates, offline use after model download, and no automatic submission.
 
-## Current repository inspection (2026-12-22)
-- The current IME is a Java `InputMethodService` in `app/src/main/java/com/maymi/keyboard/MayMiImeService.java`.
-- The current keyboard has Myanmar and English layouts, a candidate strip, and a Pali word list loader.
-- There is no handwriting canvas, stroke capture component, handwriting model, or ONNX/TFLite inference dependency in the current app.
-- The existing build workflow downloads word lists and builds a debug APK; it does not train or package a handwriting model.
-- Do not describe handwriting recognition as implemented until an actual model is integrated and device-tested.
+## Current implementation audit (2026-12-22)
 
-## Proposed architecture
+The source already contains a first handwriting-input implementation; this is not merely a future plan:
+
+- `HandwritingCanvasView.java` captures ordered touch strokes with timestamps, draws the ink trail, and supports undo and clear.
+- `MayMiImeService.java` provides a separate handwriting panel, language selectors, recognition action, and up to four selectable candidates.
+- Google ML Kit Digital Ink Recognition is declared in `app/build.gradle` and used through `RemoteModelManager`, `DigitalInkRecognizer`, and `Ink`.
+- Myanmar uses the ML Kit `my` model tag; English uses `en-US`.
+- Pali currently reuses the Myanmar (`my`) recognition model and ranks its returned candidates against the local Pali word list. This is a vocabulary-based ranking aid, **not a dedicated Pali handwriting model**.
+- The code requests model download through ML Kit and keeps the previous recognizer active until a newly created recognizer is ready. If the download fails and the previous recognizer matches the selected model tag, the UI reports that it can continue with the previous model.
+- This is not a MayMi-controlled signed model updater. The current source does not implement its own model manifest, cryptographic hash/signature verification, version pinning, staged model files, persistent last-known-good archive, or guaranteed rollback. Do not claim those protections.
+- The source has not been physically tested on the target Redmi/HyperOS device. Automated source checks do not establish handwriting quality, model availability for every locale, or fully offline operation on that phone.
+- The current implementation should therefore be described as an **integrated prototype**, not a production-verified handwriting system.
+
+## Architecture and behavior
+
 1. **IME handwriting surface** — optional mode opened from a dedicated control. Keep the normal keyboard available as a one-tap return path.
-2. **Stroke capture** — capture ordered touch points (x, y, time, pointer/stroke boundaries), render a high-contrast ink trail, and provide clear, undo, erase, and insert controls.
-3. **Recognition adapter** — a small Java interface that accepts a normalized handwriting image and/or stroke sequence and returns ranked Unicode candidates with confidence values.
+2. **Stroke capture** — capture ordered touch points (x, y, time, pointer/stroke boundaries), render a high-contrast ink trail, and provide clear, undo, and insert controls.
+3. **Recognition adapter** — keep model-specific APIs behind a small adapter that accepts strokes and returns ranked Unicode candidates.
 4. **Language-aware decoding** — separate Myanmar, English, and Pali candidate vocabularies/decoders. Do not silently rewrite uncertain text.
 5. **Unicode validation** — validate Myanmar code-point sequences, combining marks, and stacked consonants; keep ဥ (U+1025), ဉ (U+1009), and ဦ (U+1026) distinct.
-6. **Offline inference** — package a suitably small, legally reusable ONNX or TensorFlow Lite model in the APK; no network request during recognition.
+6. **Offline inference** — confirm that each selected model is present and recognition succeeds with connectivity disabled. Do not infer offline support merely from a download API call.
 7. **Feedback loop** — let users choose/correct candidates. Only save opt-in, local corrections; do not upload handwriting or personal text.
 
 ## Dataset and model research
@@ -42,9 +50,9 @@ Add an optional handwriting input mode to the existing Android IME without remov
   - https://huggingface.co/lawun330/burmese-char-online-hwr
 
 ## Language coverage strategy
-- **English**: select a small offline handwriting model with a clear redistribution license and Android-compatible runtime.
+- **English**: verify the selected offline handwriting model on-device, including cursive and print-like writing.
 - **Myanmar**: prioritize line/word-level handwritten recognition trained or fine-tuned on human-written Myanmar samples. Synthetic printed OCR data alone is insufficient.
-- **Pali**: begin with Myanmar-script Pali vocabulary and common conjunct coverage, then add genuinely handwritten Pali samples. Do not assume a Burmese model automatically handles all Pali clusters.
+- **Pali**: the current prototype reuses the Myanmar model with Pali lexicon ranking. A dedicated Pali model or validated Pali-specific recognition data is still needed for stronger Pali support.
 - Use a shared input canvas, but allow separate language modes and decoders.
 
 ## Acceptance tests before release
@@ -57,15 +65,16 @@ Add an optional handwriting input mode to the existing Android IME without remov
 - Do not claim a target accuracy until it is measured on a held-out test set and then verified on-device.
 
 ## Immediate next engineering steps
-1. Inspect model artifacts, vocabulary/classes, preprocessing, and licenses for the candidate Myanmar handwriting models.
-2. Select or train a recognizer that handles continuous handwriting, not just isolated characters or printed OCR.
-3. Implement the handwriting canvas and stroke-normalization pipeline behind a separate IME mode.
-4. Integrate the model adapter and language-specific candidate ranking.
-5. Add automated Unicode and regression tests, then build and test on an Android device.
+1. Add automated tests for handwriting language selection, empty-stroke handling, candidate limits, and lifecycle changes.
+2. Verify model identifiers and download behavior for Myanmar and English; test Pali ranking separately from recognition.
+3. Add a genuine model-update integrity and rollback design only if the upstream provider exposes verifiable model versions/artifacts; otherwise keep updates provider-managed and document that limitation.
+4. Implement Unicode regression tests for the required Myanmar and Pali character groups.
+5. Run offline and device tests before calling the feature complete.
 
 ## Safety and scope
 - Preserve the existing keyboard layouts and Pali features.
 - Do not edit the separate Unity game project.
-- No paid services or online recognition dependency.
+- No paid services or online recognition dependency during recognition.
 - No user handwriting/text uploads by default.
 - No claim of completed recognition until the model, APK build, and on-device tests are verified.
+- APK creation remains prohibited until the user explicitly authorizes it.
