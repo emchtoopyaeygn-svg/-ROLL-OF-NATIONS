@@ -58,7 +58,7 @@ public class MayMiImeService extends InputMethodService {
         return true;
     }
     private boolean english=false, symbols=false, shift=false, paliMode=false, myanglishMode=false;
-    private MyanglishDictionary myanglishDictionary;
+    private MyanglishDictionary myanglishDictionary;\n    private MyanmarSpellChecker myanmarSpellChecker;\n    private boolean autoCorrectEnabled=true;\n    private String lastAutoCorrectOriginal=\"\",lastAutoCorrectCorrected=\"\";
     private PaliPhrasePredictor paliPhrasePredictor;
     private SharedPreferences keyboardPrefs;
     private SharedPreferences.OnSharedPreferenceChangeListener preferenceListener;
@@ -157,7 +157,7 @@ public class MayMiImeService extends InputMethodService {
         super.onCreate();
         activeInstance=this;
         dictionaryDb=new OfflineDictionaryDb(this);
-        myanglishDictionary=new MyanglishDictionary(this,()->handler.post(()->{if(!serviceDestroyed)refreshCandidates();}));
+        myanglishDictionary=new MyanglishDictionary(this,()->handler.post(()->{if(!serviceDestroyed)refreshCandidates();}));\n        myanmarSpellChecker=new MyanmarSpellChecker(this,()->handler.post(()->{\n            if(serviceDestroyed)return;\n            for(String word:myanmarSpellChecker.getOfficialWords())if(!myanmarWords.contains(word))myanmarWords.add(0,word);\n            refreshCandidates();\n        }));
         paliPhrasePredictor=new PaliPhrasePredictor(this);
         keyboardPrefs=getSharedPreferences("maymi_keyboard_settings",MODE_PRIVATE);
         applyKeyboardPreferences();
@@ -370,7 +370,7 @@ public class MayMiImeService extends InputMethodService {
         v.setOnClickListener(w->action.run());
     }
     private void cycleInputMode(){
-        if(myanglishMode&&!typedBuffer.isEmpty()){
+        if(!lastAutoCorrectCorrected.isEmpty()&&lastAutoCorrectCorrected.equals(typedBuffer)){\n            CharSequence before=ic.getTextBeforeCursor(128,0);\n            if(MyanmarCandidateReplacement.matchesTypedSuffix(before,lastAutoCorrectCorrected)){\n                deleteBeforeCodePoints(ic,lastAutoCorrectCorrected.codePointCount(0,lastAutoCorrectCorrected.length()));\n                ic.commitText(lastAutoCorrectOriginal,1);typedBuffer=lastAutoCorrectOriginal;\n            }\n            lastAutoCorrectOriginal=\"\";lastAutoCorrectCorrected=\"\";refreshCandidates();return;\n        }\n        if(myanglishMode&&!typedBuffer.isEmpty()){
             InputConnection ic=getCurrentInputConnection();
             if(ic!=null)ic.finishComposingText();
         }
@@ -1203,6 +1203,15 @@ public class MayMiImeService extends InputMethodService {
     private void typeText(String value){
         InputConnection ic=getCurrentInputConnection();if(ic==null)return;
         playKeySound(" ".equals(value)?AudioManager.FX_KEYPRESS_SPACEBAR:AudioManager.FX_KEYPRESS_STANDARD);
+        if(!english&&!myanglishMode&&autoCorrectEnabled
+                &&(" ".equals(value)||"၊".equals(value)||"။".equals(value))){
+            applyMyanmarAutoCorrection(ic);
+        }
+        if(!english&&!myanglishMode&&!value.trim().isEmpty()){
+            String safe=MyanmarSpellChecker.normalizeAndValidate(value);
+            if(safe.isEmpty())return;
+            value=safe;
+        }
         if(myanglishMode){
             if(value.matches("[A-Za-z]+")){
                 typedBuffer+=value.toLowerCase(java.util.Locale.ROOT);
@@ -1231,6 +1240,20 @@ public class MayMiImeService extends InputMethodService {
         typedBuffer=MyanmarTextBuffer.keepLastCodePoints(typedBuffer,40);
         refreshCandidates();
     }
+    private void applyMyanmarAutoCorrection(InputConnection ic){
+        if(myanmarSpellChecker==null||typedBuffer.isEmpty())return;
+        String original=MyanmarSpellChecker.normalizeWord(typedBuffer);
+        String corrected=myanmarSpellChecker.correct(original);
+        if(corrected==null||corrected.equals(original))return;
+        CharSequence before=ic.getTextBeforeCursor(128,0);
+        if(!MyanmarCandidateReplacement.matchesTypedSuffix(before,typedBuffer))return;
+        deleteBeforeCodePoints(ic,typedBuffer.codePointCount(0,typedBuffer.length()));
+        ic.commitText(corrected,1);
+        typedBuffer=corrected;
+        lastAutoCorrectOriginal=original;
+        lastAutoCorrectCorrected=corrected;
+    }
+
     private void finishWith(String value){typeText(value);}
     private void backspace(){
         InputConnection ic=getCurrentInputConnection();if(ic==null)return;
@@ -1402,6 +1425,10 @@ public class MayMiImeService extends InputMethodService {
             return;
         }
 
+        // Exact official orthography correction always occupies the primary slot.
+        String orthographyCorrection=(!english&&!myanglishMode&&myanmarSpellChecker!=null)
+                ?myanmarSpellChecker.correct(typedBuffer):null;
+        if(orthographyCorrection!=null)found.add(orthographyCorrection);
         // The visible key layout here is the Myanmar keyboard.
         // Pali mode belongs to the handwriting panel and must not leak
         // into Myanmar keyboard suggestions after returning from handwriting.
@@ -1469,8 +1496,12 @@ public class MayMiImeService extends InputMethodService {
         for(int i=0;i<display.size();i++){
             String word=display.get(i);
             boolean primary=myanglishMode?i==(display.size()==1?0:1):i==display.size()/2;
-            TextView t=new TextView(this);t.setText(word);t.setTextSize(13);
+            TextView t=new TextView(this);
+            boolean orthographyMatch=!myanglishMode&&myanmarSpellChecker!=null
+                    &&word.equals(myanmarSpellChecker.correct(typedBuffer));
+            t.setText((orthographyMatch?"✓ ":"")+word);t.setTextSize(13);
             t.setTextColor(primary?Color.WHITE:ink);
+            if(orthographyMatch)t.setBackground(round(Color.rgb(65,91,76),dp(7)));
             t.setGravity(Gravity.CENTER);t.setSingleLine(true);t.setEllipsize(android.text.TextUtils.TruncateAt.END);
             t.setPadding(dp(6),0,dp(6),0);
             int surface=primary?(bg==Color.rgb(209,211,217)?Color.rgb(88,101,164):Color.rgb(68,74,105)):functionBg;
