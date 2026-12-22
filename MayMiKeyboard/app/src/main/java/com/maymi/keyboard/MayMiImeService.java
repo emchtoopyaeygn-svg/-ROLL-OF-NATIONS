@@ -977,18 +977,19 @@ public class MayMiImeService extends InputMethodService {
         int requestId=dictionaryRequestSequence.incrementAndGet();
         candidates.removeAllViews();
         List<String> found=new ArrayList<>();
-        if(typedBuffer.isEmpty())found.addAll(Arrays.asList(COMMON));
-        else{
-            // The visible key layout here is the Myanmar keyboard.
-            // Pali mode belongs to the handwriting panel and must not leak
-            // into Myanmar keyboard suggestions after returning from handwriting.
-            addPrefixMatches(myanmarWords,myanmarLoaded,typedBuffer,found,3);
-            for(String word:WORDS){
-                if(found.size()>=3)break;
-                if(!word.equals(typedBuffer)&&(word.startsWith(typedBuffer)||word.contains(typedBuffer))&&!found.contains(word))found.add(word);
-            }
-            if(found.isEmpty())found.add(typedBuffer);
+        // Keep the suggestion strip empty until the user starts typing.
+        // Never show the fixed COMMON words as idle/default suggestions.
+        if(typedBuffer.isEmpty())return;
+
+        // The visible key layout here is the Myanmar keyboard.
+        // Pali mode belongs to the handwriting panel and must not leak
+        // into Myanmar keyboard suggestions after returning from handwriting.
+        addPrefixMatches(myanmarWords,myanmarLoaded,typedBuffer,found,3);
+        for(String word:WORDS){
+            if(found.size()>=3)break;
+            if(!word.equals(typedBuffer)&&(word.startsWith(typedBuffer)||word.contains(typedBuffer))&&!found.contains(word))found.add(word);
         }
+        if(found.isEmpty())found.add(typedBuffer);
         renderCandidateWords(found);
         requestMyanmarDictionarySuggestions(typedBuffer,found,requestId);
     }
