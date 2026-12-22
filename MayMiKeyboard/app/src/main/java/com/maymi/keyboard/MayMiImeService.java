@@ -8,6 +8,7 @@ import android.view.MotionEvent;
 import android.view.inputmethod.InputConnection;
 import android.widget.LinearLayout;
 import android.widget.TextView;
+import android.widget.ImageView;
 import android.widget.PopupWindow;
 import android.widget.HorizontalScrollView;
 import android.graphics.Color;
@@ -74,9 +75,9 @@ public class MayMiImeService extends InputMethodService {
     private TextView handwritingStatus;
     private SpeechRecognizer speechRecognizer;
     private boolean voiceListening=false;
-    private final int bg=Color.rgb(18,19,24), keyBg=Color.rgb(38,40,47),
-        functionBg=Color.rgb(54,57,66), ink=Color.WHITE, muted=Color.rgb(190,194,205),
-        accent=Color.rgb(151,169,255);
+    private final int bg=Color.rgb(22,25,32), keyBg=Color.rgb(43,48,59),
+        functionBg=Color.rgb(57,65,79), ink=Color.WHITE, muted=Color.rgb(198,205,218),
+        accent=Color.rgb(171,181,255);
 
     // Frozen/Zawgyi-Old inspired QWERTY map. Values are Unicode, not Zawgyi bytes.
     // All 33 Myanmar basic consonants are directly accessible on the main page.
@@ -152,8 +153,8 @@ public class MayMiImeService extends InputMethodService {
         top.addView(brand,new LinearLayout.LayoutParams(0,dp(30),1));
         addFunction(top,symbols?"ABC":"123",()->{symbols=!symbols;shift=false;rebuild();},.65f);
         addFunction(top,"ပါဠ်ဆင့်",()->showPaliPanel(),1.0f);
-        addFunction(top,"✍",()->{handwriting=true;rebuild();},.65f);
-        addFunction(top,"🎙",this::startVoiceTyping,.65f);
+        addFunction(top,"✍ လက်ရေး",()->{handwriting=true;rebuild();},1.05f);
+        addVoiceFunction(top);
         addFunction(top,"⚙",()->{
             try{startActivity(new android.content.Intent(this,MainActivity.class).addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK));}
             catch(Exception ignored){}
@@ -174,6 +175,19 @@ public class MayMiImeService extends InputMethodService {
         addBottom(bottom,"⌫",.85f,this::backspace);
         addBottom(bottom,"↵",.85f,this::enterAction);
         panel.addView(bottom,new LinearLayout.LayoutParams(-1,dp(43)));
+    }
+    private void addVoiceFunction(LinearLayout row){
+        ImageView mic=new ImageView(this);
+        mic.setImageResource(android.R.drawable.ic_btn_speak_now);
+        mic.setColorFilter(ink);
+        mic.setScaleType(ImageView.ScaleType.CENTER_INSIDE);
+        mic.setPadding(dp(9),dp(4),dp(9),dp(4));
+        mic.setBackground(round(functionBg,dp(9)));
+        mic.setContentDescription("အသံဖြင့် စာရိုက်ရန်");
+        LinearLayout.LayoutParams p=new LinearLayout.LayoutParams(0,dp(34),.72f);
+        p.setMargins(dp(2),dp(1),dp(2),dp(1));
+        row.addView(mic,p);
+        mic.setOnClickListener(v->startVoiceTyping());
     }
     private void addFunction(LinearLayout row,String label,Runnable action,float weight){
         TextView v=key(label,true,label.length()>3?11:15); LinearLayout.LayoutParams p=new LinearLayout.LayoutParams(0,dp(29),weight);
@@ -258,7 +272,7 @@ public class MayMiImeService extends InputMethodService {
     }
     private GradientDrawable round(int color,int radius){
         GradientDrawable d=new GradientDrawable();d.setColor(color);d.setCornerRadius(radius);
-        d.setStroke(dp(1),Color.rgb(66,69,78));return d;
+        d.setStroke(dp(1),Color.rgb(82,91,108));return d;
     }
     private int dp(float n){return Math.round(n*getResources().getDisplayMetrics().density);}
     private void showPreview(View anchor,String value){
