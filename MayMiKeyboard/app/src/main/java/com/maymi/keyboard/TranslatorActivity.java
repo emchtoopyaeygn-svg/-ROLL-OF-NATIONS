@@ -230,7 +230,9 @@ public class TranslatorActivity extends Activity {
                             status.setText("ပုံထဲမှာ ဖတ်လို့ရတဲ့စာ မတွေ့ပါ။ ပိုကြည်လင်တဲ့ Screenshot စမ်းပါ။");
                         } else {
                             input.setText(text.toString());
-                            status.setText("စာသား ဖတ်ပြီးပါပြီ။ အခု ဘာသာပြန်နိုင်ပါပြီ။");
+                            myanmarToEnglish = false;
+                            direction.setText("English → မြန်မာ");
+                            status.setText("စာသား ဖတ်ပြီးပါပြီ။ English → မြန်မာ ဘာသာပြန်နိုင်ပါပြီ။");
                         }
                     })
                     .addOnFailureListener(error -> status.setText("ပုံဖတ်မရပါ။ နောက်တစ်ပုံ စမ်းကြည့်ပါ။"))
