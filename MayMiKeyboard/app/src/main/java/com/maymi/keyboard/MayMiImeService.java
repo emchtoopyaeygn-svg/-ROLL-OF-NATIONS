@@ -1214,7 +1214,7 @@ public class MayMiImeService extends InputMethodService {
     private void typeText(String value){
         InputConnection ic=getCurrentInputConnection();if(ic==null)return;
         playKeySound(" ".equals(value)?AudioManager.FX_KEYPRESS_SPACEBAR:AudioManager.FX_KEYPRESS_STANDARD);
-        if(!english&&!myanglishMode&&autoCorrectEnabled
+        if(!english&&!myanglishMode&&typedBuffer.endsWith("\\u1039")\n                &&(" ".equals(value)||"၊".equals(value)||"။".equals(value)))return;\n        if(!english&&!myanglishMode&&autoCorrectEnabled
                 &&(" ".equals(value)||"၊".equals(value)||"။".equals(value))){
             applyMyanmarAutoCorrection(ic,value);
         }
@@ -1269,6 +1269,17 @@ public class MayMiImeService extends InputMethodService {
     private void backspace(){
         InputConnection ic=getCurrentInputConnection();if(ic==null)return;
         playKeySound(AudioManager.FX_KEYPRESS_DELETE);
+        if(!lastAutoCorrectCorrected.isEmpty()){
+            String suffix=lastAutoCorrectCorrected+lastAutoCorrectTerminator;
+            CharSequence beforeCorrection=ic.getTextBeforeCursor(160,0);
+            if(MyanmarCandidateReplacement.matchesTypedSuffix(beforeCorrection,suffix)){
+                deleteBeforeCodePoints(ic,suffix.codePointCount(0,suffix.length()));
+                ic.commitText(lastAutoCorrectOriginal+lastAutoCorrectTerminator,1);
+                typedBuffer=lastAutoCorrectOriginal;
+            }
+            lastAutoCorrectOriginal="";lastAutoCorrectCorrected="";lastAutoCorrectTerminator="";
+            refreshCandidates();return;
+        }
         if(myanglishMode&&!typedBuffer.isEmpty()){
             int end=typedBuffer.offsetByCodePoints(typedBuffer.length(),-1);
             typedBuffer=typedBuffer.substring(0,end);
