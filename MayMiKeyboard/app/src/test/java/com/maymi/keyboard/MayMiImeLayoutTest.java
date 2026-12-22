@@ -1,0 +1,117 @@
+package com.maymi.keyboard;
+
+import static org.junit.Assert.*;
+
+import android.view.View;
+import android.view.ViewGroup;
+import android.widget.FrameLayout;
+import android.widget.LinearLayout;
+
+import org.junit.Test;
+import org.junit.runner.RunWith;
+import org.robolectric.Robolectric;
+import org.robolectric.RobolectricTestRunner;
+import org.robolectric.android.controller.ServiceController;
+import org.robolectric.RuntimeEnvironment;
+import org.robolectric.annotation.Config;
+
+@RunWith(RobolectricTestRunner.class)
+@Config(sdk = 35)
+public class MayMiImeLayoutTest {
+
+    @Test public void keyboardModesMeasureOnCompactAndLargeScreens() throws Exception {
+        verifyConfiguration("w360dp-h640dp", 360, 640);
+        verifyConfiguration("w412dp-h915dp", 412, 915);
+    }
+
+    private void verifyConfiguration(String qualifiers, int widthDp, int heightDp) throws Exception {
+        RuntimeEnvironment.setQualifiers(qualifiers);
+        ServiceController<MayMiImeService> controller =
+                Robolectric.buildService(MayMiImeService.class).create();
+        try {
+            MayMiImeService service = controller.get();
+            View root = service.onCreateInputView();
+            assertNotNull(root);
+
+            String[][] modes = {
+                    {"english", "false", "symbols", "false"},
+                    {"english", "true", "symbols", "false"},
+                    {"english", "false", "symbols", "true"}
+            };
+            for (String[] mode : modes) {
+                setBoolean(service, "english", Boolean.parseBoolean(mode[1]));
+                setBoolean(service, "symbols", Boolean.parseBoolean(mode[3]));
+                setBoolean(service, "shift", false);
+                invokeRebuild(service);
+                measureAndCheck(root, widthDp, heightDp);
+                LinearLayout panel = (LinearLayout) getField(service, "panel");
+                assertTrue("top bar must have four controls", ((LinearLayout) panel.getChildAt(0)).getChildCount() == 4);
+            }
+        } finally {
+            controller.destroy();
+        }
+    }
+
+    private void measureAndCheck(View root, int widthDp, int heightDp) {
+        float density = RuntimeEnvironment.getApplication().getResources().getDisplayMetrics().density;
+        int width = Math.round(widthDp * density);
+        int heightLimit = Math.round(heightDp * density);
+        root.measure(View.MeasureSpec.makeMeasureSpec(width, View.MeasureSpec.EXACTLY),
+                View.MeasureSpec.makeMeasureSpec(heightLimit, View.MeasureSpec.AT_MOST));
+        root.layout(0, 0, root.getMeasuredWidth(), root.getMeasuredHeight());
+        assertTrue("keyboard must not exceed the available screen height",
+                root.getMeasuredHeight() <= heightLimit);
+        assertTreeHasUsableBounds(root);
+        assertNoSiblingOverlap(root);
+    }
+
+    private void assertTreeHasUsableBounds(View view) {
+        if (view.getVisibility() != View.GONE) {
+            assertTrue("visible view has zero width: " + view.getClass().getSimpleName(), view.getMeasuredWidth() > 0);
+            assertTrue("visible view has zero height: " + view.getClass().getSimpleName(), view.getMeasuredHeight() > 0);
+        }
+        if (view instanceof ViewGroup) {
+            ViewGroup group = (ViewGroup) view;
+            for (int i = 0; i < group.getChildCount(); i++) assertTreeHasUsableBounds(group.getChildAt(i));
+        }
+    }
+
+    private void assertNoSiblingOverlap(View view) {
+        if (!(view instanceof ViewGroup)) return;
+        ViewGroup group = (ViewGroup) view;
+        boolean horizontal = group instanceof LinearLayout
+                && ((LinearLayout) group).getOrientation() == LinearLayout.HORIZONTAL;
+        boolean vertical = group instanceof LinearLayout
+                && ((LinearLayout) group).getOrientation() == LinearLayout.VERTICAL;
+        if (horizontal || vertical) {
+            int previousEnd = Integer.MIN_VALUE;
+            for (int i = 0; i < group.getChildCount(); i++) {
+                View child = group.getChildAt(i);
+                if (child.getVisibility() == View.GONE) continue;
+                int start = horizontal ? child.getLeft() : child.getTop();
+                int end = horizontal ? child.getRight() : child.getBottom();
+                if (previousEnd != Integer.MIN_VALUE) assertTrue("overlapping sibling views", start >= previousEnd);
+                previousEnd = end;
+            }
+        }
+        for (int i = 0; i < group.getChildCount(); i++) assertNoSiblingOverlap(group.getChildAt(i));
+    }
+
+    private static void setBoolean(Object target, String name, boolean value) throws Exception {
+        java.lang.reflect.Field field = target.getClass().getDeclaredField(name);
+        field.setAccessible(true);
+        field.setBoolean(target, value);
+    }
+
+    private static Object getField(Object target, String name) throws Exception {
+        java.lang.reflect.Field field = target.getClass().getDeclaredField(name);
+        field.setAccessible(true);
+        return field.get(target);
+    }
+
+    private static void invokeRebuild(Object target) throws Exception {
+        java.lang.reflect.Method method = target.getClass().getDeclaredMethod("rebuild");
+        method.setAccessible(true);
+        method.invoke(target);
+    }
+}
