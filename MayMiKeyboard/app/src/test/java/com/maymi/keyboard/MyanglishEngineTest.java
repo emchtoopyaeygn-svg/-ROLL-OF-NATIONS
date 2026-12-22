@@ -173,4 +173,21 @@ public class MyanglishEngineTest {
         assertEquals("How are you? Hello.", result.englishMeaning);
     }
 
+    @Test
+    public void rejectsExcessivelyLongUnspacedInputWithoutAttemptingSegmentation() {
+        StringBuilder input = new StringBuilder();
+        for (int i = 0; i < 513; i++) input.append('x');
+        MyanglishEngine.Result result = MyanglishEngine.interpretIncoming(input.toString());
+        assertFalse(result.supported);
+        assertNull(result.myanmar);
+        assertNull(result.englishMeaning);
+    }
+
+    @Test
+    public void stillSegmentsUnspacedInputAtTheSupportedLengthBoundary() {
+        MyanglishEngine.Result result = MyanglishEngine.interpretIncoming("naykaunglarmingalarpar");
+        assertTrue(result.supported);
+        assertEquals("နေကောင်းလား မင်္ဂလာပါ", result.myanmar);
+    }
+
 }
