@@ -78,6 +78,29 @@ public class MyanglishEngineTest {
     }
 
     @Test
+    public void recognizesMultiplePhrasesSeparatedBySentencePunctuation() {
+        MyanglishEngine.Result result = MyanglishEngine.interpretIncoming("nay kaung lar. mingalarpar!");
+        assertTrue(result.supported);
+        assertEquals("နေကောင်းလား မင်္ဂလာပါ", result.myanmar);
+    }
+
+    @Test
+    public void preservesOriginalInputForReview() {
+        String input = "  NAY KAUNG LAR!! ";
+        MyanglishEngine.Result result = MyanglishEngine.interpretIncoming(input);
+        assertTrue(result.supported);
+        assertEquals(input, result.original);
+        assertEquals("နေကောင်းလား", result.myanmar);
+    }
+
+    @Test
+    public void rejectsEmptyAndWhitespaceOnlyInput() {
+        assertFalse(MyanglishEngine.interpretIncoming("").supported);
+        assertFalse(MyanglishEngine.interpretIncoming("   ").supported);
+        assertFalse(MyanglishEngine.interpretIncoming(null).supported);
+    }
+
+    @Test
     public void rejectsUnknownMyanmarReply() {
         MyanglishEngine.Result result = MyanglishEngine.renderMyanmarReply("မသိသေးတဲ့စာသား");
         assertFalse(result.supported);
