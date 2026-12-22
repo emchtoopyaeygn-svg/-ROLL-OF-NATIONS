@@ -65,6 +65,8 @@ public class MayMiImeService extends InputMethodService {
     private String handwritingDownloadTag="";
     private DigitalInkRecognitionModel handwritingModel;
     private DigitalInkRecognizer handwritingRecognizer;
+    // Ignore recognition callbacks made stale by a language/mode/canvas change.
+    private final AtomicInteger handwritingRequestSequence=new AtomicInteger();
     private HandwritingCanvasView handwritingCanvas;
     private LinearLayout handwritingCandidateRow;
     private TextView handwritingStatus;
@@ -134,6 +136,7 @@ public class MayMiImeService extends InputMethodService {
     }
     @Override public void onFinishInputView(boolean finishingInput){
         // Stop held-key repetition and voice capture when the keyboard is dismissed.
+        handwritingRequestSequence.incrementAndGet();
         stopDeleteRepeat();
         stopVoiceTyping();
         super.onFinishInputView(finishingInput);
@@ -356,6 +359,7 @@ public class MayMiImeService extends InputMethodService {
         return "en-US".equals(handwritingLanguage) ? "en-US" : "my";
     }
     private void setHandwritingLanguage(String language){
+        handwritingRequestSequence.incrementAndGet();
         handwritingLanguage=language;
         rebuild();
     }
@@ -373,7 +377,7 @@ public class MayMiImeService extends InputMethodService {
         brand.setText("MayMi ✍");brand.setTextColor(accent);brand.setTextSize(15);
         brand.setTypeface(Typeface.DEFAULT_BOLD);
         header.addView(brand,new LinearLayout.LayoutParams(0,dp(34),1));
-        TextView back=handwritingModeButton("⌨",false,()->{handwriting=false;rebuild();});
+        TextView back=handwritingModeButton("⌨",false,()->{handwritingRequestSequence.incrementAndGet();handwriting=false;rebuild();});
         header.addView(back,new LinearLayout.LayoutParams(dp(48),dp(34)));
         panel.addView(header,new LinearLayout.LayoutParams(-1,dp(38)));
 
@@ -407,9 +411,11 @@ public class MayMiImeService extends InputMethodService {
         actions.setGravity(Gravity.CENTER);
         addBottom(actions,"ဖတ်ရန်",1.15f,this::recognizeHandwriting);
         addBottom(actions,"နောက်ပြန်",.95f,()->{
+            handwritingRequestSequence.incrementAndGet();
             if(handwritingCanvas!=null)handwritingCanvas.undo();
         });
         addBottom(actions,"ရှင်းရန်",.9f,()->{
+            handwritingRequestSequence.incrementAndGet();
             if(handwritingCanvas!=null)handwritingCanvas.clear();
             if(handwritingCandidateRow!=null)handwritingCandidateRow.removeAllViews();
         });
@@ -498,9 +504,13 @@ public class MayMiImeService extends InputMethodService {
             return;
         }
         setHandwritingStatus("လက်ရေးဖတ်နေပါတယ်…");
+        final int requestId=handwritingRequestSequence.incrementAndGet();
+        final String requestLanguage=handwritingModelLanguage();
         Ink ink=handwritingCanvas.getInk();
         handwritingRecognizer.recognize(ink)
             .addOnSuccessListener(result->{
+                if(requestId!=handwritingRequestSequence.get() || !handwriting
+                        || !requestLanguage.equals(handwritingModelLanguage()))return;
                 List<String> words=new ArrayList<>();
                 for(int candidateIndex=0;candidateIndex<result.getCandidates().size();candidateIndex++){
                     String value=result.getCandidates().get(candidateIndex).getText();
@@ -512,7 +522,11 @@ public class MayMiImeService extends InputMethodService {
                 }
                 showHandwritingCandidates(words);
             })
-            .addOnFailureListener(error->setHandwritingStatus("ဖတ်မရသေးပါ။ ပိုရှင်းအောင်ရေးပြီး ပြန်စမ်းပါ။"));
+            .addOnFailureListener(error->{
+                if(requestId==handwritingRequestSequence.get() && handwriting
+                        && requestLanguage.equals(handwritingModelLanguage()))
+                    setHandwritingStatus("ဖတ်မရသေးပါ။ ပိုရှင်းအောင်ရေးပြီး ပြန်စမ်းပါ။");
+            });
     }
     private void showHandwritingCandidates(List<String> words){
         if(handwritingCandidateRow==null)return;
@@ -666,6 +680,7 @@ public class MayMiImeService extends InputMethodService {
         }
     }
     @Override public void onDestroy(){
+        handwritingRequestSequence.incrementAndGet();
         stopDeleteRepeat();
         stopVoiceTyping();
         if(handwritingRecognizer!=null){handwritingRecognizer.close();handwritingRecognizer=null;}
