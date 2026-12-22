@@ -98,7 +98,11 @@ public final class HandwritingCanvasView extends View {
                 performClick();
                 return true;
             case MotionEvent.ACTION_CANCEL:
-                activeStroke=null;activePath=null;invalidate();return true;
+                // Discard the interrupted finger stroke, but preserve and re-recognize
+                // any earlier completed strokes that still form the current character.
+                activeStroke=null;activePath=null;invalidate();
+                if(!strokes.isEmpty() && onStrokeEnded!=null)onStrokeEnded.run();
+                return true;
         }
         return true;
     }
