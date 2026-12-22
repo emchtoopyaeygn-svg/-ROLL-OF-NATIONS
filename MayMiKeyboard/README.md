@@ -29,8 +29,14 @@ Myanmar/English Android IME prototype. This version adopts a Frozen Zawgyi-Old-i
 - The Ministry of Education / Department of Myanmar Nationalities' Languages' Myanmar Spelling (DMNL) app describes its source as the 2019 Myanmar literary dictionary / second-edition spelling material. The dictionary data has not yet been imported or independently verified in this project.
 - Full dictionary-backed automatic correction, sentence-aware correction, and a production-grade predictive model are NOT implemented yet. Do not claim official spelling compliance until the source data is lawfully obtained, integrated, and tested.
 - Pali quick insert covers common conjunct sequences; it is not a complete Pali/Sanskrit input engine.
-- Myanglish two-way transliteration/chat assistance is still a planned feature and is not implemented yet.
+- Myanglish currently has a small offline prototype for a limited set of common phrases and Pali formulae. It supports explicit incoming interpretation (Myanmar text plus fixed English meanings) and outgoing Myanglish for exact known Myanmar phrases only. Compact no-space input uses ambiguity-aware segmentation and rejects unknown/ambiguous text rather than guessing. This is NOT general sentence understanding, a complete transliterator, a live online dictionary, or a broad conversational translator. The engine currently uses a small hard-coded sample map; the larger Myanglish corpus has not been imported.
 - Needs device testing for vowel placement, long-press behavior, touch accuracy, and compatibility across apps on HyperOS.
 
 ## Build
 GitHub Actions workflow: **Build MayMi Keyboard APK**. Download artifact **MayMiKeyboard-debug**.
+
+## Current feature-branch notes
+- Offline dictionary lookups can be constrained to the exact language code (`my` or `pi`); the original overloads remain for backward compatibility.
+- Compact Myanglish segmentation uses a bounded dynamic-programming search and rejects inputs with multiple distinct complete readings.
+- Regression tests cover punctuation-separated phrases, preservation of original input, and empty input. These tests have been added to source but still require an actual CI/test run; no test pass is claimed for the latest commits.
+- No APK has been built or requested in this work session. The APK workflow must remain manual-only and must not be started without the user's explicit approval.
