@@ -38,8 +38,6 @@ public final class MyanglishEngine {
         add(new String[]{"thi tal", "thi de"}, "သိတယ်", "I know.");
         add(new String[]{"ba pyit nay tal", "bar pyit nay tal"}, "ဘာဖြစ်နေလဲ", "What's happening?");
         add(new String[]{"a ku bar lote nay tal"}, "အခုဘာလုပ်နေလဲ", "What are you doing now?");
-        add(new String[]{"ဘယ်သွားမလဲ"}, "ဘယ်သွားမလဲ", "Where are you going?");
-        add(new String[]{"ဘယ်မှာလဲ"}, "ဘယ်မှာလဲ", "Where is it?");
         add(new String[]{"ma thwa nae", "ma thwar nae"}, "မသွားနဲ့", "Don't go.");
         add(new String[]{"a yan kaung tal", "အရမ်းကောင်းတယ်"}, "အရမ်းကောင်းတယ်", "Very good.");
         add(new String[]{"kaung tal", "kaung de"}, "ကောင်းတယ်", "Good.");
@@ -53,7 +51,6 @@ public final class MyanglishEngine {
         add(new String[]{"thwa pyi", "thwar pyi"}, "သွားပြီ", "I'm leaving / gone.");
         add(new String[]{"pya tal", "pyaw tal"}, "ပြောတယ်", "Say / speak.");
         add(new String[]{"ma pyaw nae", "ma pyaw nae naw"}, "မပြောနဲ့", "Don't say it.");
-        add(new String[]{"kaung ka tal"}, "ကောင်းကာတယ်", "Unverified phrase; needs native-speaker review.");
         add(new String[]{"buddham saranam gacchami", "buddham saranam gachchami"}, "ဗုဒ္ဓံ သရဏံ ဂစ္ဆာမိ", "I go to the Buddha for refuge.");
         add(new String[]{"dhammam saranam gacchami", "dhammam saranam gachchami"}, "ဓမ္မံ သရဏံ ဂစ္ဆာမိ", "I go to the Dhamma for refuge.");
         add(new String[]{"sangham saranam gacchami", "sangham saranam gachchami"}, "သံဃံ သရဏံ ဂစ္ဆာမိ", "I go to the Sangha for refuge.");
@@ -87,9 +84,11 @@ public final class MyanglishEngine {
             return new Result(original, entry.myanmar, entry.english, null, true);
         }
 
-        // Multi-line / multi-sentence mode: only combine segments that are
-        // individually present in the reviewed offline phrase table.
-        String[] segments = key.split("\\s*(?:\\n|[။.!?]+)\\s*");
+        // Split the untouched source first so newlines and sentence punctuation
+        // remain available as boundaries. Every segment must be in the phrase
+        // table; unknown segments are never guessed.
+        String[] segments = (original == null) ? new String[0]
+                : original.trim().split("(?:[\\n\\r]+|(?<=[.!?။])\\s+)");
         if (segments.length > 1) {
             StringBuilder myanmar = new StringBuilder();
             StringBuilder english = new StringBuilder();
@@ -110,39 +109,3 @@ public final class MyanglishEngine {
         return Result.unsupported(original);
     }
 
-    public static Result renderMyanmarReply(String original) {
-        String roman = MYANMAR_TO_ROMAN.get(original == null ? "" : original.trim());
-        if (roman == null) return Result.unsupported(original);
-        return new Result(original, original, null, roman, true);
-    }
-
-    public static final class Result {
-        public final String original;
-        public final String myanmar;
-        public final String englishMeaning;
-        public final String myanglish;
-        public final boolean supported;
-
-        private Result(String original, String myanmar, String englishMeaning,
-                       String myanglish, boolean supported) {
-            this.original = original == null ? "" : original;
-            this.myanmar = myanmar;
-            this.englishMeaning = englishMeaning;
-            this.myanglish = myanglish;
-            this.supported = supported;
-        }
-
-        private static Result unsupported(String original) {
-            return new Result(original, null, null, null, false);
-        }
-    }
-
-    private static final class Entry {
-        final String myanmar;
-        final String english;
-        Entry(String myanmar, String english) {
-            this.myanmar = myanmar;
-            this.english = english;
-        }
-    }
-}
