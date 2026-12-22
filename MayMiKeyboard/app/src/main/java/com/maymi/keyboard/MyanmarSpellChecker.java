@@ -35,7 +35,7 @@ public final class MyanmarSpellChecker {
                     if(split<=0||split==line.length()-1)continue;
                     String wrong=normalizeWord(line.substring(0,split));
                     String right=normalizeWord(line.substring(split+1));
-                    if(!wrong.isEmpty()&&!right.isEmpty()&&!wrong.equals(right))map.put(wrong,right);
+                    if(!wrong.isEmpty()&&!right.isEmpty())map.put(wrong,right);
                 }
             }catch(Exception ignored){}
             corrections=Collections.unmodifiableMap(map);
@@ -51,7 +51,7 @@ public final class MyanmarSpellChecker {
     public boolean isLoaded(){return loaded;}
     public String correct(String word){
         if(word==null)return null;
-        return corrections.get(normalizeWord(word));
+        String normalized=normalizeWord(word);\n        String value=corrections.get(normalized);\n        return normalized.equals(value)?null:value;
     }
     public List<String> getOfficialWords(){return officialWords;}
     public List<String> suggestions(String word,int limit){
