@@ -352,11 +352,6 @@ public class TranslatorActivity extends Activity {
             status.setText(intent.getBooleanExtra("game_scan",false)?"ဂိမ်း Chat ကို ဖတ်ပြီးပါပြီ။ ဘာသာပြန်နေပါတယ်…":"စာသားရရှိပါပြီ။ ဘာသာပြန်နေပါတယ်…");
             main.post(this::translateText);
         }
-        if(sourceText!=null&&!sourceText.trim().isEmpty()){
-            input.setText(sourceText);
-            setDirectionForText(sourceText);
-            translateText();
-        }
         String action = intent.getAction();
         if(Intent.ACTION_PROCESS_TEXT.equals(action)) {
             CharSequence selected = intent.getCharSequenceExtra(Intent.EXTRA_PROCESS_TEXT);
