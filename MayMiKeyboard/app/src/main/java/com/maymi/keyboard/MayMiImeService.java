@@ -847,16 +847,13 @@ public class MayMiImeService extends InputMethodService {
         List<String> found=new ArrayList<>();
         if(typedBuffer.isEmpty())found.addAll(Arrays.asList(COMMON));
         else{
-            // Search only the selected lexicon: Pali handwriting mode uses Pali;
-            // the normal Myanmar keyboard uses Myanmar words and phrases.
-            if("pali".equals(handwritingLanguage)){
-                addPrefixMatches(paliWords,paliLoaded,typedBuffer,found,3);
-            }else{
-                addPrefixMatches(myanmarWords,myanmarLoaded,typedBuffer,found,3);
-                for(String word:WORDS){
-                    if(found.size()>=3)break;
-                    if(!word.equals(typedBuffer)&&(word.startsWith(typedBuffer)||word.contains(typedBuffer))&&!found.contains(word))found.add(word);
-                }
+            // The visible key layout here is the Myanmar keyboard.
+            // Pali mode belongs to the handwriting panel and must not leak
+            // into Myanmar keyboard suggestions after returning from handwriting.
+            addPrefixMatches(myanmarWords,myanmarLoaded,typedBuffer,found,3);
+            for(String word:WORDS){
+                if(found.size()>=3)break;
+                if(!word.equals(typedBuffer)&&(word.startsWith(typedBuffer)||word.contains(typedBuffer))&&!found.contains(word))found.add(word);
             }
             if(found.isEmpty())found.add(typedBuffer);
         }
@@ -867,9 +864,9 @@ public class MayMiImeService extends InputMethodService {
     private void requestMyanmarDictionarySuggestions(String prefix,List<String> fallback,int requestId){
         if(english||prefix==null||prefix.isEmpty()||dictionaryDb==null)return;
         final List<String> fallbackCopy=new ArrayList<>(fallback);
-        // Capture the mode on the UI thread so a fast mode switch cannot make
-        // an in-flight query read a different language from the one requested.
-        final String language=OfflineDictionaryDb.suggestionLanguageForMode(handwritingLanguage);
+        // This query serves the visible Myanmar keyboard only. Pali handwriting
+        // candidates are ranked separately against the Pali lexicon.
+        final String language=OfflineDictionaryDb.suggestionLanguageForMode("my");
         try{
             dictionaryExecutor.execute(()->{
                 List<OfflineDictionaryDb.Entry> entries;
