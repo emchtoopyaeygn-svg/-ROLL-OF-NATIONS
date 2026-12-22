@@ -874,16 +874,12 @@ public class MayMiImeService extends InputMethodService {
                 final List<OfflineDictionaryDb.Entry> results=entries;
                 handler.post(()->{
                     if(requestId!=dictionaryRequestSequence.get()||candidates==null||!prefix.equals(typedBuffer))return;
-                    List<String> merged=new ArrayList<>();
+                    List<String> dictionaryWords=new ArrayList<>();
                     for(OfflineDictionaryDb.Entry entry:results){
-                        if(entry!=null&&entry.script!=null&&!entry.script.equals(prefix)&&!merged.contains(entry.script)){
-                            merged.add(entry.script);
-                        }
+                        if(entry!=null&&entry.script!=null)dictionaryWords.add(entry.script);
                     }
-                    for(String word:fallbackCopy){
-                        if(merged.size()>=3)break;
-                        if(!merged.contains(word))merged.add(word);
-                    }
+                    List<String> merged=MyanmarSuggestionMerger.merge(
+                            prefix,dictionaryWords,fallbackCopy,3);
                     if(!merged.isEmpty())renderCandidateWords(merged);
                 });
             });
