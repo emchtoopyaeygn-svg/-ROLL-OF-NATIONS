@@ -84,7 +84,7 @@ public class MainActivity extends Activity {
         addSwitch(root,prefs,"Haptic Vibration","တုန်ခါမှု","key_vibration",true);
         section(root,"စာရိုက်အကူအညီ");
         addSwitch(root,prefs,"Key Popup Preview","ခလုတ်ဖိထားစဉ် စာလုံးအကြီးပြ","key_popup",true);
-        addSwitch(root,prefs,"Word Suggestions","စကားလုံး အကြံပြုချက်","word_suggestions",true);
+        addSwitch(root,prefs,"Word Suggestions","စကားလုံး အကြံပြုချက်","word_suggestions",true);\n        addSwitch(root,prefs,"Myanmar Auto-Correction","မြန်မာစာ သတ်ပုံအလိုအလျောက် ပြင်ဆင်ရန်","auto_correct",true);
 
         section(root,"အသံဖြင့် စာရိုက်ခြင်း");
         Button voice=makeButton("အသံနဲ့ စာရိုက်ရန် ခွင့်ပြုချက်");
