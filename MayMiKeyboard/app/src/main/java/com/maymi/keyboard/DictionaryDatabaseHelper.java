@@ -61,22 +61,24 @@ public final class DictionaryDatabaseHelper extends SQLiteOpenHelper {
         executor.execute(() -> {
             try {
                 SQLiteDatabase db = getWritableDatabase();
-                if (!isImported(db, "all_assets_v3")) {
+                if (!isImported(db, "all_assets_v4")) {
                     db.beginTransaction();
                     try {
                         int count = importPali(db);
                         count += importMyanmarWords(db);
-                        count += importPairs(db, "myanmar_spellcheck.txt", "spellcheck");
                         count += importPairs(db, "myanglish_dict.txt", "myanglish");
                         ContentValues state = new ContentValues();
-                        state.put("asset", "all_assets_v2");
+                        state.put("asset", "all_assets_v4");
                         state.put("imported_at", System.currentTimeMillis());
                         state.put("row_count", count);
                         db.insertWithOnConflict("import_state", null, state, SQLiteDatabase.CONFLICT_REPLACE);
-                        db.setTransactionSuccessful();
-                    } finally {
-                        db.endTransaction();
                     }
+                    // Re-read the spelling asset on every launch so appended official
+                    // word pairs are indexed without requiring a code or DB-version change.
+                    count += importPairs(db, "myanmar_spellcheck.txt", "spellcheck");
+                    db.setTransactionSuccessful();
+                } finally {
+                    db.endTransaction();
                 }
             } catch (Exception ignored) {
                 // No completion marker is written on failure; next launch retries.
@@ -191,8 +193,16 @@ public final class DictionaryDatabaseHelper extends SQLiteOpenHelper {
                     values.put("compact", compact(alias));
                     values.put("output", output);
                 }
-                long id = db.insertWithOnConflict(table, null, values, SQLiteDatabase.CONFLICT_IGNORE);
+                long id = db.insertWithOnConflict(table, null, values, SQLiteDatabase.CONFLICT_REPLACE);
                 if (id != -1) count++;
+                if ("spellcheck".equals(table)) {
+                    ContentValues wordValues = new ContentValues();
+                    wordValues.put("word", output);
+                    wordValues.put("unstacked_key", unstackedKey(output));
+                    wordValues.put("frequency", 1);
+                    db.insertWithOnConflict("myanmar_words", null, wordValues,
+                            SQLiteDatabase.CONFLICT_IGNORE);
+                }
             }
         }
         return count;
