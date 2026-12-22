@@ -57,6 +57,10 @@ public class MayMiImeService extends InputMethodService {
         if(service==null||text==null)return false;
         InputConnection connection=service.getCurrentInputConnection();
         if(connection==null)return false;
+        if(!service.english&&!service.myanglishMode){
+            text=MyanmarSpellChecker.normalizeAndValidate(text);
+            if(text.isEmpty())return false;
+        }
         connection.commitText(text,1);
         return true;
     }
@@ -1304,8 +1308,13 @@ public class MayMiImeService extends InputMethodService {
             p.setMargins(dp(2),dp(1),dp(2),dp(1));candidates.addView(option,p);
             option.setOnClickListener(v->{
                 InputConnection ic=getCurrentInputConnection();
-                if(ic!=null)ic.commitText(transcript,1);
-                typedBuffer+=transcript;
+                String committed=transcript;
+                if(!english&&!myanglishMode){
+                    committed=MyanmarSpellChecker.normalizeAndValidate(transcript);
+                    if(committed.isEmpty())return;
+                }
+                if(ic!=null)ic.commitText(committed,1);
+                typedBuffer+=committed;
                 typedBuffer=MyanmarTextBuffer.keepLastCodePoints(typedBuffer,40);
                 stopVoiceTyping();
                 refreshCandidates();
