@@ -126,7 +126,7 @@ public final class OfflineDictionaryDb extends SQLiteOpenHelper {
             {"en","missing","လမ်းကြောင်းမှာ မရှိတော့ဘူး","လမ်းကြောင်းမှာ မရှိတော့ဘူး"},
             {"en","well played","အရမ်းကောင်းကောင်း ကစားနိုင်ခဲ့တယ်","အရမ်းကောင်းကောင်း ကစားနိုင်ခဲ့တယ်"},
             {"en","nice try","ကြိုးစားတာ ကောင်းပါတယ်","ကြိုးစားတာ ကောင်းပါတယ်"},
-            {"my","mingalarpar","မင်္ဂလာပါ","Hello."}
+            {"my","mingalarpar","မင်္ဂလာပါ","Hello."},
             {"my","mingalaba","မင်္ဂလာပါ","Hello."},
             {"my","nay kaung lar","နေကောင်းလား","How are you?"},
             {"my","nay kaung la","နေကောင်းလား","How are you?"},

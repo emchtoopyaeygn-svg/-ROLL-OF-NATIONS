@@ -267,7 +267,7 @@ public class TranslatorActivity extends Activity {
         if(!ScreenTextAccessibilityService.startGameOverlay()){
             status.setText("Game Scanner ကို စတင်မရပါ။ Accessibility Service ကို ပြန်ဖွင့်ပါ။");return;
         }
-        Toast.makeText(this,"ဂိမ်းကို ပြန်ဖွင့်ပြီး အပေါ်ထောင့်က MayMi SCAN ကို နှိပ်ပါ။",Toast.LENGTH_LONG).show();
+        Toast.makeText(this,"ဂိမ်းကို ပြန်ဖွင့်ပါ။ MayMi က Chat ကို အလိုအလျောက်ဖတ်ပြီး ဘာသာပြန်ပေးပါမယ်။ အပေါ်ထောင့်က MayMi · ON ကိုနှိပ်ရင် ပိတ်နိုင်ပါတယ်။",Toast.LENGTH_LONG).show();
         finish();
     }
 
