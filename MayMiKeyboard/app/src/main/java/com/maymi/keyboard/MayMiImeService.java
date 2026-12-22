@@ -94,6 +94,7 @@ public class MayMiImeService extends InputMethodService {
     private boolean handwritingHasCurrentResult=false;
     private String handwritingComposingText="";
     private TextView handwritingStatus;
+    private android.widget.ProgressBar handwritingProgress;
     private boolean voiceListening=false;
     private int bg=Color.rgb(22,22,24), keyBg=Color.rgb(44,44,46),
         functionBg=Color.rgb(58,58,62), ink=Color.WHITE, muted=Color.rgb(198,205,218),
@@ -738,10 +739,21 @@ public class MayMiImeService extends InputMethodService {
         }
         panel.addView(modes,new LinearLayout.LayoutParams(-1,dp(42)));
 
+        LinearLayout statusRow=new LinearLayout(this);
+        statusRow.setGravity(Gravity.CENTER);
+        handwritingProgress=new android.widget.ProgressBar(this,null,android.R.attr.progressBarStyleSmall);
+        handwritingProgress.setIndeterminate(true);
+        handwritingProgress.setVisibility(View.GONE);
+        LinearLayout.LayoutParams progressParams=new LinearLayout.LayoutParams(dp(17),dp(17));
+        progressParams.setMargins(0,0,dp(6),0);
+        statusRow.addView(handwritingProgress,progressParams);
         handwritingStatus=new TextView(this);
         handwritingStatus.setTextColor(muted);handwritingStatus.setTextSize(12);
-        handwritingStatus.setGravity(Gravity.CENTER);handwritingStatus.setText("လက်ရေးကို အလိုအလျောက် ဖတ်ပေးပါမယ်။");
-        panel.addView(handwritingStatus,new LinearLayout.LayoutParams(-1,dp(27)));
+        handwritingStatus.setGravity(Gravity.CENTER);handwritingStatus.setSingleLine(true);
+        handwritingStatus.setEllipsize(android.text.TextUtils.TruncateAt.END);
+        handwritingStatus.setText("လက်ရေးကို အလိုအလျောက် ဖတ်ပေးပါမယ်။");
+        statusRow.addView(handwritingStatus,new LinearLayout.LayoutParams(0,dp(27),1f));
+        panel.addView(statusRow,new LinearLayout.LayoutParams(-1,dp(27)));
 
         handwritingCandidateRow=new LinearLayout(this);
         handwritingCandidateRow.setGravity(Gravity.CENTER);
@@ -777,6 +789,13 @@ public class MayMiImeService extends InputMethodService {
     }
     private void setHandwritingStatus(String message){
         if(handwritingStatus!=null)handwritingStatus.setText(message);
+        if(handwritingProgress!=null){
+            boolean loading=message!=null && (
+                    message.startsWith("Downloading handwriting model")
+                    || message.contains("စစ်ဆေးနေပါတယ်")
+                    || message.contains("ဒေါင်းလုဒ်လုပ်နေပါတယ်"));
+            handwritingProgress.setVisibility(loading?View.VISIBLE:View.GONE);
+        }
     }
     private boolean hasValidatedInternetConnection(){
         try{
