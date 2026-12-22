@@ -74,7 +74,7 @@ public final class ScreenTextAccessibilityService extends AccessibilityService {
                     StringBuilder lines=new StringBuilder();
                     for(com.google.mlkit.vision.text.Text.TextBlock block:result.getTextBlocks())for(com.google.mlkit.vision.text.Text.Line line:block.getLines()){
                         String value=line.getText().trim();
-                        if(value.length()>1&&value.matches("(?s).*\\\\p{IsLatin}.*")&&!value.equalsIgnoreCase("MayMi • SCAN")){
+                        if(value.length()>1&&value.matches("(?s).*\\p{IsLatin}.*")&&!value.equalsIgnoreCase("MayMi • SCAN")){
                             if(lines.length()>0)lines.append('\\n');lines.append(value);
                         }
                     }
