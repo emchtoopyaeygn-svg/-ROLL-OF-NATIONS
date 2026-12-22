@@ -443,6 +443,7 @@ public class TranslatorActivity extends Activity {
                 if(result == null || result.trim().isEmpty()) {
                     output.setText("ဒီစာအတွက် Offline စကားစု မရှိသေးပါ။ အင်တာနက်ချိတ်ဆက်ပြီး ထပ်စမ်းပါ။");
                     status.setText("Online ဝန်ဆောင်မှု မရနိုင်ပါ။");
+                    pendingQuickReplyInsert=false;
                 } else {
                     output.setText(result);
                     status.setText(translated == null ? "Offline အခြေခံစကားစုမှ ပြန်ဆိုထားပါတယ်။" : "Online ဘာသာပြန်ပြီးပါပြီ။");
