@@ -308,7 +308,7 @@ public final class OfflineDictionaryDb extends SQLiteOpenHelper {
     static String normalizeLanguageCode(String language) {
         if (language == null || language.trim().isEmpty()) return "";
         String normalized = language.trim().toLowerCase(Locale.ROOT);
-        return ("my".equals(normalized) || "pi".equals(normalized) || "en".equals(normalized)) ? normalized : "";
+        return ("my".equals(normalized) || "pi".equals(normalized)) ? normalized : "";
     }
 
     /** Normalizes only outer spacing and trailing sentence punctuation for exact script lookup. */
