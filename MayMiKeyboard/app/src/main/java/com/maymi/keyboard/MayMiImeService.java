@@ -196,7 +196,7 @@ public class MayMiImeService extends InputMethodService {
         super.onFinishInputView(finishingInput);
     }
     private void rebuild(){
-        if(panel==null)return; panel.removeAllViews();
+        if(panel==null)return; panel.removeAllViews(); panel.setBackgroundColor(bg);
         if(handwriting){buildHandwritingPanel();return;}
         if(paliMode){buildPaliPanel();return;}
         LinearLayout top=new LinearLayout(this); top.setGravity(Gravity.CENTER_VERTICAL);
