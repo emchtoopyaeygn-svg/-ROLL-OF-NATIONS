@@ -149,9 +149,33 @@ public class TranslatorActivity extends Activity {
 
         Button downloadPack=button("Download Offline Pack");
         downloadPack.setOnClickListener(v->{
-            status.setText("အခြေခံ Offline Dictionary ကို အခုချက်ချင်း သုံးနိုင်ပါတယ်။ AI Model Pack ကို ၇၀–၁၂၀ MB အတွင်း၊ မြန်မာစာအရည်အသွေးနဲ့ အသုံးပြုခွင့်လိုင်စင် စစ်ဆေးပြီးမှ ဒေါင်းလုဒ်ဖွင့်ပေးမယ်။");
-            Toast.makeText(this,"AI Offline Pack ကို အတည်ပြုနေဆဲပါ။ Dictionary ကတော့ Offline အလုပ်လုပ်ပါတယ်။",Toast.LENGTH_LONG).show();
+            if(OfflineTranslationPackDownloader.isInstalled(this)){
+                status.setText("Offline AI Model Pack ကို ဒီဖုန်းထဲမှာ သိမ်းထားပြီးပါပြီ။");
+                return;
+            }
+            downloadPack.setEnabled(false);
+            boolean started=OfflineTranslationPackDownloader.start(this,new OfflineTranslationPackDownloader.Listener(){
+                @Override public void onProgress(int percent,String message){
+                    status.setText(message);
+                }
+                @Override public void onComplete(java.io.File directory){
+                    downloadPack.setEnabled(true);
+                    downloadPack.setText("Offline Pack Installed");
+                    status.setText("Offline AI Model Pack ကို စစ်ဆေးပြီး သိမ်းဆည်းပြီးပါပြီ။");
+                }
+                @Override public void onError(String message){
+                    downloadPack.setEnabled(true);
+                    status.setText(message);
+                    Toast.makeText(TranslatorActivity.this,message,Toast.LENGTH_LONG).show();
+                }
+            });
+            if(!started){
+                downloadPack.setEnabled(true);
+                status.setText("ဒေါင်းလုဒ်တစ်ခု လုပ်ဆောင်နေပါတယ်။");
+            }
         });
+        if(OfflineTranslationPackDownloader.isInstalled(this))
+            downloadPack.setText("Offline Pack Installed");
         LinearLayout.LayoutParams packParams=matchWrap();
         packParams.topMargin=dp(8);
         root.addView(downloadPack,packParams);
