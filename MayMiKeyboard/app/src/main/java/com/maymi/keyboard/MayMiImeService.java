@@ -419,66 +419,66 @@ public class MayMiImeService extends InputMethodService {
         LinearLayout row=new LinearLayout(this);row.setGravity(Gravity.CENTER);
         for(String value:MM_SHIFT[0]){
             TextView v=key(value,false,18);
-            LinearLayout.LayoutParams p=new LinearLayout.LayoutParams(0,dp(45),1f);
+            LinearLayout.LayoutParams p=new LinearLayout.LayoutParams(0,keyDp(45),1f);
             p.setMargins(dp(1),keyDp(2),dp(1),keyDp(2));row.addView(v,p);
             v.setOnClickListener(w->typeText(value));
             v.setOnLongClickListener(w->{showAlternates(v,value);return true;});
         }
-        panel.addView(row,new LinearLayout.LayoutParams(-1,dp(49)));
+        panel.addView(row,new LinearLayout.LayoutParams(-1,keyDp(49)));
     }
     private void addMyanmarFullRow(String[] values){
         LinearLayout row=new LinearLayout(this);row.setGravity(Gravity.CENTER);
         for(String value:values){
             TextView v=key(value,false,19);
-            LinearLayout.LayoutParams p=new LinearLayout.LayoutParams(0,dp(45),1f);
+            LinearLayout.LayoutParams p=new LinearLayout.LayoutParams(0,keyDp(45),1f);
             p.setMargins(dp(1),keyDp(2),dp(1),keyDp(2));row.addView(v,p);
             v.setOnClickListener(w->typeText(value));
             v.setOnLongClickListener(w->{showAlternates(v,value);return true;});
         }
-        panel.addView(row,new LinearLayout.LayoutParams(-1,dp(49)));
+        panel.addView(row,new LinearLayout.LayoutParams(-1,keyDp(49)));
     }
     private void addCenteredMyanmarRow(String[] values,int rowIndex){
         LinearLayout row=new LinearLayout(this);row.setGravity(Gravity.CENTER);
         int inset=dp(8);row.setPadding(inset,0,inset,0);
         for(String value:values){
             TextView v=key(value,false,value.length()>2?16:19);
-            LinearLayout.LayoutParams p=new LinearLayout.LayoutParams(0,dp(45),1f);
+            LinearLayout.LayoutParams p=new LinearLayout.LayoutParams(0,keyDp(45),1f);
             p.setMargins(dp(2),keyDp(2),dp(2),keyDp(2));row.addView(v,p);
             v.setOnClickListener(w->typeText(value));
             v.setOnLongClickListener(w->{showAlternates(v,value);return true;});
         }
-        panel.addView(row,new LinearLayout.LayoutParams(-1,dp(49)));
+        panel.addView(row,new LinearLayout.LayoutParams(-1,keyDp(49)));
     }
     private void addMyanmarActionRow(){
         LinearLayout row=new LinearLayout(this);row.setGravity(Gravity.CENTER);
         addActionIconKey(row,R.drawable.ic_keyboard_shift,"Shift",1.4f,()->{shift=true;rebuild();});
         for(String value:MM[3]){
             TextView v=key(value,false,19);
-            LinearLayout.LayoutParams p=new LinearLayout.LayoutParams(0,dp(45),1f);
+            LinearLayout.LayoutParams p=new LinearLayout.LayoutParams(0,keyDp(45),1f);
             p.setMargins(dp(1),keyDp(2),dp(1),keyDp(2));row.addView(v,p);
             v.setOnClickListener(w->typeText(value));
             v.setOnLongClickListener(w->{showAlternates(v,value);return true;});
         }
         addActionIconKey(row,R.drawable.ic_keyboard_backspace,"Backspace",1.4f,this::backspace);
-        panel.addView(row,new LinearLayout.LayoutParams(-1,dp(49)));
+        panel.addView(row,new LinearLayout.LayoutParams(-1,keyDp(49)));
     }
     private void addMyanmarShiftActionRow(){
         LinearLayout row=new LinearLayout(this);row.setGravity(Gravity.CENTER);
         addActionIconKey(row,R.drawable.ic_keyboard_shift,"Shift Active",1.4f,()->{shift=false;rebuild();});
         for(String value:MM_SHIFT[3]){
             TextView v=key(value,false,19);
-            LinearLayout.LayoutParams p=new LinearLayout.LayoutParams(0,dp(45),1f);
+            LinearLayout.LayoutParams p=new LinearLayout.LayoutParams(0,keyDp(45),1f);
             p.setMargins(dp(1),keyDp(2),dp(1),keyDp(2));row.addView(v,p);
             v.setOnClickListener(w->typeText(value));
             v.setOnLongClickListener(w->{showAlternates(v,value);return true;});
         }
         addActionIconKey(row,R.drawable.ic_keyboard_backspace,"Backspace",1.4f,this::backspace);
-        panel.addView(row,new LinearLayout.LayoutParams(-1,dp(49)));
+        panel.addView(row,new LinearLayout.LayoutParams(-1,keyDp(49)));
     }
     private void addActionIconKey(LinearLayout row,int icon,String description,float weight,Runnable action){
         ImageView v=new ImageView(this);v.setImageResource(icon);v.setColorFilter(ink);
         v.setScaleType(ImageView.ScaleType.CENTER_INSIDE);v.setBackground(round(functionBg,dp(7)));
-        LinearLayout.LayoutParams p=new LinearLayout.LayoutParams(0,dp(45),weight);
+        LinearLayout.LayoutParams p=new LinearLayout.LayoutParams(0,keyDp(45),weight);
         p.setMargins(dp(1),keyDp(2),dp(1),keyDp(2));row.addView(v,p);v.setContentDescription(description);
         v.setOnClickListener(w->action.run());
         if("Backspace".equals(description)){
@@ -638,7 +638,7 @@ public class MayMiImeService extends InputMethodService {
         row.setPadding(inset,0,inset,0);
         for(String value:keys){
             TextView v=key(value,false,english?17:19);
-            LinearLayout.LayoutParams p=new LinearLayout.LayoutParams(0,dp(45),1);
+            LinearLayout.LayoutParams p=new LinearLayout.LayoutParams(0,keyDp(45),1);
             p.setMargins(dp(2),keyDp(3),dp(2),keyDp(3)); row.addView(v,p);
             v.setOnClickListener(w->{
                 String out=value;
