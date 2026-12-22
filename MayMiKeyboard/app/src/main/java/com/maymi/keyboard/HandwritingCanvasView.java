@@ -30,17 +30,17 @@ public final class HandwritingCanvasView extends View {
     public HandwritingCanvasView(Context context){
         super(context);
         setLayerType(View.LAYER_TYPE_SOFTWARE,null);
-        inkPaint.setColor(Color.rgb(28,39,56));
+        inkPaint.setColor(Color.rgb(36,47,66));
         inkPaint.setStyle(Paint.Style.STROKE);
         inkPaint.setStrokeWidth(7f);
         inkPaint.setStrokeCap(Paint.Cap.ROUND);
         inkPaint.setStrokeJoin(Paint.Join.ROUND);
-        backgroundPaint.setColor(Color.WHITE);
+        backgroundPaint.setColor(Color.rgb(244,246,250));
         backgroundPaint.setStyle(Paint.Style.FILL);
-        guidePaint.setColor(Color.rgb(224,230,238));
+        guidePaint.setColor(Color.rgb(218,225,236));
         guidePaint.setStrokeWidth(1.5f);
         guidePaint.setStyle(Paint.Style.STROKE);
-        setBackgroundColor(Color.WHITE);
+        setBackgroundColor(Color.rgb(244,246,250));
         setFocusable(true);
     }
     @Override protected void onDraw(Canvas canvas){
