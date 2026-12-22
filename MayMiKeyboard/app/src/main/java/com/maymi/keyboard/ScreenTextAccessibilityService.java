@@ -42,12 +42,12 @@ public final class ScreenTextAccessibilityService extends AccessibilityService {
                 Bitmap bitmap=null;
                 try{
                     HardwareBuffer buffer=result.getHardwareBuffer();
-                    if(buffer!=null){bitmap=Bitmap.wrapHardwareBuffer(buffer,result.getColorSpace());buffer.close();}
+                    if(buffer!=null){bitmap=Bitmap.wrapHardwareBuffer(buffer,result.getColorSpace());}
                     if(bitmap==null){callback.onError(-2);return;}
                     callback.onCaptured(bitmap.copy(Bitmap.Config.ARGB_8888,false));
                     bitmap.recycle();
                 }catch(Exception error){if(callback!=null)callback.onError(-3);}
-                finally{result.getHardwareBuffer().close();}
+                finally{if(result.getHardwareBuffer()!=null)result.getHardwareBuffer().close();}
             }
             @Override public void onFailure(int errorCode){if(callback!=null)callback.onError(errorCode);}
         });
