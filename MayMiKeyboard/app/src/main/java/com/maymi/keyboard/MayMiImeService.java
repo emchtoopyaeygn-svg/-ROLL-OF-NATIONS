@@ -44,6 +44,16 @@ import com.google.mlkit.vision.digitalink.recognition.DigitalInkRecognizerOption
 import com.google.mlkit.vision.digitalink.recognition.Ink;
 
 public class MayMiImeService extends InputMethodService {
+    private static volatile MayMiImeService activeInstance;
+
+    public static boolean insertTextIntoCurrentEditor(String text){
+        MayMiImeService service=activeInstance;
+        if(service==null||text==null)return false;
+        InputConnection connection=service.getCurrentInputConnection();
+        if(connection==null)return false;
+        connection.commitText(text,1);
+        return true;
+    }
     private boolean english=false, symbols=false, shift=false, paliMode=false, myanglishMode=false;
     private MyanglishDictionary myanglishDictionary;
     private PaliPhrasePredictor paliPhrasePredictor;
@@ -137,6 +147,7 @@ public class MayMiImeService extends InputMethodService {
 
     @Override public void onCreate(){
         super.onCreate();
+        activeInstance=this;
         dictionaryDb=new OfflineDictionaryDb(this);
         myanglishDictionary=new MyanglishDictionary(this);
         paliPhrasePredictor=new PaliPhrasePredictor(this);
@@ -811,6 +822,7 @@ public class MayMiImeService extends InputMethodService {
     private void stopVoiceTyping(){voiceListening=false;MayMiOfflineVoice.stop();}
     @Override public void onDestroy(){
         serviceDestroyed=true;
+        if(activeInstance==this)activeInstance=null;
         if(keyboardPrefs!=null&&preferenceListener!=null)keyboardPrefs.unregisterOnSharedPreferenceChangeListener(preferenceListener);
         handwritingRequestGate.invalidate();
         stopDeleteRepeat();
