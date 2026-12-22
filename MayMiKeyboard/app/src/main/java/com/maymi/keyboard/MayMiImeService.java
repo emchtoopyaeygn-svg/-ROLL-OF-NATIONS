@@ -180,6 +180,16 @@ public class MayMiImeService extends InputMethodService {
         if(key.equals("္"))return PALI;
         if(key.equals("ျ"))return new String[]{"ျ","ြ","ွ","ှ"};
         if(key.equals("က"))return new String[]{"က","ခ","ဂ","ဃ","င"};
+        if(key.equals("ဆ"))return new String[]{"ဆ","စ","ဇ","ဈ"};
+        if(key.equals("စ"))return new String[]{"စ","ဆ","ဇ","ဈ"};
+        if(key.equals("တ"))return new String[]{"တ","ထ","ဒ","ဓ","ဋ","ဌ","ဍ","ဎ","ဏ"};
+        if(key.equals("န"))return new String[]{"န","ဏ","ဉ","ည"};
+        if(key.equals("မ"))return new String[]{"မ","ပ","ဖ","ဗ","ဘ"};
+        if(key.equals("အ"))return new String[]{"အ","ဣ","ဤ","ဥ","ဦ","ဧ","ဩ","ဪ"};
+        if(key.equals("၌"))return new String[]{"၌","၍","၎","၏"};
+        if(key.equals("သ"))return new String[]{"သ","ဟ","ဠ","ဿ"};
+        if(key.equals("လ"))return new String[]{"လ","ဠ"};
+        if(key.equals("ရ"))return new String[]{"ရ","ယ","ဝ"};
         if(key.equals("တ"))return new String[]{"တ","ထ","ဒ","ဓ","န"};
         if(key.equals("န"))return new String[]{"န","ဏ","ဉ","ည"};
         if(key.equals("မ"))return new String[]{"မ","ပ","ဖ","ဗ","ဘ"};
