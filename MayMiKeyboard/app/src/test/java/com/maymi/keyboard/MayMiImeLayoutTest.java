@@ -61,8 +61,11 @@ public class MayMiImeLayoutTest {
                 View.MeasureSpec.makeMeasureSpec(heightLimit, View.MeasureSpec.AT_MOST));
         root.layout(0, 0, root.getMeasuredWidth(), root.getMeasuredHeight());
         float capRatio = widthDp > heightDp ? 0.48f : 0.36f;
-        assertTrue("keyboard must respect the portrait/landscape height cap",
-                root.getMeasuredHeight() <= Math.round(heightLimit * capRatio) + Math.round(2 * density));
+        int allowedHeight = Math.round(heightLimit * capRatio) + Math.round(2 * density);
+        assertTrue("keyboard height " + root.getMeasuredHeight() + "px exceeds cap " + allowedHeight
+                        + "px (screen=" + widthDp + "x" + heightDp + "dp, density=" + density
+                        + ", measured=" + root.getMeasuredWidth() + "x" + root.getMeasuredHeight() + "px)",
+                root.getMeasuredHeight() <= allowedHeight);
         assertTreeHasUsableBounds(root);
         assertNoSiblingOverlap(root);
     }
