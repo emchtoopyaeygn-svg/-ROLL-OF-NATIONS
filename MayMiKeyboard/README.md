@@ -17,10 +17,10 @@ Myanmar/English Android IME prototype. This version adopts a Frozen Zawgyi-Old-i
 
 ## Voice typing prototype status
 - The current source includes an explicit microphone action for Myanmar (`my-MM`) and English (`en-US`) using Android's SpeechRecognizer, with partial results and up to four selectable transcript candidates.
-- Microphone access requires Android runtime permission and a separate in-app consent because the system recognition provider may send audio to remote servers. MayMi does not intentionally save microphone recordings.
+- Microphone access requires Android runtime permission and a separate in-app consent because the system recognition provider may send audio to remote servers. MayMi does not intentionally save microphone recordings. On Android 12+ it prefers the platform on-device recognizer when one is available and requests offline preference; locale-level on-device support still depends on the device provider.
 - Burmese recognition availability and quality depend on the installed speech provider and must be checked on the target phone. No accuracy guarantee is made.
 - Android/system providers manage their own speech models. A MayMi-controlled signed model download, version verification, staged activation, and rollback system is NOT implemented yet.
-- Voice typing source has not been compiled or tested on a physical device.
+- Voice typing source has not yet been verified by a successful compile after the latest voice changes or tested on a physical device. A separate GitHub Actions compile-only check is configured to run the Java/resource compilation task without producing an APK. The APK workflow remains manual-only.
 
 ## Important limitations
 - This is a Frozen-style inspired layout, not a byte-for-byte clone of Frozen Keyboard's proprietary layout.
