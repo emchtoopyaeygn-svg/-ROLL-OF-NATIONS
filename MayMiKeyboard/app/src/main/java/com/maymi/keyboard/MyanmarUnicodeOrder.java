@@ -52,15 +52,6 @@ public final class MyanmarUnicodeOrder {
 
             StringBuilder cluster = new StringBuilder();
 
-            // Kinzi is the fixed prefix NGA + ASAT + VIRAMA before the base.
-            if (i + 3 < cps.length && cps[i] == 0x1004
-                    && cps[i + 1] == 0x103A && cps[i + 2] == 0x1039
-                    && isBase(cps[i + 3])) {
-                cluster.appendCodePoint(cps[i++]);
-                cluster.appendCodePoint(cps[i++]);
-                cluster.appendCodePoint(cps[i++]);
-            }
-
             cluster.appendCodePoint(cps[i++]);
 
             // Keep each stacked consonant sequence intact immediately after base.
@@ -79,6 +70,15 @@ public final class MyanmarUnicodeOrder {
             while (i < cps.length && isCombiningMark(cps[i])) {
                 marks.add(cps[i++]);
             }
+
+            // Kinzi follows its preceding base and must stay before that base's medials.
+            if (i + 2 < cps.length && cps[i] == 0x1004
+                    && cps[i + 1] == 0x103A && cps[i + 2] == 0x1039) {
+                cluster.appendCodePoint(cps[i++]);
+                cluster.appendCodePoint(cps[i++]);
+                cluster.appendCodePoint(cps[i++]);
+            }
+
             marks.sort((a, b) -> Integer.compare(rank(a), rank(b)));
             for (int mark : marks) cluster.appendCodePoint(mark);
             out.append(cluster);
