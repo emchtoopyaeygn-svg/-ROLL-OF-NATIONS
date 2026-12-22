@@ -31,14 +31,14 @@ public class MainActivity extends Activity {
         root.addView(title);
 
         TextView sub = new TextView(this);
-        sub.setText("မြန်မာ + English  •  ဗားရှင်း 0.3.0");
+        sub.setText("မြန်မာ + English  •  ဗားရှင်း 0.4.0");
         sub.setTextSize(16);
         sub.setTextColor(Color.rgb(80,84,101));
         sub.setPadding(0,dp(5),0,dp(18));
         root.addView(sub);
 
         TextView intro = new TextView(this);
-        intro.setText("မြန်မာဗျည်း ၃၃ လုံး၊ သရနှင့် အသတ်သင်္ကေတများ၊ ပါဠ်ဆင့်ရိုက်ရန် ဗျည်းဆင့်သင်္ကေတ၊ အင်္ဂလိပ်စာရိုက်ကွက်နှင့် အော့ဖ်လိုင်း စာလုံးအကြံပြုချက်များ ပါဝင်ပါတယ်။");
+        intro.setText("Frozen Zawgyi Old ပုံစံကို အခြေခံထားသော Unicode လက်ကွက်၊ ခလုတ်ဖိထားလျှင် အခြားစာလုံးရွေးချယ်မှု၊ ပါဠ်ဆင့်အတွဲများနှင့် အကြံပြုစာလုံးများ ပါဝင်ပါတယ်။");
         intro.setTextSize(16);
         intro.setTextColor(Color.rgb(55,59,72));
         intro.setLineSpacing(dp(4),1f);
@@ -53,7 +53,7 @@ public class MainActivity extends Activity {
         root.addView(choose);
 
         TextView note = new TextView(this);
-        note.setText("မှတ်ချက် — အကြံပြုစနစ်တွင် စမ်းသပ်အဘိဓာန်အသေးစားကို အသုံးပြုထားပါတယ်။ မြန်မာစာသတ်ပုံကျမ်း၏ နောက်ဆုံးတရားဝင်မူ အပြည့်အစုံ မပါဝင်သေးသလို အလိုအလျောက် သတ်ပုံပြင်ဆင်မှုလည်း မပြီးသေးပါ။ ဖုန်းပေါ်တွင် စမ်းသပ်ပြီးမှ အတည်ပြုနိုင်ပါမယ်။");
+        note.setText("မှတ်ချက် — အကြံပြုစနစ်တွင် စမ်းသပ်အဘိဓာန်ကိုသာ အသုံးပြုထားပါတယ်။ ၂၀၁၉ ခုနှစ်ထုတ် မြန်မာစာလုံးပေါင်းသတ်ပုံကျမ်းအခြေခံသော တရားဝင်စာလုံးဒေတာအပြည့်အစုံကို ထည့်သွင်းပြီး အလိုအလျောက်ပြင်ဆင်မှုကို စမ်းသပ်အတည်ပြုရပါဦးမယ်။");
         note.setTextSize(13);
         note.setTextColor(Color.rgb(105,108,120));
         note.setPadding(0,dp(20),0,0);
