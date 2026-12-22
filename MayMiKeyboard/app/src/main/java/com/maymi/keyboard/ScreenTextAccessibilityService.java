@@ -49,18 +49,19 @@ public final class ScreenTextAccessibilityService extends AccessibilityService {
 
     @Override public void onCreate(){super.onCreate();activeService=new WeakReference<>(this);windowManager=(WindowManager)getSystemService(WINDOW_SERVICE);}
 
-    public static boolean startGameOverlay(){ScreenTextAccessibilityService service=activeService.get();if(service==null)return false;service.showGameOverlay();return true;}
+    public static boolean startGameOverlay(){ScreenTextAccessibilityService service=activeService.get();if(service==null)return false;return service.showGameOverlay();}
     public static void stopGameOverlay(){ScreenTextAccessibilityService service=activeService.get();if(service!=null)service.removeGameOverlay();}
 
-    private void showGameOverlay(){
-        if(overlayEnabled||windowManager==null)return;
+    private boolean showGameOverlay(){
+        if(overlayEnabled)return true;
+        if(windowManager==null)return false;
         LinearLayout bar=new LinearLayout(this);bar.setOrientation(LinearLayout.HORIZONTAL);bar.setGravity(Gravity.CENTER_VERTICAL);bar.setPadding(8,4,8,4);
         GradientDrawable bg=new GradientDrawable();bg.setColor(Color.rgb(27,30,39));bg.setCornerRadius(28);bg.setStroke(1,Color.rgb(110,120,150));bar.setBackground(bg);
         TextView scan=overlayButton("MayMi • SCAN");scan.setOnClickListener(v->captureAndRecognizeGameChat());bar.addView(scan,new LinearLayout.LayoutParams(-2,48));
         TextView close=overlayButton("×");close.setTextSize(22);close.setOnClickListener(v->removeGameOverlay());LinearLayout.LayoutParams cp=new LinearLayout.LayoutParams(48,48);cp.leftMargin=5;bar.addView(close,cp);
         WindowManager.LayoutParams params=new WindowManager.LayoutParams(WindowManager.LayoutParams.WRAP_CONTENT,WindowManager.LayoutParams.WRAP_CONTENT,WindowManager.LayoutParams.TYPE_ACCESSIBILITY_OVERLAY,WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE|WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN,PixelFormat.TRANSLUCENT);
         params.gravity=Gravity.TOP|Gravity.END;params.x=dp(12);params.y=dp(100);
-        try{windowManager.addView(bar,params);gameOverlay=bar;overlayEnabled=true;}catch(Exception ignored){gameOverlay=null;overlayEnabled=false;}
+        try{windowManager.addView(bar,params);gameOverlay=bar;overlayEnabled=true;return true;}catch(Exception ignored){gameOverlay=null;overlayEnabled=false;return false;}
     }
     private TextView overlayButton(String label){TextView t=new TextView(this);t.setText(label);t.setTextColor(Color.WHITE);t.setTextSize(14);t.setTypeface(null,Typeface.BOLD);t.setGravity(Gravity.CENTER);t.setPadding(12,0,12,0);return t;}
     private int dp(float v){return Math.round(v*getResources().getDisplayMetrics().density);}
