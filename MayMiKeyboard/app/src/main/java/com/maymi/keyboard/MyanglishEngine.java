@@ -227,6 +227,11 @@ public final class MyanglishEngine {
             this.supported = supported;
         }
 
+        static Result fromDictionary(String original, String myanmar,
+                                     String englishMeaning, String myanglish) {
+            return new Result(original, myanmar, englishMeaning, myanglish, true);
+        }
+
         private static Result unsupported(String original) {
             return new Result(original, null, null, null, false);
         }
