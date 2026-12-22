@@ -708,10 +708,6 @@ public class MayMiImeService extends InputMethodService {
                 typedBuffer+=value;
             }
         }else{
-                ic.commitText(value,1);
-                typedBuffer+=value;
-            }
-        }else{
             ic.commitText(value,1);
             if(value.equals(" ")||value.equals("\n"))typedBuffer="";
             else typedBuffer+=value;
