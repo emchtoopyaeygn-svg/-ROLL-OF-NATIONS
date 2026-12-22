@@ -42,6 +42,20 @@ public class OfflineDictionaryKeyTest {
     }
 
     @Test
+    public void normalizesSupportedLanguageFilters() {
+        assertEquals("my", OfflineDictionaryDb.normalizeLanguageCode(" MY "));
+        assertEquals("pi", OfflineDictionaryDb.normalizeLanguageCode("Pi"));
+        assertEquals("", OfflineDictionaryDb.normalizeLanguageCode(null));
+        assertEquals("", OfflineDictionaryDb.normalizeLanguageCode("  "));
+    }
+
+    @Test
+    public void rejectsUnsupportedLanguageFilters() {
+        assertEquals("", OfflineDictionaryDb.normalizeLanguageCode("en"));
+        assertEquals("", OfflineDictionaryDb.normalizeLanguageCode("my-MM"));
+    }
+
+    @Test
     public void nullInputProducesEmptyKey() {
         assertEquals("", OfflineDictionaryDb.normalizeKey(null));
         assertEquals("", OfflineDictionaryDb.compactKey(null));
