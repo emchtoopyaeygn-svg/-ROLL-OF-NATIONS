@@ -480,6 +480,7 @@ public class MayMiImeService extends InputMethodService {
         v.setOnClickListener(w->action.run());
     }
     private void cycleInputMode(){
+        stopVoiceTyping();
         if(myanglishMode&&!typedBuffer.isEmpty()){
             InputConnection ic=getCurrentInputConnection();
             if(ic!=null)ic.finishComposingText();
