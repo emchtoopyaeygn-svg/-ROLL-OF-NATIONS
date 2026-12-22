@@ -17,7 +17,8 @@ import java.util.Locale;
  */
 public final class OfflineDictionaryDb extends SQLiteOpenHelper {
     private static final String DB_NAME = "maymi_lexicon.db";
-    private static final int DB_VERSION = 1;
+    private static final int DB_VERSION = 2;
+    public static final String STARTER_LICENSE_STATUS = "PENDING_REVIEW_NOT_FOR_REDISTRIBUTION";
     private static final String TABLE = "lexicon";
 
     public OfflineDictionaryDb(Context context) {
@@ -47,7 +48,13 @@ public final class OfflineDictionaryDb extends SQLiteOpenHelper {
     }
 
     @Override public void onUpgrade(SQLiteDatabase db, int oldVersion, int newVersion) {
-        // Future upgrades must be additive/migrated. Never drop a user's lexicon.
+        if (oldVersion < 2) {
+            db.execSQL("UPDATE " + TABLE + " SET license=? WHERE license='CC0-1.0'", new Object[]{STARTER_LICENSE_STATUS});
+            db.execSQL("UPDATE " + TABLE + " SET language='pi' WHERE roman_key IN (?,?,?,?)", new Object[]{
+                    normalizeKey("buddham saranam gacchami"), normalizeKey("dhammam saranam gacchami"),
+                    normalizeKey("sangham saranam gacchami"), normalizeKey("namo tassa bhagavato arahato samma sambuddhassa")});
+        }
+        seed(db);
     }
 
     private void seed(SQLiteDatabase db) {
@@ -74,10 +81,10 @@ public final class OfflineDictionaryDb extends SQLiteOpenHelper {
             {"my","a yan kaung tal","အရမ်းကောင်းတယ်","Very good."},
             {"my","kaung tal","ကောင်းတယ်","Good."},
             {"my","ma kaung bu","မကောင်းဘူး","Not good."},
-            {"my","buddham saranam gacchami","ဗုဒ္ဓံ သရဏံ ဂစ္ဆာမိ","I go to the Buddha for refuge."},
-            {"my","dhammam saranam gacchami","ဓမ္မံ သရဏံ ဂစ္ဆာမိ","I go to the Dhamma for refuge."},
-            {"my","sangham saranam gacchami","သံဃံ သရဏံ ဂစ္ဆာမိ","I go to the Sangha for refuge."},
-            {"my","namo tassa bhagavato arahato samma sambuddhassa","နမော တဿ ဘဂဝတော အရဟတော သမ္မာသမ္ဗုဒ္ဓဿ","Homage to the Blessed One, the Worthy One, the Perfectly Enlightened Buddha."}
+            {"pi","buddham saranam gacchami","ဗုဒ္ဓံ သရဏံ ဂစ္ဆာမိ","I go to the Buddha for refuge."},
+            {"pi","dhammam saranam gacchami","ဓမ္မံ သရဏံ ဂစ္ဆာမိ","I go to the Dhamma for refuge."},
+            {"pi","sangham saranam gacchami","သံဃံ သရဏံ ဂစ္ဆာမိ","I go to the Sangha for refuge."},
+            {"pi","namo tassa bhagavato arahato samma sambuddhassa","နမော တဿ ဘဂဝတော အရဟတော သမ္မာသမ္ဗုဒ္ဓဿ","Homage to the Blessed One, the Worthy One, the Perfectly Enlightened Buddha."}
         };
         db.beginTransaction();
         try {
@@ -88,8 +95,8 @@ public final class OfflineDictionaryDb extends SQLiteOpenHelper {
                 values.put("compact_key", compactKey(row[1]));
                 values.put("script_text", row[2]);
                 values.put("english_meaning", row[3]);
-                values.put("source", "MayMi curated starter lexicon");
-                values.put("license", "CC0-1.0");
+                values.put("source", "MayMi starter sample; provenance review required");
+                values.put("license", STARTER_LICENSE_STATUS);
                 values.put("confidence", 1.0);
                 db.insertWithOnConflict(TABLE, null, values, SQLiteDatabase.CONFLICT_IGNORE);
             }
@@ -119,7 +126,7 @@ public final class OfflineDictionaryDb extends SQLiteOpenHelper {
         try (Cursor cursor = db.query(TABLE,
                 new String[]{"language","roman_key","script_text","english_meaning",
                         "source","license","confidence"},
-                selection + " AND language=?", append(args, "my"),
+                selection + " AND language IN (?,?)", append(args, new String[]{"my", "pi"}),
                 null, null, "confidence DESC, id ASC", "1")) {
             if (!cursor.moveToFirst()) return null;
             return new Entry(cursor.getString(0), cursor.getString(1),
@@ -128,10 +135,10 @@ public final class OfflineDictionaryDb extends SQLiteOpenHelper {
         }
     }
 
-    private String[] append(String[] values, String extra) {
-        String[] result = new String[values.length + 1];
+    private String[] append(String[] values, String[] extras) {
+        String[] result = new String[values.length + extras.length];
         System.arraycopy(values, 0, result, 0, values.length);
-        result[values.length] = extra;
+        System.arraycopy(extras, 0, result, values.length, extras.length);
         return result;
     }
 
