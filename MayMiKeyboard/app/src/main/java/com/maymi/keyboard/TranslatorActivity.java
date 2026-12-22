@@ -274,6 +274,11 @@ public class TranslatorActivity extends Activity {
 
     private void handleIncomingIntent(Intent intent) {
         if(intent == null) return;
+        String sourceText=intent.getStringExtra("source_text");
+        if(sourceText!=null&&!sourceText.trim().isEmpty()){
+            input.setText(sourceText);
+            translateText();
+        }
         String action = intent.getAction();
         if(Intent.ACTION_PROCESS_TEXT.equals(action)) {
             CharSequence selected = intent.getCharSequenceExtra(Intent.EXTRA_PROCESS_TEXT);
