@@ -5,6 +5,8 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.HashSet;
+import java.util.Set;
 
 /**
  * Conservative offline phrase/segment engine.
@@ -14,6 +16,8 @@ import java.util.Map;
 public final class MyanglishEngine {
     private static final Map<String, Entry> ROMAN_TO_ENTRY = new LinkedHashMap<>();
     private static final Map<String, String> MYANMAR_TO_ROMAN = new LinkedHashMap<>();
+    private static final Map<String, Entry> COMPACT_TO_ENTRY = new LinkedHashMap<>();
+    private static final Set<String> AMBIGUOUS_COMPACT = new HashSet<>();
     private static int MAX_PHRASE_WORDS = 1;
 
     static {
@@ -71,6 +75,17 @@ public final class MyanglishEngine {
         for (String form : forms) {
             String key = normalize(form);
             ROMAN_TO_ENTRY.put(key, entry);
+            String compact = key.replace(" ", "");
+            if (!compact.isEmpty() && !AMBIGUOUS_COMPACT.contains(compact)) {
+                Entry previous = COMPACT_TO_ENTRY.get(compact);
+                if (previous == null || (previous.myanmar.equals(entry.myanmar)
+                        && previous.english.equals(entry.english))) {
+                    COMPACT_TO_ENTRY.put(compact, entry);
+                } else {
+                    COMPACT_TO_ENTRY.remove(compact);
+                    AMBIGUOUS_COMPACT.add(compact);
+                }
+            }
             int count = key.isEmpty() ? 0 : key.split(" ").length;
             if (count > MAX_PHRASE_WORDS) MAX_PHRASE_WORDS = count;
         }
@@ -98,6 +113,10 @@ public final class MyanglishEngine {
             String normalized = normalize(sentence);
             if (normalized.isEmpty()) continue;
             Entry exact = ROMAN_TO_ENTRY.get(normalized);
+            if (exact == null && normalized.indexOf(' ') < 0
+                    && !AMBIGUOUS_COMPACT.contains(normalized)) {
+                exact = COMPACT_TO_ENTRY.get(normalized);
+            }
             if (exact != null) {
                 myanmarParts.add(exact.myanmar);
                 englishParts.add(exact.english);
