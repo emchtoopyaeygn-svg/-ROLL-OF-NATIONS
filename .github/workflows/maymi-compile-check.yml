@@ -1,4 +1,5 @@
 name: MayMi Keyboard Compile Check
+# Source-only verification; deliberately does not assemble an APK.
 
 on:
   push:
