@@ -25,7 +25,7 @@ public class MyanmarSpellCheckerTest {
         assertEquals("",MyanmarSpellChecker.normalizeAndValidate("က္ိ"));
     }
 
-    @Test public void rejectsAsatAfterDependentVowel(){
-        assertEquals("",MyanmarSpellChecker.normalizeAndValidate("ကိ်"));
+    @Test public void ordersAsatAfterDependentVowel(){
+        assertEquals("ကိ်",MyanmarSpellChecker.normalizeAndValidate("ကိ်"));
     }
 }
