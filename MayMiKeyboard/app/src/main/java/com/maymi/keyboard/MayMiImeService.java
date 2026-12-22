@@ -120,7 +120,7 @@ public class MayMiImeService extends InputMethodService {
         top.addView(brand,new LinearLayout.LayoutParams(0,dp(30),1));
         addFunction(top,symbols?"ABC":"123",()->{symbols=!symbols;shift=false;rebuild();},.65f);
         addFunction(top,"္",()->showPaliPanel(),.65f);
-        addFunction(top,"✍",()->{handwriting=true;rebuild();ensureHandwritingRecognizer();},.65f);
+        addFunction(top,"✍",()->{handwriting=true;rebuild();},.65f);
         addFunction(top,"⚙",()->{
             try{startActivity(new android.content.Intent(this,MainActivity.class).addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK));}
             catch(Exception ignored){}
@@ -291,7 +291,6 @@ public class MayMiImeService extends InputMethodService {
     private void setHandwritingLanguage(String language){
         handwritingLanguage=language;
         rebuild();
-        ensureHandwritingRecognizer();
     }
     private TextView handwritingModeButton(String label,boolean selected,Runnable action){
         TextView button=key(label,true,13);
@@ -377,15 +376,17 @@ public class MayMiImeService extends InputMethodService {
             setHandwritingStatus("မော်ဒယ်ရွေးချယ်မှု မအောင်မြင်ပါ။");
             return;
         }
+        if(tag.equals(handwritingDownloadTag))return;
         handwritingModel=model;handwritingModelTag=tag;
+        handwritingDownloadTag=tag;
         setHandwritingStatus("လက်ရေးမော်ဒယ် စစ်ဆေးနေပါတယ်…");
         RemoteModelManager manager=RemoteModelManager.getInstance();
         manager.isModelDownloaded(model).addOnSuccessListener(downloaded->{
-            if(!handwriting || !tag.equals(handwritingModelLanguage()))return;
+            if(!handwriting || !tag.equals(handwritingModelLanguage())){if(tag.equals(handwritingDownloadTag))handwritingDownloadTag="";return;}
             if(Boolean.TRUE.equals(downloaded)){
+                if(tag.equals(handwritingDownloadTag))handwritingDownloadTag="";
                 activateHandwritingRecognizer(model,tag);
             }else{
-                handwritingDownloadTag=tag;
                 setHandwritingStatus("ပထမဆုံးအသုံးပြုမှုအတွက် မော်ဒယ် ဒေါင်းလုဒ်လုပ်နေပါတယ်…");
                 manager.download(model,new DownloadConditions.Builder().build())
                     .addOnSuccessListener(done->{
@@ -400,6 +401,7 @@ public class MayMiImeService extends InputMethodService {
                     });
             }
         }).addOnFailureListener(error->{
+            if(tag.equals(handwritingDownloadTag))handwritingDownloadTag="";
             if(handwriting && tag.equals(handwritingModelLanguage()))
                 setHandwritingStatus("မော်ဒယ်စစ်ဆေးမှု မအောင်မြင်ပါ။");
         });
