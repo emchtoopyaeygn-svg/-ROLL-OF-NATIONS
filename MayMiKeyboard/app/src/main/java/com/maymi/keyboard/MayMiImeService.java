@@ -58,7 +58,10 @@ public class MayMiImeService extends InputMethodService {
         return true;
     }
     private boolean english=false, symbols=false, shift=false, paliMode=false, myanglishMode=false;
-    private MyanglishDictionary myanglishDictionary;\n    private MyanmarSpellChecker myanmarSpellChecker;\n    private boolean autoCorrectEnabled=true;\n    private String lastAutoCorrectOriginal=\"\",lastAutoCorrectCorrected=\"\";
+    private MyanglishDictionary myanglishDictionary;
+    private MyanmarSpellChecker myanmarSpellChecker;
+    private boolean autoCorrectEnabled=true;
+    private String lastAutoCorrectOriginal="",lastAutoCorrectCorrected="",lastAutoCorrectTerminator="";
     private PaliPhrasePredictor paliPhrasePredictor;
     private SharedPreferences keyboardPrefs;
     private SharedPreferences.OnSharedPreferenceChangeListener preferenceListener;
@@ -381,17 +384,6 @@ public class MayMiImeService extends InputMethodService {
         v.setOnClickListener(w->action.run());
     }
     private void cycleInputMode(){
-        if(!lastAutoCorrectCorrected.isEmpty()&&lastAutoCorrectCorrected.equals(typedBuffer)){\n            CharSequence before=ic.getTextBeforeCursor(128,0);\n            if(MyanmarCandidateReplacement.matchesTypedSuffix(before,lastAutoCorrectCorrected)){\n                deleteBeforeCodePoints(ic,lastAutoCorrectCorrected.codePointCount(0,lastAutoCorrectCorrected.length()));\n                ic.commitText(lastAutoCorrectOriginal,1);typedBuffer=lastAutoCorrectOriginal;\n            }\n            lastAutoCorrectOriginal=\"\";lastAutoCorrectCorrected=\"\";refreshCandidates();return;\n        }\n        if(!lastAutoCorrectCorrected.isEmpty()){
-            String suffix=lastAutoCorrectCorrected+lastAutoCorrectTerminator;
-            CharSequence beforeCorrection=ic.getTextBeforeCursor(160,0);
-            if(MyanmarCandidateReplacement.matchesTypedSuffix(beforeCorrection,suffix)){
-                deleteBeforeCodePoints(ic,suffix.codePointCount(0,suffix.length()));
-                ic.commitText(lastAutoCorrectOriginal+lastAutoCorrectTerminator,1);
-                typedBuffer=lastAutoCorrectOriginal;
-            }
-            lastAutoCorrectOriginal="";lastAutoCorrectCorrected="";lastAutoCorrectTerminator="";
-            refreshCandidates();return;
-        }
         if(myanglishMode&&!typedBuffer.isEmpty()){
             InputConnection ic=getCurrentInputConnection();
             if(ic!=null)ic.finishComposingText();
