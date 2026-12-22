@@ -24,6 +24,21 @@ public class MyanmarSuggestionMergerTest {
     }
 
     @Test
+    public void deduplicatesCandidatesAfterMyanmarLookupNormalization() {
+        List<String> result = MyanmarSuggestionMerger.merge("က",
+                Arrays.asList("ကား။", "ကား", "ကောင်း"),
+                Arrays.asList("ကောင်း၊", "ကလေး"), 4);
+        assertEquals(Arrays.asList("ကား။", "ကောင်း", "ကလေး"), result);
+    }
+
+    @Test
+    public void excludesDictionaryPrefixAfterNormalization() {
+        List<String> result = MyanmarSuggestionMerger.merge("က၊",
+                Arrays.asList("က", "ကား"), Collections.singletonList("ကလေး"), 3);
+        assertEquals(Arrays.asList("ကား", "ကလေး"), result);
+    }
+
+    @Test
     public void respectsCandidateLimit() {
         List<String> result = MyanmarSuggestionMerger.merge("က",
                 Arrays.asList("ကား", "ကောင်း", "ကလေး"),
