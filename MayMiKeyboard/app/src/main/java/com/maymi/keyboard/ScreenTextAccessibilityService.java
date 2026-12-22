@@ -28,6 +28,7 @@ import java.lang.ref.WeakReference;
 import android.provider.Settings;
 import android.text.TextUtils;
 import android.view.accessibility.AccessibilityEvent;
+import android.view.accessibility.AccessibilityWindowInfo;
 import android.view.accessibility.AccessibilityNodeInfo;
 import java.util.LinkedHashSet;
 import java.util.Set;
@@ -95,7 +96,7 @@ public final class ScreenTextAccessibilityService extends AccessibilityService {
     public static void captureScreen(CaptureCallback callback){
         ScreenTextAccessibilityService service=activeService.get();
         if(service==null||Build.VERSION.SDK_INT<30){if(callback!=null)callback.onError(-1);return;}
-        service.takeScreenshot(Display.DEFAULT_DISPLAY,SCREENSHOT_EXECUTOR,new TakeScreenshotCallback(){
+        TakeScreenshotCallback callback=new TakeScreenshotCallback(){
             @Override public void onSuccess(ScreenshotResult result){
                 Bitmap bitmap=null;
                 try{
@@ -108,7 +109,19 @@ public final class ScreenTextAccessibilityService extends AccessibilityService {
                 finally{if(result.getHardwareBuffer()!=null)result.getHardwareBuffer().close();}
             }
             @Override public void onFailure(int errorCode){if(callback!=null)callback.onError(errorCode);}
-        });
+        };
+        if(Build.VERSION.SDK_INT>=34){
+            int gameWindowId=-1;
+            for(AccessibilityWindowInfo window:service.getWindows()){
+                if(window.getType()!=AccessibilityWindowInfo.TYPE_APPLICATION)continue;
+                AccessibilityNodeInfo root=window.getRoot();
+                boolean external=root!=null&&root.getPackageName()!=null&&!service.getPackageName().contentEquals(root.getPackageName());
+                if(root!=null)root.recycle();
+                if(external){gameWindowId=window.getId();break;}
+            }
+            if(gameWindowId>=0){service.takeScreenshotOfWindow(gameWindowId,SCREENSHOT_EXECUTOR,callback);return;}
+        }
+        service.takeScreenshot(Display.DEFAULT_DISPLAY,SCREENSHOT_EXECUTOR,callback);
     }
 
     @Override public void onServiceConnected(){
