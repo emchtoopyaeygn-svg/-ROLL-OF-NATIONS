@@ -66,7 +66,7 @@ public class MayMiImeService extends InputMethodService {
     private DigitalInkRecognitionModel handwritingModel;
     private DigitalInkRecognizer handwritingRecognizer;
     // Ignore recognition callbacks made stale by a language/mode/canvas change.
-    private final AtomicInteger handwritingRequestSequence=new AtomicInteger();
+    private final HandwritingRequestGate handwritingRequestGate=new HandwritingRequestGate();
     private HandwritingCanvasView handwritingCanvas;
     private LinearLayout handwritingCandidateRow;
     private TextView handwritingStatus;
@@ -136,7 +136,7 @@ public class MayMiImeService extends InputMethodService {
     }
     @Override public void onFinishInputView(boolean finishingInput){
         // Stop held-key repetition and voice capture when the keyboard is dismissed.
-        handwritingRequestSequence.incrementAndGet();
+        handwritingRequestGate.invalidate();
         stopDeleteRepeat();
         stopVoiceTyping();
         super.onFinishInputView(finishingInput);
@@ -359,7 +359,7 @@ public class MayMiImeService extends InputMethodService {
         return "en-US".equals(handwritingLanguage) ? "en-US" : "my";
     }
     private void setHandwritingLanguage(String language){
-        handwritingRequestSequence.incrementAndGet();
+        handwritingRequestGate.invalidate();
         handwritingLanguage=language;
         rebuild();
     }
@@ -377,7 +377,7 @@ public class MayMiImeService extends InputMethodService {
         brand.setText("MayMi ✍");brand.setTextColor(accent);brand.setTextSize(15);
         brand.setTypeface(Typeface.DEFAULT_BOLD);
         header.addView(brand,new LinearLayout.LayoutParams(0,dp(34),1));
-        TextView back=handwritingModeButton("⌨",false,()->{handwritingRequestSequence.incrementAndGet();handwriting=false;rebuild();});
+        TextView back=handwritingModeButton("⌨",false,()->{handwritingRequestGate.invalidate();handwriting=false;rebuild();});
         header.addView(back,new LinearLayout.LayoutParams(dp(48),dp(34)));
         panel.addView(header,new LinearLayout.LayoutParams(-1,dp(38)));
 
@@ -405,7 +405,7 @@ public class MayMiImeService extends InputMethodService {
         handwritingCanvas=new HandwritingCanvasView(this);
         handwritingCanvas.setOnStrokeStartedListener(()->{
             // A new stroke changes the recognition input; discard any older result.
-            handwritingRequestSequence.incrementAndGet();
+            handwritingRequestGate.invalidate();
             if(handwritingCandidateRow!=null)handwritingCandidateRow.removeAllViews();
             setHandwritingStatus("ရေးနေပါတယ်…");
         });
@@ -417,7 +417,7 @@ public class MayMiImeService extends InputMethodService {
         actions.setGravity(Gravity.CENTER);
         addBottom(actions,"ဖတ်ရန်",1.15f,this::recognizeHandwriting);
         addBottom(actions,"နောက်ပြန်",.95f,()->{
-            handwritingRequestSequence.incrementAndGet();
+            handwritingRequestGate.invalidate();
             if(handwritingCanvas!=null)handwritingCanvas.undo();
             if(handwritingCandidateRow!=null)handwritingCandidateRow.removeAllViews();
             setHandwritingStatus(handwritingCanvas!=null && handwritingCanvas.getStrokeCount()>0
@@ -425,7 +425,7 @@ public class MayMiImeService extends InputMethodService {
                     : "စာရေးရန် အသင့်ဖြစ်ပါပြီ။");
         });
         addBottom(actions,"ရှင်းရန်",.9f,()->{
-            handwritingRequestSequence.incrementAndGet();
+            handwritingRequestGate.invalidate();
             if(handwritingCanvas!=null)handwritingCanvas.clear();
             if(handwritingCandidateRow!=null)handwritingCandidateRow.removeAllViews();
             setHandwritingStatus("စာရေးရန် အသင့်ဖြစ်ပါပြီ။");
@@ -515,12 +515,12 @@ public class MayMiImeService extends InputMethodService {
             return;
         }
         setHandwritingStatus("လက်ရေးဖတ်နေပါတယ်…");
-        final int requestId=handwritingRequestSequence.incrementAndGet();
+        final int requestId=handwritingRequestGate.begin();
         final String requestLanguage=handwritingModelLanguage();
         Ink ink=handwritingCanvas.getInk();
         handwritingRecognizer.recognize(ink)
             .addOnSuccessListener(result->{
-                if(requestId!=handwritingRequestSequence.get() || !handwriting
+                if(!handwritingRequestGate.isCurrent(requestId) || !handwriting
                         || !requestLanguage.equals(handwritingModelLanguage()))return;
                 List<String> words=new ArrayList<>();
                 for(int candidateIndex=0;candidateIndex<result.getCandidates().size();candidateIndex++){
@@ -534,7 +534,7 @@ public class MayMiImeService extends InputMethodService {
                 showHandwritingCandidates(words);
             })
             .addOnFailureListener(error->{
-                if(requestId==handwritingRequestSequence.get() && handwriting
+                if(handwritingRequestGate.isCurrent(requestId) && handwriting
                         && requestLanguage.equals(handwritingModelLanguage()))
                     setHandwritingStatus("ဖတ်မရသေးပါ။ ပိုရှင်းအောင်ရေးပြီး ပြန်စမ်းပါ။");
             });
@@ -553,7 +553,7 @@ public class MayMiImeService extends InputMethodService {
             handwritingCandidateRow.addView(option,p);
             option.setOnClickListener(v->{
                 // Accept exactly one candidate and invalidate any duplicate/stale callback.
-                handwritingRequestSequence.incrementAndGet();
+                handwritingRequestGate.invalidate();
                 InputConnection ic=getCurrentInputConnection();
                 if(ic!=null)ic.commitText(value,1);
                 typedBuffer=MyanmarTextBuffer.keepLastCodePoints(value,40);
@@ -693,7 +693,7 @@ public class MayMiImeService extends InputMethodService {
         }
     }
     @Override public void onDestroy(){
-        handwritingRequestSequence.incrementAndGet();
+        handwritingRequestGate.invalidate();
         stopDeleteRepeat();
         stopVoiceTyping();
         if(handwritingRecognizer!=null){handwritingRecognizer.close();handwritingRecognizer=null;}
