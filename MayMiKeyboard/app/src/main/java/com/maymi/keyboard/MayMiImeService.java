@@ -272,7 +272,24 @@ public class MayMiImeService extends InputMethodService {
                         if(!word.isEmpty())loaded.add(word);
                     }catch(Exception ignored){}
                 }
-                Collections.sort(loaded);
+                // Add the MIT-licensed Myanmar word lists (nouns, verbs, adjectives, etc.).
+                String[] files={"adjectives.json","adverbs.json","conjunctions.json","nouns.json",
+                        "particles.json","postpositions.json","pronouns.json","verbs.json"};
+                for(String file:files){
+                    try(BufferedReader wordReader=new BufferedReader(new InputStreamReader(
+                            getAssets().open("myanmar_words/"+file), StandardCharsets.UTF_8))){
+                        StringBuilder json=new StringBuilder(); String part;
+                        while((part=wordReader.readLine())!=null)json.append(part);
+                        org.json.JSONArray words=new org.json.JSONArray(json.toString());
+                        for(int i=0;i<words.length();i++){
+                            String word=words.optString(i,"");
+                            if(!word.isEmpty())loaded.add(word);
+                        }
+                    }catch(Exception ignored){}
+                }
+                // Remove duplicates before binary-search prefix suggestions.
+                java.util.Set<String> unique=new java.util.TreeSet<>(loaded);
+                loaded.clear(); loaded.addAll(unique);
                 synchronized(paliWords){paliWords.clear();paliWords.addAll(loaded);}
                 paliLoaded=true;
                 handler.post(this::refreshCandidates);
