@@ -75,7 +75,7 @@ public final class MyanglishEngine {
             if (count > MAX_PHRASE_WORDS) MAX_PHRASE_WORDS = count;
         }
         if (myanmar != null && !myanmar.isEmpty()) {
-            MYANMAR_TO_ROMAN.putIfAbsent(myanmar, forms[0]);
+            if (!MYANMAR_TO_ROMAN.containsKey(myanmar)) {\n                MYANMAR_TO_ROMAN.put(myanmar, forms[0]);\n            }
         }
     }
 
