@@ -206,8 +206,8 @@ public final class OfflineDictionaryDb extends SQLiteOpenHelper {
         if (safe.isEmpty()) return null;
         String match = column + " : \"" + safe + "\"";
         try (Cursor cursor = getReadableDatabase().rawQuery(
-                "SELECT language,roman_key,script_text,english_meaning,source,license,confidence FROM lexicon_fts "
-                + "JOIN " + TABLE + " USING(language,roman_key,script_text) WHERE lexicon_fts MATCH ? AND language=? LIMIT 1",
+                "SELECT lexicon.language,lexicon.roman_key,lexicon.script_text,lexicon.english_meaning,lexicon.source,lexicon.license,lexicon.confidence FROM lexicon_fts "
+                + "JOIN " + TABLE + " USING(language,roman_key,script_text) WHERE lexicon_fts MATCH ? AND lexicon.language=? LIMIT 1",
                 new String[]{match, language})) {
             if (!cursor.moveToFirst()) return null;
             return new Entry(cursor.getString(0), cursor.getString(1), cursor.getString(2),
