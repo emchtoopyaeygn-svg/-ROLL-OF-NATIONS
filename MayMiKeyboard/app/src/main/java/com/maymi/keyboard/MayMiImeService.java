@@ -24,6 +24,17 @@ import java.io.BufferedReader;
 import java.io.InputStreamReader;
 import java.nio.charset.StandardCharsets;
 import org.json.JSONObject;
+import com.google.mlkit.common.MlKitException;
+import com.google.mlkit.common.model.DownloadConditions;
+import com.google.mlkit.common.model.RemoteModelManager;
+import com.google.mlkit.vision.digitalink.DigitalInkRecognition;
+import com.google.mlkit.vision.digitalink.DigitalInkRecognitionModel;
+import com.google.mlkit.vision.digitalink.DigitalInkRecognitionModelIdentifier;
+import com.google.mlkit.vision.digitalink.DigitalInkRecognizer;
+import com.google.mlkit.vision.digitalink.DigitalInkRecognizerOptions;
+import com.google.mlkit.vision.digitalink.Ink;
+import com.google.mlkit.vision.digitalink.RecognitionCandidate;
+import com.google.mlkit.vision.digitalink.RecognitionResult;
 
 public class MayMiImeService extends InputMethodService {
     private boolean english=false, symbols=false, shift=false;
@@ -33,6 +44,16 @@ public class MayMiImeService extends InputMethodService {
     private final Handler handler=new Handler(Looper.getMainLooper());
     private final List<String> paliWords=new ArrayList<>();
     private volatile boolean paliLoaded=false;
+    private boolean handwriting=false;
+    private String handwritingLanguage="my";
+    private String handwritingModelTag="";
+    private String handwritingRecognizerTag="";
+    private String handwritingDownloadTag="";
+    private DigitalInkRecognitionModel handwritingModel;
+    private DigitalInkRecognizer handwritingRecognizer;
+    private HandwritingCanvasView handwritingCanvas;
+    private LinearLayout handwritingCandidateRow;
+    private TextView handwritingStatus;
     private final int bg=Color.rgb(18,19,24), keyBg=Color.rgb(38,40,47),
         functionBg=Color.rgb(54,57,66), ink=Color.WHITE, muted=Color.rgb(190,194,205),
         accent=Color.rgb(151,169,255);
@@ -92,12 +113,14 @@ public class MayMiImeService extends InputMethodService {
     }
     private void rebuild(){
         if(panel==null)return; panel.removeAllViews();
+        if(handwriting){buildHandwritingPanel();return;}
         LinearLayout top=new LinearLayout(this); top.setGravity(Gravity.CENTER_VERTICAL);
         TextView brand=new TextView(this); brand.setText("MayMi"); brand.setTextColor(accent);
         brand.setTextSize(15); brand.setTypeface(Typeface.DEFAULT_BOLD); brand.setPadding(dp(9),0,0,0);
         top.addView(brand,new LinearLayout.LayoutParams(0,dp(30),1));
         addFunction(top,symbols?"ABC":"123",()->{symbols=!symbols;shift=false;rebuild();},.65f);
         addFunction(top,"္",()->showPaliPanel(),.65f);
+        addFunction(top,"✍",()->{handwriting=true;rebuild();ensureHandwritingRecognizer();},.65f);
         addFunction(top,"⚙",()->{
             try{startActivity(new android.content.Intent(this,MainActivity.class).addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK));}
             catch(Exception ignored){}
@@ -261,6 +284,202 @@ public class MayMiImeService extends InputMethodService {
         try{alternatePopup.showAtLocation(panel,Gravity.BOTTOM|Gravity.CENTER_HORIZONTAL,0,dp(86));}
         catch(Exception ignored){}
     }
+
+    private String handwritingModelLanguage(){
+        return "en-US".equals(handwritingLanguage) ? "en-US" : "my";
+    }
+    private void setHandwritingLanguage(String language){
+        handwritingLanguage=language;
+        rebuild();
+        ensureHandwritingRecognizer();
+    }
+    private TextView handwritingModeButton(String label,boolean selected,Runnable action){
+        TextView button=key(label,true,13);
+        button.setBackground(round(selected?Color.rgb(75,101,160):functionBg,dp(8)));
+        button.setTextColor(ink);
+        button.setOnClickListener(v->action.run());
+        return button;
+    }
+    private void buildHandwritingPanel(){
+        LinearLayout header=new LinearLayout(this);
+        header.setGravity(Gravity.CENTER_VERTICAL);
+        TextView brand=new TextView(this);
+        brand.setText("MayMi ✍");brand.setTextColor(accent);brand.setTextSize(15);
+        brand.setTypeface(Typeface.DEFAULT_BOLD);
+        header.addView(brand,new LinearLayout.LayoutParams(0,dp(34),1));
+        TextView back=handwritingModeButton("⌨",false,()->{handwriting=false;rebuild();});
+        header.addView(back,new LinearLayout.LayoutParams(dp(48),dp(34)));
+        panel.addView(header,new LinearLayout.LayoutParams(-1,dp(38)));
+
+        LinearLayout modes=new LinearLayout(this);
+        modes.setGravity(Gravity.CENTER);
+        String current=handwritingLanguage;
+        TextView mm=handwritingModeButton("မြန်မာ","my".equals(current),()->setHandwritingLanguage("my"));
+        TextView en=handwritingModeButton("English","en-US".equals(current),()->setHandwritingLanguage("en-US"));
+        TextView pali=handwritingModeButton("ပါဠိ","pali".equals(current),()->setHandwritingLanguage("pali"));
+        for(TextView v:new TextView[]{mm,en,pali}){
+            LinearLayout.LayoutParams p=new LinearLayout.LayoutParams(0,dp(37),1);
+            p.setMargins(dp(3),dp(2),dp(3),dp(2));modes.addView(v,p);
+        }
+        panel.addView(modes,new LinearLayout.LayoutParams(-1,dp(42)));
+
+        handwritingStatus=new TextView(this);
+        handwritingStatus.setTextColor(muted);handwritingStatus.setTextSize(12);
+        handwritingStatus.setGravity(Gravity.CENTER);handwritingStatus.setText("စာရေးပြီး ဖတ်ရန်ကို နှိပ်ပါ။");
+        panel.addView(handwritingStatus,new LinearLayout.LayoutParams(-1,dp(27)));
+
+        handwritingCandidateRow=new LinearLayout(this);
+        handwritingCandidateRow.setGravity(Gravity.CENTER);
+        panel.addView(handwritingCandidateRow,new LinearLayout.LayoutParams(-1,dp(39)));
+
+        handwritingCanvas=new HandwritingCanvasView(this);
+        LinearLayout.LayoutParams canvasParams=new LinearLayout.LayoutParams(-1,0,1);
+        canvasParams.setMargins(dp(2),dp(3),dp(2),dp(3));
+        panel.addView(handwritingCanvas,canvasParams);
+
+        LinearLayout actions=new LinearLayout(this);
+        actions.setGravity(Gravity.CENTER);
+        addBottom(actions,"ဖတ်ရန်",1.15f,this::recognizeHandwriting);
+        addBottom(actions,"နောက်ပြန်",.95f,()->{
+            if(handwritingCanvas!=null)handwritingCanvas.undo();
+        });
+        addBottom(actions,"ရှင်းရန်",.9f,()->{
+            if(handwritingCanvas!=null)handwritingCanvas.clear();
+            if(handwritingCandidateRow!=null)handwritingCandidateRow.removeAllViews();
+        });
+        panel.addView(actions,new LinearLayout.LayoutParams(-1,dp(43)));
+        ensureHandwritingRecognizer();
+    }
+    private void setHandwritingStatus(String message){
+        if(handwritingStatus!=null)handwritingStatus.setText(message);
+    }
+    private void ensureHandwritingRecognizer(){
+        if(!handwriting || panel==null)return;
+        final String tag=handwritingModelLanguage();
+        if(tag.equals(handwritingRecognizerTag) && handwritingRecognizer!=null){
+            setHandwritingStatus("လက်ရေးဖတ်ရန် အသင့်ဖြစ်ပါပြီ။");
+            return;
+        }
+        if(tag.equals(handwritingDownloadTag)){
+            setHandwritingStatus("လက်ရေးမော်ဒယ် ဒေါင်းလုဒ်လုပ်နေပါတယ်…");
+            return;
+        }
+        final DigitalInkRecognitionModel model;
+        try{
+            DigitalInkRecognitionModelIdentifier identifier=
+                    DigitalInkRecognitionModelIdentifier.fromLanguageTag(tag);
+            if(identifier==null){
+                setHandwritingStatus("ဒီဘာသာစကားအတွက် မော်ဒယ်မတွေ့ပါ။");
+                return;
+            }
+            model=DigitalInkRecognitionModel.builder(identifier).build();
+        }catch(MlKitException e){
+            setHandwritingStatus("မော်ဒယ်ရွေးချယ်မှု မအောင်မြင်ပါ။");
+            return;
+        }
+        handwritingModel=model;handwritingModelTag=tag;
+        setHandwritingStatus("လက်ရေးမော်ဒယ် စစ်ဆေးနေပါတယ်…");
+        RemoteModelManager manager=RemoteModelManager.getInstance();
+        manager.isModelDownloaded(model).addOnSuccessListener(downloaded->{
+            if(!handwriting || !tag.equals(handwritingModelLanguage()))return;
+            if(Boolean.TRUE.equals(downloaded)){
+                activateHandwritingRecognizer(model,tag);
+            }else{
+                handwritingDownloadTag=tag;
+                setHandwritingStatus("ပထမဆုံးအသုံးပြုမှုအတွက် မော်ဒယ် ဒေါင်းလုဒ်လုပ်နေပါတယ်…");
+                manager.download(model,new DownloadConditions.Builder().build())
+                    .addOnSuccessListener(done->{
+                        if(tag.equals(handwritingDownloadTag))handwritingDownloadTag="";
+                        if(handwriting && tag.equals(handwritingModelLanguage()))
+                            activateHandwritingRecognizer(model,tag);
+                    })
+                    .addOnFailureListener(error->{
+                        if(tag.equals(handwritingDownloadTag))handwritingDownloadTag="";
+                        if(handwriting && tag.equals(handwritingModelLanguage()))
+                            setHandwritingStatus("မော်ဒယ်ဒေါင်းလုဒ် မအောင်မြင်ပါ။ အင်တာနက်ချိတ်ပြီး ပြန်စမ်းပါ။");
+                    });
+            }
+        }).addOnFailureListener(error->{
+            if(handwriting && tag.equals(handwritingModelLanguage()))
+                setHandwritingStatus("မော်ဒယ်စစ်ဆေးမှု မအောင်မြင်ပါ။");
+        });
+    }
+    private void activateHandwritingRecognizer(DigitalInkRecognitionModel model,String tag){
+        try{
+            if(handwritingRecognizer!=null){handwritingRecognizer.close();handwritingRecognizer=null;}
+            handwritingRecognizer=DigitalInkRecognition.getClient(
+                    DigitalInkRecognizerOptions.builder(model).build());
+            handwritingRecognizerTag=tag;
+            setHandwritingStatus("လက်ရေးဖတ်ရန် အသင့်ဖြစ်ပါပြီ။");
+        }catch(Exception e){
+            setHandwritingStatus("လက်ရေးဖတ်စနစ် စတင်မရပါ။");
+        }
+    }
+    private int paliCandidateScore(String candidate){
+        if(!paliLoaded)return 0;
+        int score=0;
+        String[] words=candidate.trim().split("[\\\\s၊။]+");
+        synchronized(paliWords){
+            for(String word:words){
+                if(!word.isEmpty() && Collections.binarySearch(paliWords,word)>=0)score++;
+            }
+        }
+        return score;
+    }
+    private void recognizeHandwriting(){
+        if(handwritingCanvas==null || handwritingCanvas.getStrokeCount()==0){
+            setHandwritingStatus("အရင်ဆုံး လက်ရေးရေးပေးပါဦး။");return;
+        }
+        if(handwritingRecognizer==null){
+            ensureHandwritingRecognizer();
+            setHandwritingStatus("မော်ဒယ်အသင့်ဖြစ်လာမှ ဖတ်ပေးပါမယ်။");
+            return;
+        }
+        setHandwritingStatus("လက်ရေးဖတ်နေပါတယ်…");
+        Ink ink=handwritingCanvas.getInk();
+        handwritingRecognizer.recognize(ink)
+            .addOnSuccessListener(result->{
+                List<String> words=new ArrayList<>();
+                for(RecognitionCandidate candidate:result.getCandidates()){
+                    String value=candidate.getText();
+                    if(value!=null && !value.trim().isEmpty() && !words.contains(value))
+                        words.add(value);
+                }
+                if("pali".equals(handwritingLanguage) && words.size()>1){
+                    words.sort((a,b)->Integer.compare(paliCandidateScore(b),paliCandidateScore(a)));
+                }
+                showHandwritingCandidates(words);
+            })
+            .addOnFailureListener(error->setHandwritingStatus("ဖတ်မရသေးပါ။ ပိုရှင်းအောင်ရေးပြီး ပြန်စမ်းပါ။"));
+    }
+    private void showHandwritingCandidates(List<String> words){
+        if(handwritingCandidateRow==null)return;
+        handwritingCandidateRow.removeAllViews();
+        int count=Math.min(4,words.size());
+        if(count==0){setHandwritingStatus("စာလုံးမတွေ့ပါ။ ထပ်ရေးကြည့်ပါ။");return;}
+        setHandwritingStatus("မှန်တဲ့စာလုံးကို ရွေးနှိပ်ပါ။");
+        for(int i=0;i<count;i++){
+            final String value=words.get(i);
+            TextView option=key(value,false,17);
+            LinearLayout.LayoutParams p=new LinearLayout.LayoutParams(0,dp(36),1);
+            p.setMargins(dp(2),dp(1),dp(2),dp(1));
+            handwritingCandidateRow.addView(option,p);
+            option.setOnClickListener(v->{
+                InputConnection ic=getCurrentInputConnection();
+                if(ic!=null)ic.commitText(value,1);
+                typedBuffer=value;
+                if(handwritingCanvas!=null)handwritingCanvas.clear();
+                handwritingCandidateRow.removeAllViews();
+                setHandwritingStatus("ထည့်ပြီးပါပြီ။ ဆက်ရေးနိုင်ပါတယ်။");
+                refreshCandidates();
+            });
+        }
+    }
+    @Override public void onDestroy(){
+        if(handwritingRecognizer!=null){handwritingRecognizer.close();handwritingRecognizer=null;}
+        super.onDestroy();
+    }
+
     // Myanmar Unicode U+1031 (ေ) is stored before its base consonant.
     // If users tap a consonant first and then the ေ key, move ေ to the
     // correct logical position instead of committing malformed order.

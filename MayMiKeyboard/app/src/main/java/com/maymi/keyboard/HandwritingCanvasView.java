@@ -1,0 +1,107 @@
+package com.maymi.keyboard;
+
+import android.content.Context;
+import android.graphics.Canvas;
+import android.graphics.Color;
+import android.graphics.Paint;
+import android.graphics.Path;
+import android.graphics.RectF;
+import android.view.MotionEvent;
+import android.view.View;
+import com.google.mlkit.vision.digitalink.Ink;
+import java.util.ArrayList;
+import java.util.List;
+
+/** Captures ordered touch strokes for on-device ML Kit Digital Ink recognition. */
+public final class HandwritingCanvasView extends View {
+    private final Paint inkPaint=new Paint(Paint.ANTI_ALIAS_FLAG);
+    private final Paint backgroundPaint=new Paint(Paint.ANTI_ALIAS_FLAG);
+    private final Paint guidePaint=new Paint(Paint.ANTI_ALIAS_FLAG);
+    private final List<Ink.Stroke> strokes=new ArrayList<>();
+    private final List<Path> paths=new ArrayList<>();
+    private Ink.Stroke.Builder activeStroke;
+    private Path activePath;
+
+    public HandwritingCanvasView(Context context){
+        super(context);
+        setLayerType(View.LAYER_TYPE_SOFTWARE,null);
+        inkPaint.setColor(Color.rgb(28,39,56));
+        inkPaint.setStyle(Paint.Style.STROKE);
+        inkPaint.setStrokeWidth(7f);
+        inkPaint.setStrokeCap(Paint.Cap.ROUND);
+        inkPaint.setStrokeJoin(Paint.Join.ROUND);
+        backgroundPaint.setColor(Color.WHITE);
+        backgroundPaint.setStyle(Paint.Style.FILL);
+        guidePaint.setColor(Color.rgb(224,230,238));
+        guidePaint.setStrokeWidth(1.5f);
+        guidePaint.setStyle(Paint.Style.STROKE);
+        setBackgroundColor(Color.WHITE);
+        setFocusable(true);
+    }
+    @Override protected void onDraw(Canvas canvas){
+        super.onDraw(canvas);
+        canvas.drawRoundRect(new RectF(0,0,getWidth(),getHeight()),14,14,backgroundPaint);
+        float mid=getHeight()*0.52f;
+        canvas.drawLine(dp(12),mid,getWidth()-dp(12),mid,guidePaint);
+        for(Path path:paths)canvas.drawPath(path,inkPaint);
+        if(activePath!=null)canvas.drawPath(activePath,inkPaint);
+        guidePaint.setColor(Color.rgb(210,218,229));
+        canvas.drawRoundRect(new RectF(1,1,getWidth()-1,getHeight()-1),14,14,guidePaint);
+    }
+    private float dp(float value){return value*getResources().getDisplayMetrics().density;}
+    private void addPoint(float x,float y,long time){
+        if(activeStroke!=null)activeStroke.addPoint(Ink.Point.create(x,y,time));
+    }
+    @Override public boolean onTouchEvent(MotionEvent event){
+        float x=event.getX(),y=event.getY();
+        long time=event.getEventTime();
+        switch(event.getActionMasked()){
+            case MotionEvent.ACTION_DOWN:
+                activeStroke=Ink.Stroke.builder();
+                activePath=new Path();
+                activePath.moveTo(x,y);
+                addPoint(x,y,time);
+                invalidate();
+                return true;
+            case MotionEvent.ACTION_MOVE:
+                if(activeStroke!=null){
+                    for(int i=0;i<event.getHistorySize();i++){
+                        float hx=event.getHistoricalX(i),hy=event.getHistoricalY(i);
+                        addPoint(hx,hy,event.getHistoricalEventTime(i));
+                        activePath.lineTo(hx,hy);
+                    }
+                    addPoint(x,y,time);
+                    activePath.lineTo(x,y);
+                    invalidate();
+                }
+                return true;
+            case MotionEvent.ACTION_UP:
+                if(activeStroke!=null){
+                    addPoint(x,y,time);
+                    activePath.lineTo(x,y);
+                    strokes.add(activeStroke.build());
+                    paths.add(new Path(activePath));
+                    activeStroke=null;activePath=null;
+                    invalidate();
+                }
+                performClick();
+                return true;
+            case MotionEvent.ACTION_CANCEL:
+                activeStroke=null;activePath=null;invalidate();return true;
+        }
+        return true;
+    }
+    @Override public boolean performClick(){super.performClick();return true;}
+    public Ink getInk(){
+        Ink.Builder builder=Ink.builder();
+        for(Ink.Stroke stroke:strokes)builder.addStroke(stroke);
+        return builder.build();
+    }
+    public int getStrokeCount(){return strokes.size();}
+    public void clear(){strokes.clear();paths.clear();activeStroke=null;activePath=null;invalidate();}
+    public void undo(){
+        if(activeStroke!=null){activeStroke=null;activePath=null;}
+        else if(!strokes.isEmpty()){strokes.remove(strokes.size()-1);paths.remove(paths.size()-1);}
+        invalidate();
+    }
+}

@@ -6,7 +6,10 @@ android {
         applicationId 'com.maymi.keyboard'
         minSdk 23
         targetSdk 28
-        versionCode 10
-        versionName '0.9.0'
+        versionCode 11
+        versionName '0.10.0'
     }
+}
+dependencies {
+    implementation 'com.google.mlkit:digital-ink-recognition:19.0.0'
 }
