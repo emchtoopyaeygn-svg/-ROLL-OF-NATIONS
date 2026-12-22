@@ -20,6 +20,8 @@ public final class MyanglishEngine {
     private static final Set<String> AMBIGUOUS_COMPACT = new HashSet<>();
     private static int MAX_PHRASE_WORDS = 1;
     private static int MAX_COMPACT_LENGTH = 1;
+    // Bound dynamic-programming work for pasted unspaced input.
+    private static final int MAX_COMPACT_INPUT_LENGTH = 512;
 
     static {
         add(new String[]{"mingalarpar", "mingalaba", "mingalar ba", "min ga lar par"}, "မင်္ဂလာပါ", "Hello.");
@@ -125,6 +127,8 @@ public final class MyanglishEngine {
                 continue;
             }
             if (normalized.indexOf(' ') < 0) {
+                if (normalized.length() > MAX_COMPACT_INPUT_LENGTH)
+                    return Result.unsupported(original);
                 List<Entry> compactParts = segmentCompact(normalized);
                 if (compactParts == null) return Result.unsupported(original);
                 for (Entry part : compactParts) {
