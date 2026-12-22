@@ -1,9 +1,0 @@
-{
-  "status": "pending_validation",
-  "version": 1,
-  "language_pairs": ["en-my", "my-en"],
-  "format": "onnx-int8",
-  "target_size_bytes": {"min": 70000000, "max": 120000000},
-  "files": [],
-  "note": "No model artifact is published. Publish only after Burmese quality, mobile RAM, license, and SHA-256 validation."
-}
