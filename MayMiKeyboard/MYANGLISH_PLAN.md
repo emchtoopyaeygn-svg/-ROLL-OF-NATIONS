@@ -1,6 +1,6 @@
 # MayMi Keyboard — Myanglish, Two-Way Chat, and Voice Typing Plan
 
-Status: requirements/specification and research plan only. Myanglish engine, chat helper, voice typing engine, and voice-model updater are not yet implemented. Do not start an APK build until the user explicitly asks.
+Status: staged implementation in progress. Myanglish engine and chat helper are not implemented yet. A first Android SpeechRecognizer voice-typing path is now present in source with an explicit microphone action, runtime permission, online-processing consent, and up to four selectable transcript candidates. It has not been compiled or tested on a device; Burmese locale support depends on the installed recognition provider. The provider manages its own speech models; a MayMi-managed signed model updater with version verification and rollback is not implemented. Do not start an APK build until the user explicitly asks.
 
 ## 1. Optional mode selection
 
@@ -51,7 +51,7 @@ When the user writes a Burmese or Pali-script reply, offer a Latin-letter Myangl
 - Use contextual language models and Myanmar/English vocabulary to rank plausible transcriptions. For uncertain words, show alternatives and let the user correct them rather than silently committing a low-confidence guess.
 - Preserve the speaker's intended words; do not rewrite or translate speech unless the user explicitly chooses that action. Punctuation and sentence segmentation must be editable.
 - Handle noise, pauses, microphone permission denial, network loss, and unsupported language/model states gracefully.
-- Prefer on-device/offline recognition where Myanmar and English models are verified to work. If online recognition is needed for better coverage, clearly disclose when audio leaves the device and require explicit opt-in. Do not upload or store recordings by default.
+- Prefer on-device/offline recognition where Myanmar and English models are verified to work. The current prototype uses Android SpeechRecognizer after an explicit in-app consent and microphone permission; its provider may send audio to remote servers. The current code does not yet verify locale availability before starting, and Burmese support must be tested on the target phone. Do not upload or store recordings by default in MayMi.
 - Test with consenting native speakers across regional accents, speaking speeds, ages, voice characteristics, code-switching, noisy/quiet environments, and clear/unclear articulation. Measure Myanmar and English word error rate and phrase accuracy separately.
 - Keep raw audio and correction data local by default. Any future personalization from corrections must be opt-in and user-controllable.
 
@@ -70,7 +70,7 @@ When the user writes a Burmese or Pali-script reply, offer a Latin-letter Myangl
 
 ### Security and integrity
 
-- Use HTTPS and a signed manifest. Verify the manifest signature with a public key pinned in the app; verify each downloaded file's SHA-256 hash, expected size, model identity, version, supported languages, runtime compatibility, and license metadata before activation.
+- For any MayMi-managed model package, use HTTPS and a signed manifest. Verify the manifest signature with a public key pinned in the app; verify each downloaded file's SHA-256 hash, expected size, model identity, version, supported languages, runtime compatibility, and license metadata before activation. Android SpeechRecognizer's provider-managed model downloads are outside this MayMi-controlled verification and rollback mechanism.
 - Reject expired, unsigned, malformed, downgraded, incompatible, or hash-mismatched releases. Prevent rollback to a known-vulnerable version except through an explicit recovery path.
 - Download to a staging directory, validate there, then atomically switch the active model pointer. Never overwrite the last-known-good files in place.
 - Do not execute downloaded content. Keep model files isolated from app code and use least-privilege storage.
