@@ -1,6 +1,12 @@
 name: Build MayMi Keyboard APK
 on:
-  # Manual only: do not build APKs on ordinary source commits.
+  # Build a test APK for the authorized feature branch; manual runs remain available.
+  push:
+    branches:
+      - feature/maymi-handwriting
+    paths:
+      - "MayMiKeyboard/**"
+      - ".github/workflows/maymi-keyboard-build.yml"
   workflow_dispatch:
 jobs:
   build:
