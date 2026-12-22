@@ -1,6 +1,10 @@
 package com.maymi.keyboard;
 
 import android.app.Activity;
+import android.app.AlertDialog;
+import android.Manifest;
+import android.content.pm.PackageManager;
+import android.widget.Toast;
 import android.content.Intent;
 import android.os.Bundle;
 import android.provider.Settings;
@@ -59,7 +63,64 @@ public class MainActivity extends Activity {
         note.setTextColor(Color.rgb(105,108,120));
         note.setPadding(0,dp(20),0,0);
         root.addView(note);
+        Button voice = makeButton("၃။ အသံနဲ့ စာရိုက်ရန် ဖွင့်မည်");
+        voice.setOnClickListener(v -> showVoiceSetupDialog());
+        root.addView(voice);
+
+        TextView voiceNote = new TextView(this);
+        voiceNote.setText("အသံနဲ့ စာရိုက်တဲ့အခါ ရွေးချယ်ထားတဲ့ အသံမှတ်သားဝန်ဆောင်မှုက အသံကို အွန်လိုင်းပို့နိုင်ပါတယ်။ မိုက်ခရိုဖုန်းကို ကိုယ်တိုင်နှိပ်မှသာ စတင်ပါမယ်။ ဝန်ဆောင်မှုပေးသူရဲ့ ကိုယ်ရေးလုံခြုံမှုစည်းမျဉ်းလည်း သက်ဆိုင်ပါတယ်။");
+        voiceNote.setTextSize(13);
+        voiceNote.setTextColor(Color.rgb(105,108,120));
+        voiceNote.setPadding(0,dp(8),0,0);
+        root.addView(voiceNote);
+
         setContentView(root);
+        if (getIntent().getBooleanExtra("setup_voice", false)) {
+            root.post(this::showVoiceSetupDialog);
+        }
+    }
+
+    private void showVoiceSetupDialog() {
+        boolean alreadyConsented = getSharedPreferences("maymi_privacy", MODE_PRIVATE)
+                .getBoolean("voice_provider_consent", false);
+        AlertDialog.Builder dialog = new AlertDialog.Builder(this)
+                .setTitle("အသံနဲ့ စာရိုက်ခြင်း")
+                .setMessage("မိုက်ခရိုဖုန်းခလုတ်ကို ကိုယ်တိုင်နှိပ်မှသာ အသံဖမ်းယူပါမယ်။ Android ရဲ့ Speech Recognition ဝန်ဆောင်မှုက အသံကို အွန်လိုင်းဆာဗာသို့ ပို့နိုင်ပါတယ်။ MayMi က အသံဖိုင်ကို ကိုယ်တိုင်သိမ်းဆည်းမထားပါဘူး၊ ဒါပေမဲ့ ဝန်ဆောင်မှုပေးသူရဲ့ ဒေတာစည်းမျဉ်းတွေ သက်ဆိုင်ပါတယ်။ မြန်မာဘာသာ ရရှိနိုင်မှုက ဖုန်းနဲ့ ဝန်ဆောင်မှုပေါ် မူတည်ပါတယ်။ ဆက်လုပ်မလား။")
+                .setNegativeButton("မလုပ်တော့ပါ", (d, w) -> {});
+        dialog.setPositiveButton(alreadyConsented ? "ဆက်လုပ်မည်" : "သဘောတူပြီး ဖွင့်မည်",
+                (d, w) -> {
+                    getSharedPreferences("maymi_privacy", MODE_PRIVATE)
+                            .edit().putBoolean("voice_provider_consent", true).apply();
+                    requestMicrophonePermissionIfNeeded();
+                });
+        if (alreadyConsented) {
+            dialog.setNeutralButton("ခွင့်ပြုချက် ပိတ်မည်", (d, w) -> {
+                getSharedPreferences("maymi_privacy", MODE_PRIVATE)
+                        .edit().putBoolean("voice_provider_consent", false).apply();
+                Toast.makeText(this, "အသံဝန်ဆောင်မှု သဘောတူညီချက် ပိတ်ပြီးပါပြီ။", Toast.LENGTH_SHORT).show();
+            });
+        }
+        dialog.show();
+    }
+
+    private void requestMicrophonePermissionIfNeeded() {
+        if (android.os.Build.VERSION.SDK_INT < 23 ||
+                checkSelfPermission(Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED) {
+            Toast.makeText(this, "အသံနဲ့ စာရိုက်နိုင်ပါပြီ။ ကီးဘုတ်ပေါ်က 🎙 ကိုနှိပ်ပါ။", Toast.LENGTH_LONG).show();
+            return;
+        }
+        requestPermissions(new String[]{Manifest.permission.RECORD_AUDIO}, 7102);
+    }
+
+    @Override public void onRequestPermissionsResult(int requestCode, String[] permissions, int[] grantResults) {
+        super.onRequestPermissionsResult(requestCode, permissions, grantResults);
+        if (requestCode == 7102) {
+            boolean granted = grantResults.length > 0 && grantResults[0] == PackageManager.PERMISSION_GRANTED;
+            Toast.makeText(this, granted
+                    ? "မိုက်ခရိုဖုန်းခွင့်ပြုချက် ရပါပြီ။ ကီးဘုတ်ပေါ်က 🎙 ကိုနှိပ်ပါ။"
+                    : "မိုက်ခရိုဖုန်းခွင့်ပြုချက် မရသေးပါ။ ဖွင့်မှသာ အသံရိုက်နိုင်ပါမယ်။",
+                    Toast.LENGTH_LONG).show();
+        }
     }
 
     private Button makeButton(String text) {
