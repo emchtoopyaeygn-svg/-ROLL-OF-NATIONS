@@ -1,5 +1,5 @@
 name: MayMi Keyboard Compile Check
-# Source-only verification; deliberately does not assemble an APK.
+# Source-only verification; deliberately does not assemble an APK.\n# Triggered after the Myanglish engine repair.
 
 on:
   push:
