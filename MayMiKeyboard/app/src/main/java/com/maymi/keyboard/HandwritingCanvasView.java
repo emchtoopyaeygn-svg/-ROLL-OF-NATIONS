@@ -21,6 +21,11 @@ public final class HandwritingCanvasView extends View {
     private final List<Path> paths=new ArrayList<>();
     private Ink.Stroke.Builder activeStroke;
     private Path activePath;
+    private Runnable onStrokeStarted;
+
+    public void setOnStrokeStartedListener(Runnable listener){
+        onStrokeStarted=listener;
+    }
 
     public HandwritingCanvasView(Context context){
         super(context);
@@ -57,6 +62,7 @@ public final class HandwritingCanvasView extends View {
         long time=event.getEventTime();
         switch(event.getActionMasked()){
             case MotionEvent.ACTION_DOWN:
+                if(onStrokeStarted!=null)onStrokeStarted.run();
                 activeStroke=Ink.Stroke.builder();
                 activePath=new Path();
                 activePath.moveTo(x,y);
