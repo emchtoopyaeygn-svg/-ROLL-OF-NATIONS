@@ -17,7 +17,7 @@ import java.util.Locale;
  */
 public final class OfflineDictionaryDb extends SQLiteOpenHelper {
     private static final String DB_NAME = "maymi_lexicon.db";
-    private static final int DB_VERSION = 4;
+    private static final int DB_VERSION = 5;
     public static final String STARTER_LICENSE_STATUS = "PENDING_REVIEW_NOT_FOR_REDISTRIBUTION";
     private static final String TABLE = "lexicon";
 
