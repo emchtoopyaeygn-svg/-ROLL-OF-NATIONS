@@ -24,9 +24,8 @@ public final class PaliPhrasePredictor {
                 String normalized=clean(line);
                 if(normalized.isEmpty())continue;
                 String[] words=normalized.split(" ");
-                if(words.length<2)continue;
-                phrases.add(words);
                 for(String word:words)vocabulary.add(word);
+                if(words.length>=2)phrases.add(words);
             }
         }catch(Exception ignored){
             // Optional phrase data must never prevent the keyboard from opening.
