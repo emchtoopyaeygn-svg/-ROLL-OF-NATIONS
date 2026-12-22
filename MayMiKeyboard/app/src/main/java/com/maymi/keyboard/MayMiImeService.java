@@ -33,6 +33,7 @@ import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
 import java.util.Collections;
+import java.lang.ref.WeakReference;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.atomic.AtomicInteger;
@@ -51,10 +52,10 @@ import com.google.mlkit.vision.digitalink.recognition.DigitalInkRecognizerOption
 import com.google.mlkit.vision.digitalink.recognition.Ink;
 
 public class MayMiImeService extends InputMethodService {
-    private static volatile MayMiImeService activeInstance;
+    private static volatile WeakReference<MayMiImeService> activeInstance;
 
     public static boolean insertTextIntoCurrentEditor(String text){
-        MayMiImeService service=activeInstance;
+        MayMiImeService service=activeInstance==null?null:activeInstance.get();
         if(service==null||text==null)return false;
         InputConnection connection=service.getCurrentInputConnection();
         if(connection==null)return false;
@@ -257,7 +258,7 @@ public class MayMiImeService extends InputMethodService {
 
     @Override public void onCreate(){
         super.onCreate();
-        activeInstance=this;
+        activeInstance=new WeakReference<>(this);
         dictionaryDb=new OfflineDictionaryDb(this);
         assetDictionaryDb=new DictionaryDatabaseHelper(this);
         assetDictionaryDb.importAssetsAsync(dictionaryExecutor,()->handler.post(()->{
@@ -329,6 +330,7 @@ public class MayMiImeService extends InputMethodService {
         keyboardRoot=new FrameLayout(this);
         keyboardRoot.setBackgroundColor(bg);
         int screenWidthDp=getResources().getConfiguration().screenWidthDp;
+        if(screenWidthDp<=0)screenWidthDp=Math.round(getResources().getDisplayMetrics().widthPixels/getResources().getDisplayMetrics().density);
         int contentWidth=dp(Math.min(screenWidthDp,600));
         FrameLayout.LayoutParams contentParams=new FrameLayout.LayoutParams(
                 contentWidth,FrameLayout.LayoutParams.WRAP_CONTENT,Gravity.CENTER);
@@ -1412,7 +1414,8 @@ public class MayMiImeService extends InputMethodService {
         cancelPendingHandwritingRecognition();
         handwritingDownloadTag="";
         serviceDestroyed=true;
-        if(activeInstance==this)activeInstance=null;
+        if(activeInstance!=null&&activeInstance.get()==this)activeInstance.clear();
+        activeInstance=null;
         if(keyboardPrefs!=null&&preferenceListener!=null)keyboardPrefs.unregisterOnSharedPreferenceChangeListener(preferenceListener);
         handwritingRequestGate.invalidate();
         stopDeleteRepeat();
