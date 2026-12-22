@@ -16,6 +16,11 @@ import android.graphics.drawable.GradientDrawable;
 import android.graphics.drawable.ColorDrawable;
 import android.os.Handler;
 import android.os.Looper;
+import android.os.Bundle;
+import android.content.pm.PackageManager;
+import android.speech.RecognitionListener;
+import android.speech.RecognizerIntent;
+import android.speech.SpeechRecognizer;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
@@ -52,6 +57,8 @@ public class MayMiImeService extends InputMethodService {
     private HandwritingCanvasView handwritingCanvas;
     private LinearLayout handwritingCandidateRow;
     private TextView handwritingStatus;
+    private SpeechRecognizer speechRecognizer;
+    private boolean voiceListening=false;
     private final int bg=Color.rgb(18,19,24), keyBg=Color.rgb(38,40,47),
         functionBg=Color.rgb(54,57,66), ink=Color.WHITE, muted=Color.rgb(190,194,205),
         accent=Color.rgb(151,169,255);
@@ -119,6 +126,7 @@ public class MayMiImeService extends InputMethodService {
         addFunction(top,symbols?"ABC":"123",()->{symbols=!symbols;shift=false;rebuild();},.65f);
         addFunction(top,"္",()->showPaliPanel(),.65f);
         addFunction(top,"✍",()->{handwriting=true;rebuild();},.65f);
+        addFunction(top,"🎙",this::startVoiceTyping,.65f);
         addFunction(top,"⚙",()->{
             try{startActivity(new android.content.Intent(this,MainActivity.class).addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK));}
             catch(Exception ignored){}
@@ -476,7 +484,128 @@ public class MayMiImeService extends InputMethodService {
             });
         }
     }
+    private void startVoiceTyping(){
+        if(android.os.Build.VERSION.SDK_INT>=23 &&
+                checkSelfPermission(android.Manifest.permission.RECORD_AUDIO)!=PackageManager.PERMISSION_GRANTED){
+            openVoiceSetup();
+            return;
+        }
+        boolean consent=getSharedPreferences("maymi_privacy",MODE_PRIVATE)
+                .getBoolean("voice_provider_consent",false);
+        if(!consent){
+            openVoiceSetup();
+            return;
+        }
+        if(!SpeechRecognizer.isRecognitionAvailable(this)){
+            showVoiceStatus("ဒီဖုန်းမှာ အသံမှတ်သားစနစ် မရရှိသေးပါ။");
+            return;
+        }
+        stopVoiceTyping();
+        try{
+            speechRecognizer=SpeechRecognizer.createSpeechRecognizer(this);
+            speechRecognizer.setRecognitionListener(new RecognitionListener(){
+                @Override public void onReadyForSpeech(Bundle params){voiceListening=true;showVoiceStatus("နားထောင်နေပါတယ်… စကားပြောပါ။");}
+                @Override public void onBeginningOfSpeech(){showVoiceStatus("အသံဖမ်းယူနေပါတယ်…");}
+                @Override public void onRmsChanged(float rmsdB){}
+                @Override public void onBufferReceived(byte[] buffer){}
+                @Override public void onEndOfSpeech(){voiceListening=false;showVoiceStatus("စာသားပြောင်းနေပါတယ်…");}
+                @Override public void onError(int error){
+                    voiceListening=false;
+                    showVoiceStatus(voiceErrorMessage(error));
+                }
+                @Override public void onResults(Bundle results){
+                    voiceListening=false;
+                    ArrayList<String> values=results==null?null:
+                            results.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION);
+                    showVoiceCandidates(values);
+                }
+                @Override public void onPartialResults(Bundle partialResults){
+                    ArrayList<String> values=partialResults==null?null:
+                            partialResults.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION);
+                    if(values!=null&&!values.isEmpty())showVoiceCandidates(values);
+                }
+                @Override public void onEvent(int eventType,Bundle params){}
+            });
+            Intent request=new Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH);
+            request.putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL,RecognizerIntent.LANGUAGE_MODEL_FREE_FORM);
+            request.putExtra(RecognizerIntent.EXTRA_LANGUAGE,english?"en-US":"my-MM");
+            request.putExtra(RecognizerIntent.EXTRA_LANGUAGE_PREFERENCE,english?"en-US":"my-MM");
+            request.putExtra(RecognizerIntent.EXTRA_PARTIAL_RESULTS,true);
+            request.putExtra(RecognizerIntent.EXTRA_MAX_RESULTS,4);
+            request.putExtra(RecognizerIntent.EXTRA_PREFER_OFFLINE,false);
+            request.putExtra(RecognizerIntent.EXTRA_CALLING_PACKAGE,getPackageName());
+            speechRecognizer.startListening(request);
+            showVoiceStatus("အသံမှတ်သားစနစ်ကို စတင်နေပါတယ်…");
+        }catch(Exception error){
+            stopVoiceTyping();
+            showVoiceStatus("အသံမှတ်သားစနစ် စတင်မရပါ။ ဖုန်းရဲ့ Speech Services ကို စစ်ဆေးပါ။");
+        }
+    }
+    private void openVoiceSetup(){
+        try{
+            startActivity(new Intent(this,MainActivity.class)
+                    .putExtra("setup_voice",true)
+                    .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
+            showVoiceStatus("အသံအသုံးပြုခွင့်နဲ့ ကိုယ်ရေးလုံခြုံမှုကို အရင်အတည်ပြုပေးပါ။");
+        }catch(Exception ignored){
+            showVoiceStatus("MayMi အက်ပ်ထဲကနေ အသံအသုံးပြုခွင့်ကို ဖွင့်ပေးပါ။");
+        }
+    }
+    private String voiceErrorMessage(int error){
+        switch(error){
+            case SpeechRecognizer.ERROR_AUDIO:return "မိုက်ခရိုဖုန်း အသံဖမ်းမရပါ။";
+            case SpeechRecognizer.ERROR_CLIENT:return "အသံမှတ်သားမှု ရပ်သွားပါတယ်။ ထပ်စမ်းပါ။";
+            case SpeechRecognizer.ERROR_INSUFFICIENT_PERMISSIONS:return "မိုက်ခရိုဖုန်းခွင့်ပြုချက် မရှိပါ။";
+            case SpeechRecognizer.ERROR_NETWORK:
+            case SpeechRecognizer.ERROR_NETWORK_TIMEOUT:return "အင်တာနက်ချိတ်ဆက်မှု မကောင်းပါ။";
+            case SpeechRecognizer.ERROR_NO_MATCH:return "စကားသံကို မသိနိုင်သေးပါ။ ဖြည်းဖြည်းနဲ့ ထပ်ပြောကြည့်ပါ။";
+            case SpeechRecognizer.ERROR_RECOGNIZER_BUSY:return "အသံမှတ်သားစနစ် အလုပ်များနေပါတယ်။";
+            case SpeechRecognizer.ERROR_SERVER:return "အသံမှတ်သားဝန်ဆောင်မှု ခဏမရပါ။";
+            case SpeechRecognizer.ERROR_SPEECH_TIMEOUT:return "အသံမကြားရပါ။ မိုက်ခရိုဖုန်းနားမှာ ပြောပေးပါ။";
+            default:return "အသံမှတ်သားမှု မအောင်မြင်ပါ။ ထပ်စမ်းကြည့်ပါ။";
+        }
+    }
+    private void showVoiceStatus(String message){
+        if(candidates==null)return;
+        candidates.removeAllViews();
+        TextView status=new TextView(this);
+        status.setText(message);status.setTextColor(muted);status.setTextSize(12);
+        status.setGravity(Gravity.CENTER);status.setSingleLine(true);
+        candidates.addView(status,new LinearLayout.LayoutParams(-1,dp(34)));
+    }
+    private void showVoiceCandidates(List<String> values){
+        if(candidates==null)return;
+        List<String> unique=new ArrayList<>();
+        if(values!=null)for(String value:values)
+            if(value!=null&&!value.trim().isEmpty()&&!unique.contains(value.trim()))unique.add(value.trim());
+        candidates.removeAllViews();
+        if(unique.isEmpty()){showVoiceStatus("စာသားမတွေ့ပါ။ ထပ်ပြောကြည့်ပါ။");return;}
+        int count=Math.min(4,unique.size());
+        for(int i=0;i<count;i++){
+            final String transcript=unique.get(i);
+            TextView option=key(transcript,false,13);
+            LinearLayout.LayoutParams p=new LinearLayout.LayoutParams(0,dp(34),1);
+            p.setMargins(dp(2),dp(1),dp(2),dp(1));candidates.addView(option,p);
+            option.setOnClickListener(v->{
+                InputConnection ic=getCurrentInputConnection();
+                if(ic!=null)ic.commitText(transcript,1);
+                typedBuffer+=transcript;
+                if(typedBuffer.length()>40)typedBuffer=typedBuffer.substring(typedBuffer.length()-40);
+                stopVoiceTyping();
+                refreshCandidates();
+            });
+        }
+    }
+    private void stopVoiceTyping(){
+        voiceListening=false;
+        if(speechRecognizer!=null){
+            try{speechRecognizer.cancel();}catch(Exception ignored){}
+            try{speechRecognizer.destroy();}catch(Exception ignored){}
+            speechRecognizer=null;
+        }
+    }
     @Override public void onDestroy(){
+        stopVoiceTyping();
         if(handwritingRecognizer!=null){handwritingRecognizer.close();handwritingRecognizer=null;}
         super.onDestroy();
     }
