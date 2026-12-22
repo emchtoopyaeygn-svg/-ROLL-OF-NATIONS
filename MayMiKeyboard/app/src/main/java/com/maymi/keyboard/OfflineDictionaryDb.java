@@ -106,28 +106,42 @@ public final class OfflineDictionaryDb extends SQLiteOpenHelper {
         }
     }
 
+    /** Searches both Myanmar and Pali starter entries for backward compatibility. */
     public Entry findRoman(String text) {
+        return findRoman(text, null);
+    }
+
+    /** Searches only the requested language code ("my" or "pi") when supplied. */
+    public Entry findRoman(String text, String language) {
         String normalized = normalizeKey(text);
         if (normalized.isEmpty()) return null;
-        Entry exact = queryOne("roman_key=?", new String[]{normalized});
+        Entry exact = queryOne("roman_key=?", new String[]{normalized}, language);
         if (exact != null) return exact;
         String compact = compactKey(normalized);
         return compact.isEmpty() ? null
-                : queryOne("compact_key=?", new String[]{compact});
+                : queryOne("compact_key=?", new String[]{compact}, language);
     }
 
+    /** Searches both Myanmar and Pali starter entries for backward compatibility. */
     public Entry findMyanmar(String text) {
-        if (text == null || text.trim().isEmpty()) return null;
-        return queryOne("script_text=?", new String[]{text.trim()});
+        return findMyanmar(text, null);
     }
 
-    private Entry queryOne(String selection, String[] args) {
+    /** Searches only the requested language code ("my" or "pi") when supplied. */
+    public Entry findMyanmar(String text, String language) {
+        if (text == null || text.trim().isEmpty()) return null;
+        return queryOne("script_text=?", new String[]{text.trim()}, language);
+    }
+
+    private Entry queryOne(String selection, String[] args, String language) {
         SQLiteDatabase db = getReadableDatabase();
+        String where = selection + (language == null ? " AND language IN (?,?)" : " AND language=?");
+        String[] whereArgs = language == null
+                ? append(args, new String[]{"my", "pi"}) : append(args, new String[]{language});
         try (Cursor cursor = db.query(TABLE,
                 new String[]{"language","roman_key","script_text","english_meaning",
                         "source","license","confidence"},
-                selection + " AND language IN (?,?)", append(args, new String[]{"my", "pi"}),
-                null, null, "confidence DESC, id ASC", "1")) {
+                where, whereArgs, null, null, "confidence DESC, id ASC", "1")) {
             if (!cursor.moveToFirst()) return null;
             return new Entry(cursor.getString(0), cursor.getString(1),
                     cursor.getString(2), cursor.getString(3), cursor.getString(4),
