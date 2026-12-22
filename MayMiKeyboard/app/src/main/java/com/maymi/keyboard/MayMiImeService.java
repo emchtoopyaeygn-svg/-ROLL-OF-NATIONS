@@ -370,7 +370,18 @@ public class MayMiImeService extends InputMethodService {
         v.setOnClickListener(w->action.run());
     }
     private void cycleInputMode(){
-        if(!lastAutoCorrectCorrected.isEmpty()&&lastAutoCorrectCorrected.equals(typedBuffer)){\n            CharSequence before=ic.getTextBeforeCursor(128,0);\n            if(MyanmarCandidateReplacement.matchesTypedSuffix(before,lastAutoCorrectCorrected)){\n                deleteBeforeCodePoints(ic,lastAutoCorrectCorrected.codePointCount(0,lastAutoCorrectCorrected.length()));\n                ic.commitText(lastAutoCorrectOriginal,1);typedBuffer=lastAutoCorrectOriginal;\n            }\n            lastAutoCorrectOriginal=\"\";lastAutoCorrectCorrected=\"\";refreshCandidates();return;\n        }\n        if(myanglishMode&&!typedBuffer.isEmpty()){
+        if(!lastAutoCorrectCorrected.isEmpty()&&lastAutoCorrectCorrected.equals(typedBuffer)){\n            CharSequence before=ic.getTextBeforeCursor(128,0);\n            if(MyanmarCandidateReplacement.matchesTypedSuffix(before,lastAutoCorrectCorrected)){\n                deleteBeforeCodePoints(ic,lastAutoCorrectCorrected.codePointCount(0,lastAutoCorrectCorrected.length()));\n                ic.commitText(lastAutoCorrectOriginal,1);typedBuffer=lastAutoCorrectOriginal;\n            }\n            lastAutoCorrectOriginal=\"\";lastAutoCorrectCorrected=\"\";refreshCandidates();return;\n        }\n        if(!lastAutoCorrectCorrected.isEmpty()){
+            String suffix=lastAutoCorrectCorrected+lastAutoCorrectTerminator;
+            CharSequence beforeCorrection=ic.getTextBeforeCursor(160,0);
+            if(MyanmarCandidateReplacement.matchesTypedSuffix(beforeCorrection,suffix)){
+                deleteBeforeCodePoints(ic,suffix.codePointCount(0,suffix.length()));
+                ic.commitText(lastAutoCorrectOriginal+lastAutoCorrectTerminator,1);
+                typedBuffer=lastAutoCorrectOriginal;
+            }
+            lastAutoCorrectOriginal="";lastAutoCorrectCorrected="";lastAutoCorrectTerminator="";
+            refreshCandidates();return;
+        }
+        if(myanglishMode&&!typedBuffer.isEmpty()){
             InputConnection ic=getCurrentInputConnection();
             if(ic!=null)ic.finishComposingText();
         }
@@ -1205,7 +1216,7 @@ public class MayMiImeService extends InputMethodService {
         playKeySound(" ".equals(value)?AudioManager.FX_KEYPRESS_SPACEBAR:AudioManager.FX_KEYPRESS_STANDARD);
         if(!english&&!myanglishMode&&autoCorrectEnabled
                 &&(" ".equals(value)||"၊".equals(value)||"။".equals(value))){
-            applyMyanmarAutoCorrection(ic);
+            applyMyanmarAutoCorrection(ic,value);
         }
         if(!english&&!myanglishMode&&!value.trim().isEmpty()){
             String safe=MyanmarSpellChecker.normalizeAndValidate(value);
@@ -1240,7 +1251,7 @@ public class MayMiImeService extends InputMethodService {
         typedBuffer=MyanmarTextBuffer.keepLastCodePoints(typedBuffer,40);
         refreshCandidates();
     }
-    private void applyMyanmarAutoCorrection(InputConnection ic){
+    private void applyMyanmarAutoCorrection(InputConnection ic,String terminator){
         if(myanmarSpellChecker==null||typedBuffer.isEmpty())return;
         String original=MyanmarSpellChecker.normalizeWord(typedBuffer);
         String corrected=myanmarSpellChecker.correct(original);
