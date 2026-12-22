@@ -46,6 +46,7 @@ public class TranslatorActivity extends Activity {
     private boolean myanmarToEnglish = true;
     private boolean busy = false;
     private boolean pendingQuickReplyInsert = false;
+    private boolean gameScanMode = false;
     private OfflineDictionaryDb translationDb;
     private static final OkHttpClient HTTP = new OkHttpClient.Builder()
             .connectTimeout(8, TimeUnit.SECONDS).readTimeout(12, TimeUnit.SECONDS)
@@ -205,7 +206,7 @@ public class TranslatorActivity extends Activity {
         translateReply.setOnClickListener(v->{
             String reply=quickReply.getText().toString().trim();
             if(reply.isEmpty()){status.setText("ပြန်စာကို မြန်မာလို အရင်ရေးပါ။");return;}
-            pendingQuickReplyInsert=true;
+            pendingQuickReplyInsert=!gameScanMode;
             input.setText(reply);myanmarToEnglish=true;
             if(direction!=null)direction.setText("မြန်မာ → English");
             translateText();
@@ -229,8 +230,21 @@ public class TranslatorActivity extends Activity {
         insert.setOnClickListener(v->{
             String value=output.getText().toString();
             if(value.isEmpty()||value.equals("ရလဒ် ဒီနေရာမှာ ပေါ်ပါမယ်။"))return;
-            boolean inserted=MayMiImeService.insertTextIntoCurrentEditor(value);
-            Toast.makeText(this,inserted?"စာသား ထည့်ပြီးပါပြီ။":"လက်ရှိစာရိုက်နေတဲ့နေရာ မရရှိသေးပါ။ ကီးဘုတ်ကို ပြန်ဖွင့်ပြီး ထပ်စမ်းပါ။",Toast.LENGTH_LONG).show();
+            if(gameScanMode){
+                ScreenTextAccessibilityService.stopGameOverlay();
+                finish();
+                new Handler(Looper.getMainLooper()).postDelayed(()->{
+                    boolean inserted=MayMiImeService.insertTextIntoCurrentEditor(value);
+                    if(!inserted){
+                        ClipboardManager manager=(ClipboardManager)getSystemService(Context.CLIPBOARD_SERVICE);
+                        if(manager!=null)manager.setPrimaryClip(ClipData.newPlainText("MayMi game reply",value));
+                        Toast.makeText(getApplicationContext(),"ဂိမ်း Chat ထဲမှာ Paste လုပ်နိုင်အောင် ပြန်စာကို Clipboard ထဲ သိမ်းထားပါတယ်။",Toast.LENGTH_LONG).show();
+                    }else Toast.makeText(getApplicationContext(),"ဂိမ်း Chat ထဲ ပြန်စာထည့်ပြီးပါပြီ။",Toast.LENGTH_LONG).show();
+                },900);
+            }else{
+                boolean inserted=MayMiImeService.insertTextIntoCurrentEditor(value);
+                Toast.makeText(this,inserted?"စာသား ထည့်ပြီးပါပြီ။":"လက်ရှိစာရိုက်နေတဲ့နေရာ မရရှိသေးပါ။ ကီးဘုတ်ကို ပြန်ဖွင့်ပြီး ထပ်စမ်းပါ။",Toast.LENGTH_LONG).show();
+            }
         });
         LinearLayout.LayoutParams insertParams=matchWrap();insertParams.topMargin=dp(8);
         root.addView(insert,insertParams);
@@ -347,6 +361,7 @@ public class TranslatorActivity extends Activity {
     private void handleIncomingIntent(Intent intent) {
         if(intent == null) return;
         String sourceText=intent.getStringExtra("source_text");
+        gameScanMode=intent.getBooleanExtra("game_scan",false);
         if(sourceText!=null&&!sourceText.trim().isEmpty()){
             input.setText(sourceText);setDirectionForText(sourceText);
             status.setText(intent.getBooleanExtra("game_scan",false)?"ဂိမ်း Chat ကို ဖတ်ပြီးပါပြီ။ ဘာသာပြန်နေပါတယ်…":"စာသားရရှိပါပြီ။ ဘာသာပြန်နေပါတယ်…");
@@ -454,6 +469,7 @@ public class TranslatorActivity extends Activity {
     }
 
     private void insertPendingReply(String value){
+        if(gameScanMode){pendingQuickReplyInsert=false;return;}
         if(!pendingQuickReplyInsert)return;
         pendingQuickReplyInsert=false;
         boolean inserted=MayMiImeService.insertTextIntoCurrentEditor(value);
