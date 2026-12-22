@@ -1,32 +1,37 @@
 package com.maymi.keyboard;
 
 import android.inputmethodservice.InputMethodService;
-import android.view.View;
 import android.view.Gravity;
+import android.view.View;
+import android.view.HapticFeedbackConstants;
 import android.view.inputmethod.InputConnection;
-import android.widget.Button;
 import android.widget.LinearLayout;
 import android.widget.TextView;
 import android.graphics.Color;
 import android.graphics.Typeface;
-import android.content.res.ColorStateList;
+import android.graphics.drawable.GradientDrawable;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.List;
 
 public class MayMiImeService extends InputMethodService {
-    private boolean english = false;
+    private boolean english=false, symbols=false, shift=false;
     private LinearLayout panel, candidates;
-    private TextView modeLabel;
-    private String composing = "";
-    private int bg = Color.rgb(239,241,247);
-    private int keyBg = Color.WHITE;
-    private int ink = Color.rgb(35,39,52);
+    private String composing="";
+    private final int bg=Color.rgb(244,246,251), white=Color.WHITE, pale=Color.rgb(226,231,243), ink=Color.rgb(35,39,53), accent=Color.rgb(85,93,150);
 
+    // Complete 33 basic Myanmar consonants, arranged across four rows.
     private static final String[][] MY = {
-        {"၁","၂","၃","၄","၅","၆","၇","၈","၉","၀"},
-        {"ဆ","တ","န","မ","အ","ပ","က","င","သ","စ"},
-        {"ျ","ြ","ွ","ှ","ါ","ာ","ိ","ီ","ု","ူ"},
-        {"ေ","ဲ","ံ","့","း","်","္","ဋ","ဌ"}
+        {"က","ခ","ဂ","ဃ","င","စ","ဆ","ဇ","ဈ"},
+        {"ဉ","ည","ဋ","ဌ","ဍ","ဎ","ဏ","တ","ထ"},
+        {"ဒ","ဓ","န","ပ","ဖ","ဗ","ဘ","မ"},
+        {"ယ","ရ","လ","ဝ","သ","ဟ","ဠ","အ"}
+    };
+    // Vowels, medials, tones, stacker and common punctuation.
+    private static final String[][] MARKS = {
+        {"ါ","ာ","ိ","ီ","ု","ူ","ေ","ဲ","ံ"},
+        {"့","း","်","္","ျ","ြ","ွ","ှ","ဿ"},
+        {"င်္","၊","။","၌","၍","၎","၏"}
     };
     private static final String[][] EN = {
         {"1","2","3","4","5","6","7","8","9","0"},
@@ -34,194 +39,99 @@ public class MayMiImeService extends InputMethodService {
         {"a","s","d","f","g","h","j","k","l"},
         {"z","x","c","v","b","n","m"}
     };
-
-    // Small built-in starter vocabulary. This is NOT the official spelling dictionary.
-    private static final String[] WORDS = {
-        "ဗုဒ္ဓ","ဗုဒ္ဓဘာသာ","ဗုဒ္ဓမြတ်စွာ","ဓမ္မ","ဓမ္မစကြာ","ဓမ္မစကြာတရား",
-        "သံဃာ","သင်္ဃာ","သင်္ကန်း","သင်္ခါရ","သင်္ခါရတရား","သမ္မာ","သမ္မာသမ္ဗုဒ္ဓ",
-        "ကမ္မ","ကမ္မဋ္ဌာန်း","မေတ္တာ","ကရုဏာ","မုဒိတာ","ဥပေက္ခာ","သီလ","သမာဓိ","ပညာ",
-        "သဒ္ဓါ","သစ္စာ","နိဗ္ဗာန်","နိဗ္ဗာန","အနိစ္စ","ဒုက္ခ","အနတ္တ","သတိ","ဝိပဿနာ",
-        "ဘုရား","တရား","သံဃာတော်","ရတနာသုံးပါး","ပရိတ်","ပရိတ်တရား","ပဋ္ဌာန်း",
-        "ပဋိစ္စသမုပ္ပါဒ်","အဘိဓမ္မာ","သုတ်","ဝိနည်း","ပိဋကတ်","ပါဠိ","ပါဠ်ဆင့်",
-        "ကျေးဇူး","ကျေးဇူးတင်ပါတယ်","မင်္ဂလာပါ","နေကောင်းလား","ကျန်းမာပါစေ",
-        "ဟုတ်ကဲ့","ဟုတ်တယ်","မဟုတ်ဘူး","ကျွန်တော်","ကျွန်မ","ကိုကို","မေမီ",
-        "မြန်မာ","မြန်မာစာ","စာလုံး","စာလုံးပေါင်း","သတ်ပုံ","အကြံပြုချက်",
-        "ကျောင်း","ဘုန်းကြီးကျောင်း","ဆရာတော်","တပည့်","ဒါန","သီလ","ဘာဝနာ",
-        "အလှူ","ကုသိုလ်","အကုသိုလ်","သင်ယူ","ရေးသား","ဖတ်ရှု","ကျေးဇူးပါ"
+    private static final String[][] SYM = {
+        {"1","2","3","4","5","6","7","8","9","0"},
+        {"@","#","$","%","&","-","+","(",")","/"},
+        {"*","quote","' ",":",";","!","?","၊","။"},
+        {"~","|","•","√","π","÷","×","="}
     };
+    // Offline starter lexicon; not the official Myanmar spelling dictionary.
+    private static final String[] WORDS = {
+        "မင်္ဂလာပါ","ကျေးဇူး","ကျေးဇူးတင်ပါတယ်","ကျေးဇူးပါ","နေကောင်းလား","နေကောင်းပါတယ်","ဟုတ်ကဲ့","ဟုတ်တယ်","မဟုတ်ဘူး","ဟုတ်ပါတယ်",
+        "မင်္ဂလာနံနက်ခင်းပါ","ကောင်းသောညပါ","ကျွန်တော်","ကျွန်မ","ကိုကို","မေမီ","မြန်မာ","မြန်မာစာ","မြန်မာနိုင်ငံ","စာ","စာလုံး","စာလုံးပေါင်း","သတ်ပုံ","စကားလုံး",
+        "ရေးသား","ဖတ်ရှု","နားလည်","သင်ယူ","အကြံပြုချက်","ဘုရား","တရား","သံဃာ","သံဃာတော်","ရတနာသုံးပါး","ဗုဒ္ဓ","ဗုဒ္ဓမြတ်စွာ","ဗုဒ္ဓဘာသာ",
+        "ဓမ္မ","ဓမ္မစကြာ","ဓမ္မစကြာတရား","ပါဠိ","ပါဠ်","ပါဠ်ဆင့်","ပရိတ်","ပရိတ်တရား","ပဋ္ဌာန်း","အဘိဓမ္မာ","ပိဋကတ်","သုတ်","ဝိနည်း",
+        "သင်္ကန်း","သင်္ဃာ","သင်္ခါရ","ကမ္မ","ကမ္မဋ္ဌာန်း","သမ္မာ","သမ္မာသမ္ဗုဒ္ဓ","နိဗ္ဗာန်","အနိစ္စ","ဒုက္ခ","အနတ္တ",
+        "မေတ္တာ","ကရုဏာ","မုဒိတာ","ဥပေက္ခာ","သီလ","သမာဓိ","ပညာ","သဒ္ဓါ","သစ္စာ","သတိ","ဝိပဿနာ","ဒါန","ဘာဝနာ","ကုသိုလ်","အကုသိုလ်",
+        "မင်္ဂလာ","သုခ","ငြိမ်းချမ်း","ကျန်းမာပါစေ","အောင်မြင်ပါစေ","အဆင်ပြေပါစေ","ချစ်တယ်","တွေ့ရတာဝမ်းသာပါတယ်","ဘာလုပ်နေလဲ","ဘယ်သွားမလဲ","ဘယ်လိုနေလဲ",
+        "အခု","မနက်","နေ့လယ်","ည","ဒီနေ့","မနက်ဖြန်","အိမ်","ကျောင်း","အလုပ်","မိသားစု","သူငယ်ချင်း","စာအုပ်","ဖုန်း","အချိန်","ကောင်းတယ်","လှတယ်","မှန်တယ်","မှားတယ်","တောင်းပန်ပါတယ်","ရပါတယ်","မသိဘူး","သိပါတယ်"
+    };
+    private static final String[] COMMON={"မင်္ဂလာပါ","ကျေးဇူးတင်ပါတယ်","ဟုတ်ကဲ့","ဗုဒ္ဓ","ဓမ္မ","ပါဠ်ဆင့်"};
 
     @Override public View onCreateInputView() {
-        panel = new LinearLayout(this);
-        panel.setOrientation(LinearLayout.VERTICAL);
-        panel.setPadding(dp(4),dp(5),dp(4),dp(5));
-        panel.setBackgroundColor(bg);
-        rebuild();
-        return panel;
+        panel=new LinearLayout(this); panel.setOrientation(LinearLayout.VERTICAL);
+        panel.setPadding(dp(5),dp(4),dp(5),dp(5)); panel.setBackgroundColor(bg);
+        rebuild(); return panel;
     }
-
     @Override public void onStartInputView(android.view.inputmethod.EditorInfo info, boolean restarting) {
-        super.onStartInputView(info, restarting);
-        composing = "";
-        refreshCandidates();
+        super.onStartInputView(info,restarting); composing=""; refreshCandidates();
     }
-
     private void rebuild() {
-        if (panel == null) return;
+        if(panel==null)return;
         panel.removeAllViews();
-        LinearLayout top = new LinearLayout(this);
-        top.setGravity(Gravity.CENTER_VERTICAL);
-        modeLabel = new TextView(this);
-        modeLabel.setText(english ? "  English" : "  မြန်မာ");
-        modeLabel.setTextColor(ink);
-        modeLabel.setTextSize(15);
-        modeLabel.setTypeface(Typeface.DEFAULT_BOLD);
-        top.addView(modeLabel, new LinearLayout.LayoutParams(0,dp(42),1));
-        addTool(top, "ပါဠ်", "ပါဠ်ဆင့်", 1f);
-        addTool(top, "ဓမ္မ", "ဓမ္မ", 1f);
-        addTool(top, "ဗုဒ္ဓ", "ဗုဒ္ဓ", 1f);
-        panel.addView(top);
+        LinearLayout top=new LinearLayout(this); top.setGravity(Gravity.CENTER_VERTICAL);
+        TextView brand=new TextView(this); brand.setText("MayMi"); brand.setTextColor(accent); brand.setTextSize(15); brand.setTypeface(Typeface.DEFAULT_BOLD); brand.setPadding(dp(8),0,dp(4),0);
+        top.addView(brand,new LinearLayout.LayoutParams(0,dp(32),1));
+        addTop(top,symbols?"ABC":"⋯",()->{symbols=!symbols;rebuild();},.8f);
+        addTop(top,"⚙",()->{try{startActivity(new android.content.Intent(this,MainActivity.class).addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK));}catch(Exception ignored){}},.65f);
+        panel.addView(top,new LinearLayout.LayoutParams(-1,dp(34)));
+        candidates=new LinearLayout(this); candidates.setGravity(Gravity.CENTER_VERTICAL); candidates.setPadding(dp(2),0,dp(2),0);
+        panel.addView(candidates,new LinearLayout.LayoutParams(-1,dp(39))); refreshCandidates();
 
-        candidates = new LinearLayout(this);
-        candidates.setGravity(Gravity.CENTER_VERTICAL);
-        candidates.setPadding(2,0,2,0);
-        panel.addView(candidates, new LinearLayout.LayoutParams(-1,dp(38)));
-        refreshCandidates();
+        String[][] rows=symbols?SYM:(english?EN:MY);
+        for(String[] row:rows)addRow(row,false);
+        if(!english&&!symbols)for(String[] row:MARKS)addRow(row,true);
 
-        String[][] rows = english ? EN : MY;
-        for (String[] row : rows) {
-            LinearLayout line = new LinearLayout(this);
-            line.setGravity(Gravity.CENTER);
-            for (String key : row) addKey(line,key,1f);
-            panel.addView(line);
-        }
-
-        LinearLayout bottom = new LinearLayout(this);
-        bottom.setGravity(Gravity.CENTER);
-        addActionKey(bottom, english ? "မြန်မာ" : "EN", 1.35f, () -> {
-            english = !english; composing = ""; rebuild();
-        });
-        addActionKey(bottom, "၊", .65f, () -> finishWith("၊"));
-        addActionKey(bottom, "☺", .7f, () -> finishWith("😊"));
-        addActionKey(bottom, "space", 2.6f, () -> finishWith(" "));
-        addActionKey(bottom, "⌫", 1f, this::backspace);
-        addActionKey(bottom, "↵", 1f, () -> finishWith("\n"));
-        panel.addView(bottom);
+        LinearLayout bottom=new LinearLayout(this); bottom.setGravity(Gravity.CENTER);
+        addBottom(bottom,english?"မြန်မာ":"EN",1.12f,()->{english=!english;symbols=false;composing="";rebuild();},true);
+        addBottom(bottom,"⇧",.68f,()->{shift=!shift;rebuild();},true);
+        addBottom(bottom,"☺",.72f,()->finishWith("😊"),true);
+        addBottom(bottom,"space",2.35f,()->finishWith(" "),false);
+        addBottom(bottom,"⌫",.88f,this::backspace,true);
+        addBottom(bottom,"↵",.88f,this::enterAction,true);
+        panel.addView(bottom,new LinearLayout.LayoutParams(-1,dp(42)));
     }
-
-    private void addTool(LinearLayout row, String label, String value, float weight) {
-        Button b = makeButton(label, true);
-        LinearLayout.LayoutParams p = new LinearLayout.LayoutParams(0,dp(38),weight);
-        p.setMargins(dp(3),dp(2),dp(3),dp(2));
-        row.addView(b,p);
-        b.setOnClickListener(v -> finishWith(value));
+    private void addTop(LinearLayout row,String label,Runnable action,float weight){
+        TextView v=key(label,true,13); LinearLayout.LayoutParams p=new LinearLayout.LayoutParams(0,dp(30),weight);p.setMargins(dp(2),0,dp(2),0);row.addView(v,p);v.setOnClickListener(w->action.run());
     }
-
-    private void addKey(LinearLayout row, String label, float weight) {
-        Button b = makeButton(label, false);
-        LinearLayout.LayoutParams p = new LinearLayout.LayoutParams(0,dp(48),weight);
-        p.setMargins(dp(3),dp(3),dp(3),dp(3));
-        row.addView(b,p);
-        b.setOnClickListener(v -> typeText(label));
+    private void addRow(String[] keys,boolean compact){
+        LinearLayout row=new LinearLayout(this);row.setGravity(Gravity.CENTER);
+        for(String k:keys){TextView v=key(k,compact,compact?15:18);LinearLayout.LayoutParams p=new LinearLayout.LayoutParams(0,dp(compact?32:41),1);p.setMargins(dp(2),dp(2),dp(2),dp(2));row.addView(v,p);
+            v.setOnClickListener(w->{String value=k.equals("quote")?"\"":k;if(english&&shift&&value.length()==1)value=value.toUpperCase();typeText(value);if(english&&shift){shift=false;}});}
+        panel.addView(row,new LinearLayout.LayoutParams(-1,dp(compact?36:45)));
     }
-
-    private void addActionKey(LinearLayout row, String label, float weight, Runnable action) {
-        Button b = makeButton(label, true);
-        LinearLayout.LayoutParams p = new LinearLayout.LayoutParams(0,dp(42),weight);
-        p.setMargins(dp(2),dp(2),dp(2),dp(2));
-        row.addView(b,p);
-        b.setOnClickListener(v -> action.run());
+    private void addBottom(LinearLayout row,String label,float weight,Runnable action,boolean special){
+        TextView v=key(label,special,label.length()>4?12:15);LinearLayout.LayoutParams p=new LinearLayout.LayoutParams(0,dp(38),weight);p.setMargins(dp(2),dp(1),dp(2),dp(1));row.addView(v,p);v.setOnClickListener(w->action.run());
     }
-
-    private int dp(float value) {
-        return Math.round(value * getResources().getDisplayMetrics().density);
+    private TextView key(String label,boolean special,int size){
+        TextView v=new TextView(this);v.setText(label);v.setTextSize(size);v.setTextColor(ink);v.setGravity(Gravity.CENTER);v.setSingleLine(true);v.setTypeface(Typeface.DEFAULT);v.setIncludeFontPadding(false);
+        GradientDrawable d=new GradientDrawable();d.setColor(special?pale:white);d.setCornerRadius(dp(7));v.setBackground(d);v.setElevation(dp(special?0:1.5f));
+        v.setOnTouchListener((view,event)->{if(event.getAction()==0){view.performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP);view.setScaleX(.96f);view.setScaleY(.96f);}else if(event.getAction()==1||event.getAction()==3){view.setScaleX(1);view.setScaleY(1);}return false;});
+        return v;
     }
-
-    private Button makeButton(String label, boolean special) {
-        Button b = new Button(this);
-        b.setText(label);
-        b.setAllCaps(false);
-        b.setTextSize(label.length() > 4 ? 12 : 16);
-        b.setTextColor(ink);
-        b.setTypeface(Typeface.DEFAULT);
-        b.setPadding(dp(2),dp(2),dp(2),dp(2));
-        b.setMinHeight(0);
-        b.setMinimumHeight(0);
-        b.setBackgroundTintList(ColorStateList.valueOf(special ? Color.rgb(225,229,239) : keyBg));
-        return b;
+    private int dp(float n){return Math.round(n*getResources().getDisplayMetrics().density);}
+    private void typeText(String value){composing+=value;InputConnection ic=getCurrentInputConnection();if(ic!=null)ic.setComposingText(composing,1);refreshCandidates();}
+    private void finishWith(String value){InputConnection ic=getCurrentInputConnection();if(ic!=null){if(!composing.isEmpty())ic.commitText(composing,1);ic.commitText(value,1);}composing="";refreshCandidates();}
+    private void enterAction(){
+        InputConnection ic=getCurrentInputConnection();
+        if(ic!=null){int action=getCurrentInputEditorInfo()==null?0:getCurrentInputEditorInfo().imeOptions&0xff;
+            if(action==android.view.inputmethod.EditorInfo.IME_ACTION_GO||action==android.view.inputmethod.EditorInfo.IME_ACTION_SEARCH||action==android.view.inputmethod.EditorInfo.IME_ACTION_SEND||action==android.view.inputmethod.EditorInfo.IME_ACTION_NEXT||action==android.view.inputmethod.EditorInfo.IME_ACTION_DONE){if(!composing.isEmpty())ic.commitText(composing,1);ic.performEditorAction(action);}
+            else finishWith("\n");
+        }composing="";refreshCandidates();
     }
-
-    private void typeText(String value) {
-        if (value.length() == 1 && value.charAt(0) < 128 && english) {
-            composing += value;
-        } else {
-            composing += value;
-        }
-        InputConnection ic = getCurrentInputConnection();
-        if (ic != null) ic.setComposingText(composing,1);
-        refreshCandidates();
+    private void backspace(){
+        if(!composing.isEmpty()){int end=composing.offsetByCodePoints(composing.length(),-1);composing=composing.substring(0,end);InputConnection ic=getCurrentInputConnection();if(ic!=null)ic.setComposingText(composing,1);refreshCandidates();}
+        else{InputConnection ic=getCurrentInputConnection();if(ic!=null)ic.deleteSurroundingTextInCodePoints(1,0);}
     }
-
-    private void finishWith(String value) {
-        InputConnection ic = getCurrentInputConnection();
-        if (ic != null) {
-            if (!composing.isEmpty()) ic.commitText(composing,1);
-            ic.commitText(value,1);
-        }
-        composing = "";
-        refreshCandidates();
+    private void chooseCandidate(String word){
+        InputConnection ic=getCurrentInputConnection();if(ic!=null){ic.setComposingText(word,1);ic.commitText("",1);}composing="";refreshCandidates();
     }
-
-    private void backspace() {
-        if (!composing.isEmpty()) {
-            int end = composing.offsetByCodePoints(composing.length(), -1);
-            composing = composing.substring(0,end);
-            InputConnection ic = getCurrentInputConnection();
-            if (ic != null) {
-                if (composing.isEmpty()) ic.setComposingText("",1);
-                else ic.setComposingText(composing,1);
-            }
-            refreshCandidates();
-        } else {
-            InputConnection ic = getCurrentInputConnection();
-            if (ic != null) ic.deleteSurroundingText(1,0);
-        }
-    }
-
-    private void chooseCandidate(String word) {
-        InputConnection ic = getCurrentInputConnection();
-        if (ic != null) ic.commitText(word,1);
-        composing = "";
-        refreshCandidates();
-    }
-
-    private void refreshCandidates() {
-        if (candidates == null) return;
-        candidates.removeAllViews();
-        if (composing.isEmpty()) {
-            addCandidate("အကြံပြုစာလုံး", false);
-            addCandidate("ပါဠ်ဆင့်", true);
-            addCandidate("သင်္ကန်း", true);
-            return;
-        }
-        List<String> found = new ArrayList<>();
-        for (String word : WORDS) {
-            if (word.startsWith(composing) && !word.equals(composing)) {
-                found.add(word);
-                if (found.size() == 3) break;
-            }
-        }
-        if (found.isEmpty()) addCandidate(composing, false);
-        else for (String word : found) addCandidate(word, true);
-    }
-
-    private void addCandidate(String word, boolean clickable) {
-        TextView t = new TextView(this);
-        t.setText(word);
-        t.setTextSize(14);
-        t.setTextColor(ink);
-        t.setGravity(Gravity.CENTER);
-        t.setPadding(8,0,8,0);
-        candidates.addView(t, new LinearLayout.LayoutParams(0,-1,1));
-        if (clickable) t.setOnClickListener(v -> chooseCandidate(word));
+    private void refreshCandidates(){
+        if(candidates==null)return;candidates.removeAllViews();List<String> found=new ArrayList<>();
+        if(composing.isEmpty())found.addAll(Arrays.asList(COMMON));
+        else{for(String word:WORDS){if(!word.equals(composing)&&(word.startsWith(composing)||word.contains(composing))&&!found.contains(word)){found.add(word);if(found.size()==3)break;}}if(found.isEmpty())found.add(composing);}
+        for(String word:found){TextView t=new TextView(this);t.setText(word);t.setTextSize(13);t.setTextColor(ink);t.setGravity(Gravity.CENTER);t.setSingleLine(true);t.setEllipsize(android.text.TextUtils.TruncateAt.END);t.setPadding(dp(5),0,dp(5),0);
+            GradientDrawable d=new GradientDrawable();d.setColor(Color.rgb(232,235,245));d.setCornerRadius(dp(8));t.setBackground(d);
+            LinearLayout.LayoutParams p=new LinearLayout.LayoutParams(0,dp(30),1);p.setMargins(dp(2),dp(2),dp(2),dp(2));candidates.addView(t,p);t.setOnClickListener(v->chooseCandidate(word));}
     }
 }
