@@ -164,6 +164,7 @@ public class MayMiImeService extends InputMethodService {
         addFunction(tools,"ပါဠ်ဆင့်",this::showPaliPanel,1.0f);
         addHandwritingFunction(tools);
         addVoiceFunction(tools);
+        addTranslatorFunction(tools);
         panel.addView(tools,new LinearLayout.LayoutParams(-1,dp(38)));
 
         candidates=new LinearLayout(this); candidates.setGravity(Gravity.CENTER_VERTICAL);
@@ -217,6 +218,35 @@ public class MayMiImeService extends InputMethodService {
         p.setMargins(dp(2),dp(1),dp(2),dp(1));
         row.addView(mic,p);
         mic.setOnClickListener(v->startVoiceTyping());
+    }
+    private void addTranslatorFunction(LinearLayout row){
+        LinearLayout tab=new LinearLayout(this);
+        tab.setGravity(Gravity.CENTER);
+        tab.setOrientation(LinearLayout.HORIZONTAL);
+        tab.setBackground(round(functionBg,dp(9)));
+        ImageView icon=new ImageView(this);
+        icon.setImageResource(android.R.drawable.ic_menu_search);
+        icon.setColorFilter(ink);
+        icon.setScaleType(ImageView.ScaleType.FIT_CENTER);
+        LinearLayout.LayoutParams ip=new LinearLayout.LayoutParams(dp(17),dp(17));
+        ip.setMargins(0,0,dp(3),0);
+        tab.addView(icon,ip);
+        TextView label=new TextView(this);
+        label.setText("ဘာသာပြန်");
+        label.setTextColor(ink);
+        label.setTextSize(11);
+        label.setTypeface(Typeface.DEFAULT_MEDIUM);
+        tab.addView(label);
+        LinearLayout.LayoutParams p=new LinearLayout.LayoutParams(0,dp(34),.95f);
+        p.setMargins(dp(2),dp(1),dp(2),dp(1));
+        row.addView(tab,p);
+        tab.setContentDescription("စာသားနှင့် Screenshot ဘာသာပြန်ရန်");
+        tab.setOnClickListener(v->{
+            try{
+                startActivity(new Intent(this,TranslatorActivity.class)
+                        .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
+            }catch(Exception ignored){}
+        });
     }
     private void addFunction(LinearLayout row,String label,Runnable action,float weight){
         TextView v=key(label,true,label.length()>3?11:15); LinearLayout.LayoutParams p=new LinearLayout.LayoutParams(0,dp(29),weight);
