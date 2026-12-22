@@ -5,6 +5,7 @@ on:
   push:
     branches:
       - feature/maymi-handwriting
+      - feature/maymi-screen-translator
     paths:
       - 'MayMiKeyboard/app/src/**'
       - 'MayMiKeyboard/app/build.gradle'
