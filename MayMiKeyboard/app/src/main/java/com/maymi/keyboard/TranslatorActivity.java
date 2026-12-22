@@ -265,7 +265,7 @@ public class TranslatorActivity extends Activity {
             item.setBackground(round(Color.rgb(43,48,59)));
             LinearLayout.LayoutParams lp=matchWrap();lp.topMargin=dp(4);
             screenSentences.addView(item,lp);
-            item.setOnClickListener(v->{input.setText(sentence);status.setText("ရွေးထားတဲ့စာကြောင်းကို ဘာသာပြန်နေပါတယ်…");translateText();});
+            item.setOnClickListener(v->{input.setText(sentence);setDirectionForText(sentence);status.setText("ရွေးထားတဲ့စာကြောင်းကို ဘာသာပြန်နေပါတယ်…");translateText();});
             shown++;
         }
         status.setText("မျက်နှာပြင်စာသား "+shown+" ကြောင်း ရရှိပါပြီ။ ဘာသာပြန်လိုတဲ့ စာကြောင်းကို ရွေးပါ။");
@@ -312,12 +312,13 @@ public class TranslatorActivity extends Activity {
         String sourceText=intent.getStringExtra("source_text");
         if(sourceText!=null&&!sourceText.trim().isEmpty()){
             input.setText(sourceText);
+            setDirectionForText(sourceText);
             translateText();
         }
         String action = intent.getAction();
         if(Intent.ACTION_PROCESS_TEXT.equals(action)) {
             CharSequence selected = intent.getCharSequenceExtra(Intent.EXTRA_PROCESS_TEXT);
-            if(selected != null) input.setText(selected);
+            if(selected != null) { input.setText(selected); setDirectionForText(selected.toString()); }
         } else if(Intent.ACTION_SEND.equals(action) && intent.getType() != null && intent.getType().startsWith("image/")) {
             Uri uri = intent.getParcelableExtra(Intent.EXTRA_STREAM);
             if(uri != null) readScreenshot(uri);
@@ -340,9 +341,8 @@ public class TranslatorActivity extends Activity {
                             status.setText("ပုံထဲမှာ ဖတ်လို့ရတဲ့စာ မတွေ့ပါ။ ပိုကြည်လင်တဲ့ Screenshot စမ်းပါ။");
                         } else {
                             input.setText(text.toString());
-                            myanmarToEnglish = false;
-                            direction.setText("English → မြန်မာ");
-                            status.setText("စာသား ဖတ်ပြီးပါပြီ။ English → မြန်မာ ဘာသာပြန်နိုင်ပါပြီ။");
+                            setDirectionForText(text.toString());
+                            status.setText("စာသား ဖတ်ပြီးပါပြီ။ ဘာသာပြန်နိုင်ပါပြီ။");
                         }
                     })
                     .addOnFailureListener(error -> status.setText("ပုံဖတ်မရပါ။ နောက်တစ်ပုံ စမ်းကြည့်ပါ။"))
@@ -350,6 +350,20 @@ public class TranslatorActivity extends Activity {
         } catch(Exception error) {
             status.setText("ဒီပုံကို ဖွင့်မရပါ။");
         }
+    }
+
+    private void setDirectionForText(String text) {
+        if(text==null)return;
+        int myanmar=0,latin=0;
+        for(int i=0;i<text.length();){
+            int cp=text.codePointAt(i);
+            i+=Character.charCount(cp);
+            if((cp>=0x1000&&cp<=0x109F)||(cp>=0xAA60&&cp<=0xAA7F))myanmar++;
+            else if((cp>='A'&&cp<='Z')||(cp>='a'&&cp<='z'))latin++;
+        }
+        if(myanmar==0&&latin==0)return;
+        myanmarToEnglish=myanmar>=latin;
+        if(direction!=null)direction.setText(myanmarToEnglish?"မြန်မာ → English":"English → မြန်မာ");
     }
 
     private void translateText() {
