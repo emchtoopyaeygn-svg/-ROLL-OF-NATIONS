@@ -129,8 +129,17 @@ public final class OfflineDictionaryDb extends SQLiteOpenHelper {
 
     /** Searches only the requested language code ("my" or "pi") when supplied. */
     public Entry findMyanmar(String text, String language) {
-        if (text == null || text.trim().isEmpty()) return null;
-        return queryOne("script_text=?", new String[]{text.trim()}, language);
+        String normalized = normalizeMyanmarLookupKey(text);
+        if (normalized.isEmpty()) return null;
+        return queryOne("script_text=?", new String[]{normalized}, language);
+    }
+
+    /** Normalizes only outer spacing and trailing sentence punctuation for exact script lookup. */
+    static String normalizeMyanmarLookupKey(String value) {
+        if (value == null) return "";
+        String normalized = Normalizer.normalize(value, Normalizer.Form.NFC).trim();
+        normalized = normalized.replaceAll("[\\s\\u104A\\u104B.,;:!?]+$", "").trim();
+        return normalized;
     }
 
     private Entry queryOne(String selection, String[] args, String language) {
