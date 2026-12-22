@@ -153,7 +153,7 @@ public class MayMiImeService extends InputMethodService {
         top.addView(brand,new LinearLayout.LayoutParams(0,dp(30),1));
         addFunction(top,symbols?"ABC":"123",()->{symbols=!symbols;shift=false;rebuild();},.65f);
         addFunction(top,"ပါဠ်ဆင့်",()->showPaliPanel(),1.0f);
-        addFunction(top,"✍ လက်ရေး",()->{handwriting=true;rebuild();},1.05f);
+        addHandwritingFunction(top);
         addVoiceFunction(top);
         addFunction(top,"⚙",()->{
             try{startActivity(new android.content.Intent(this,MainActivity.class).addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK));}
@@ -175,6 +175,30 @@ public class MayMiImeService extends InputMethodService {
         addBottom(bottom,"⌫",.85f,this::backspace);
         addBottom(bottom,"↵",.85f,this::enterAction);
         panel.addView(bottom,new LinearLayout.LayoutParams(-1,dp(43)));
+    }
+    private void addHandwritingFunction(LinearLayout row){
+        LinearLayout tab=new LinearLayout(this);
+        tab.setGravity(Gravity.CENTER);
+        tab.setOrientation(LinearLayout.HORIZONTAL);
+        tab.setBackground(round(functionBg,dp(9)));
+        ImageView pen=new ImageView(this);
+        pen.setImageResource(android.R.drawable.ic_menu_edit);
+        pen.setColorFilter(ink);
+        pen.setScaleType(ImageView.ScaleType.FIT_CENTER);
+        LinearLayout.LayoutParams ip=new LinearLayout.LayoutParams(dp(19),dp(19));
+        ip.setMargins(0,0,dp(5),0);
+        tab.addView(pen,ip);
+        TextView label=new TextView(this);
+        label.setText("လက်ရေး");
+        label.setTextColor(ink);
+        label.setTextSize(12);
+        label.setTypeface(Typeface.DEFAULT_MEDIUM);
+        tab.addView(label);
+        LinearLayout.LayoutParams p=new LinearLayout.LayoutParams(0,dp(34),1.05f);
+        p.setMargins(dp(2),dp(1),dp(2),dp(1));
+        row.addView(tab,p);
+        tab.setContentDescription("လက်ရေးထည့်သွင်းမှု");
+        tab.setOnClickListener(v->{handwriting=true;rebuild();});
     }
     private void addVoiceFunction(LinearLayout row){
         ImageView mic=new ImageView(this);
