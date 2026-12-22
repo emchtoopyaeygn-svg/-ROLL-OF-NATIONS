@@ -495,7 +495,7 @@ public class MayMiImeService extends InputMethodService {
         ImageView v=new ImageView(this);v.setImageResource(icon);v.setColorFilter(ink);
         v.setScaleType(ImageView.ScaleType.CENTER_INSIDE);v.setBackground(round(functionBg,dp(8)));
         LinearLayout.LayoutParams p=new LinearLayout.LayoutParams(0,keyDp(39),weight);
-        p.setMargins(dp(2),dp(1),dp(2),dp(1));row.addView(v,p);v.setContentDescription(description);
+        p.setMargins(dp(2),keyDp(1),dp(2),keyDp(1));row.addView(v,p);v.setContentDescription(description);
         v.setOnClickListener(w->action.run());
     }
     private void cycleInputMode(){
@@ -648,12 +648,12 @@ public class MayMiImeService extends InputMethodService {
             });
             v.setOnLongClickListener(w->{showAlternates(v,value);return true;});
         }
-        panel.addView(row,new LinearLayout.LayoutParams(-1,dp(51)));
+        panel.addView(row,new LinearLayout.LayoutParams(-1,keyDp(51)));
     }
     private void addBottom(LinearLayout row,String label,float weight,Runnable action){
         TextView v=key(label,true,label.length()>4?12:15);
-        LinearLayout.LayoutParams p=new LinearLayout.LayoutParams(0,dp(40),weight);
-        p.setMargins(dp(2),dp(1),dp(2),dp(1)); row.addView(v,p);
+        LinearLayout.LayoutParams p=new LinearLayout.LayoutParams(0,keyDp(40),weight);
+        p.setMargins(dp(2),keyDp(1),dp(2),keyDp(1)); row.addView(v,p);
         if("⌫".equals(label)){
             // Delete once on press, then repeat while the finger remains down.
             // Returning true prevents the normal click listener from deleting twice.
