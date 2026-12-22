@@ -148,9 +148,8 @@ public class MayMiImeService extends InputMethodService {
         if(panel==null)return; panel.removeAllViews();
         if(handwriting){buildHandwritingPanel();return;}
         LinearLayout top=new LinearLayout(this); top.setGravity(Gravity.CENTER_VERTICAL);
-        TextView brand=new TextView(this); brand.setText("MayMi"); brand.setTextColor(accent);
-        brand.setTextSize(15); brand.setTypeface(Typeface.DEFAULT_BOLD); brand.setPadding(dp(9),0,0,0);
-        top.addView(brand,new LinearLayout.LayoutParams(0,dp(30),1));
+        // Replace the former MayMi wordmark with a dedicated Pali stacked-consonant tab.
+        addFunction(top,"ပါဠ်ဆင့်",this::showPaliPanel,1.0f);
         addFunction(top,symbols?"ABC":"123",()->{symbols=!symbols;shift=false;rebuild();},.65f);
         addIconFunction(top,R.drawable.ic_gboard_settings,"ဆက်တင်",()->{
             try{startActivity(new android.content.Intent(this,MainActivity.class).addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK));}
@@ -161,7 +160,6 @@ public class MayMiImeService extends InputMethodService {
         // Dedicated, always-visible tool tabs; keep the consonant key rows unchanged.
         LinearLayout tools=new LinearLayout(this);
         tools.setGravity(Gravity.CENTER);
-        addFunction(tools,"ပါဠ်ဆင့်",this::showPaliPanel,1.0f);
         addHandwritingFunction(tools);
         addVoiceFunction(tools);
         addTranslatorFunction(tools);
