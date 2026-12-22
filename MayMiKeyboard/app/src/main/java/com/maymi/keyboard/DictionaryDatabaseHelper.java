@@ -15,17 +15,15 @@ import java.util.List;
 import java.util.Locale;
 import java.util.concurrent.ExecutorService;
 
-/**
- * First-launch asset importer for the keyboard's Pali/Myanmar, orthography,
- * and Myanglish corpora. All imports and prefix queries are intended for the
- * keyboard's background dictionary executor.
- */
+/** Indexed offline importer for Pali/Myanmar, Myanmar spelling and Myanglish assets. */
 public final class DictionaryDatabaseHelper extends SQLiteOpenHelper {
     private static final String DB_NAME = "maymi_assets.db";
     private static final int DB_VERSION = 1;
+    private final Context appContext;
 
     public DictionaryDatabaseHelper(Context context) {
         super(context.getApplicationContext(), DB_NAME, null, DB_VERSION);
+        appContext = context.getApplicationContext();
         setWriteAheadLoggingEnabled(true);
     }
 
@@ -40,11 +38,9 @@ public final class DictionaryDatabaseHelper extends SQLiteOpenHelper {
         db.execSQL("CREATE TABLE import_state (asset TEXT PRIMARY KEY, imported_at INTEGER NOT NULL, row_count INTEGER NOT NULL)");
     }
 
-    @Override public void onUpgrade(SQLiteDatabase db, int oldVersion, int newVersion) {
-        // Schema changes are additive in later database versions.
-    }
+    @Override public void onUpgrade(SQLiteDatabase db, int oldVersion, int newVersion) { }
 
-    /** Imports all three text assets exactly once, off the main thread. */
+    /** Imports all text assets once on the supplied background executor. */
     public void importAssetsAsync(ExecutorService executor, Runnable onComplete) {
         if (executor == null) return;
         executor.execute(() -> {
@@ -53,13 +49,13 @@ public final class DictionaryDatabaseHelper extends SQLiteOpenHelper {
                 if (!isImported(db, "all_assets_v1")) {
                     db.beginTransaction();
                     try {
-                        int pali = importPali(db);
-                        int spell = importPairs(db, "myanmar_spellcheck.txt", "spellcheck");
-                        int myanglish = importPairs(db, "myanglish_dict.txt", "myanglish");
+                        int count = importPali(db);
+                        count += importPairs(db, "myanmar_spellcheck.txt", "spellcheck");
+                        count += importPairs(db, "myanglish_dict.txt", "myanglish");
                         ContentValues state = new ContentValues();
                         state.put("asset", "all_assets_v1");
                         state.put("imported_at", System.currentTimeMillis());
-                        state.put("row_count", pali + spell + myanglish);
+                        state.put("row_count", count);
                         db.insertWithOnConflict("import_state", null, state, SQLiteDatabase.CONFLICT_REPLACE);
                         db.setTransactionSuccessful();
                     } finally {
@@ -67,7 +63,7 @@ public final class DictionaryDatabaseHelper extends SQLiteOpenHelper {
                     }
                 }
             } catch (Exception ignored) {
-                // Leave import_state unset so the next launch can safely retry.
+                // No completion marker is written on failure; next launch retries.
             }
             if (onComplete != null) onComplete.run();
         });
@@ -83,32 +79,72 @@ public final class DictionaryDatabaseHelper extends SQLiteOpenHelper {
     private int importPali(SQLiteDatabase db) throws Exception {
         int count = 0;
         try (BufferedReader reader = new BufferedReader(new InputStreamReader(
-                getReadableDatabase().getPath() == null ? null : getReadableDatabase().getPath().isEmpty()
-                        ? null : getReadableDatabase().getPath().isEmpty() ? null : null,
-                StandardCharsets.UTF_8))) {
-            // This block is never used; the real asset reader below owns the stream.
-        } catch (Exception ignored) { }
+                appContext.getAssets().open("myanmar_words.txt"), StandardCharsets.UTF_8), 32768)) {
+            String line;
+            while ((line = reader.readLine()) != null) {
+                String word = Normalizer.normalize(line.trim(), Normalizer.Form.NFC);
+                if (word.isEmpty()) continue;
+                count += insertPali(db, word, "phrase");
+                for (String token : word.split("\\s+")) {
+                    if (!token.isEmpty()) count += insertPali(db, token, "word");
+                }
+            }
+        }
         return count;
+    }
+
+    private int insertPali(SQLiteDatabase db, String word, String kind) {
+        String key = normalize(word);
+        if (key.isEmpty()) return 0;
+        ContentValues values = new ContentValues();
+        values.put("word", word);
+        values.put("normalized", key);
+        values.put("kind", kind);
+        long id = db.insertWithOnConflict("pali_words", null, values, SQLiteDatabase.CONFLICT_IGNORE);
+        return id == -1 ? 0 : 1;
     }
 
     private int importPairs(SQLiteDatabase db, String asset, String table) throws Exception {
         int count = 0;
-        Context context = getContext();
+        try (BufferedReader reader = new BufferedReader(new InputStreamReader(
+                appContext.getAssets().open(asset), StandardCharsets.UTF_8), 32768)) {
+            String line;
+            while ((line = reader.readLine()) != null) {
+                int split = line.indexOf('=');
+                if (split <= 0 || split == line.length() - 1) continue;
+                String alias = line.substring(0, split).trim();
+                String output = Normalizer.normalize(line.substring(split + 1).trim(), Normalizer.Form.NFC);
+                String key = normalize(alias);
+                if (key.isEmpty() || output.isEmpty()) continue;
+                ContentValues values = new ContentValues();
+                if ("spellcheck".equals(table)) {
+                    values.put("misspelled", alias);
+                    values.put("corrected", output);
+                    values.put("normalized", key);
+                } else {
+                    values.put("alias", alias);
+                    values.put("normalized", key);
+                    values.put("compact", compact(alias));
+                    values.put("output", output);
+                }
+                long id = db.insertWithOnConflict(table, null, values, SQLiteDatabase.CONFLICT_IGNORE);
+                if (id != -1) count++;
+            }
+        }
         return count;
     }
 
     private static String normalize(String value) {
         if (value == null) return "";
-        return Normalizer.normalize(value.trim(), Normalizer.Form.NFC).toLowerCase(Locale.ROOT);
+        return Normalizer.normalize(value.trim(), Normalizer.Form.NFC).toLowerCase(Locale.ROOT)
+                .replaceAll("\\s+", " ");
     }
 
     private static String compact(String value) {
-        return normalize(value).replaceAll("\\s+", "");
+        return normalize(value).replace(" ", "");
     }
 
-    private static String upperBound(String prefix) {
-        return prefix + '\\uffff';
-    }
+    private static String upperBound(String prefix) { return prefix + '\\uffff'; }
 
     public String findCorrection(String misspelled) {
         String key = normalize(misspelled);
@@ -135,10 +171,9 @@ public final class DictionaryDatabaseHelper extends SQLiteOpenHelper {
                                     String outputColumn, int limit) {
         List<String> result = new ArrayList<>();
         if (prefix.isEmpty() || limit < 1) return result;
-        String upper = upperBound(prefix);
         try (Cursor c = getReadableDatabase().query(table, new String[]{outputColumn},
                 keyColumn + ">=? AND " + keyColumn + "<?",
-                new String[]{prefix, upper}, null, null, keyColumn + " ASC",
+                new String[]{prefix, upperBound(prefix)}, null, null, keyColumn + " ASC",
                 String.valueOf(Math.min(limit, 20)))) {
             while (c.moveToNext()) {
                 String value = c.getString(0);
