@@ -945,7 +945,10 @@ public class MayMiImeService extends InputMethodService {
         handwritingRequestGate.invalidate();handwritingRecognitionPending=false;
     }
     private void closeHandwritingRecognizer(){
-        closeHandwritingRecognizer();
+        if(handwritingRecognizer!=null){
+            handwritingRecognizer.close();
+            handwritingRecognizer=null;
+        }
         handwritingRecognizerTag="";
     }
     private void scheduleHandwritingAutoCommit(){
@@ -955,16 +958,16 @@ public class MayMiImeService extends InputMethodService {
     }
     private void checkHandwritingAutoCommit(){
         if(!handwriting || handwritingCanvas==null || handwritingCanvas.getStrokeCount()==0){
-            handwritingAutoCommitTask=null;
+            autoCommitRunnable=null;
             return;
         }
         // Recognition can take longer than the debounce window on first use.
         // Never commit until the latest ink has a corresponding result.
         if(handwritingRecognitionPending){
-            handler.postDelayed(handwritingAutoCommitTask,150);
+            handwritingHandler.postDelayed(autoCommitRunnable,150);
             return;
         }
-        handwritingAutoCommitTask=null;
+        autoCommitRunnable=null;
         if(handwritingHasCurrentResult)finishHandwritingInput();
     }
     private void finishHandwritingInput(){
