@@ -20,9 +20,6 @@ import android.os.Looper;
 import android.os.Bundle;
 import android.content.pm.PackageManager;
 import android.content.Intent;
-import android.speech.RecognitionListener;
-import android.speech.RecognizerIntent;
-import android.speech.SpeechRecognizer;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
@@ -73,7 +70,6 @@ public class MayMiImeService extends InputMethodService {
     private HandwritingCanvasView handwritingCanvas;
     private LinearLayout handwritingCandidateRow;
     private TextView handwritingStatus;
-    private SpeechRecognizer speechRecognizer;
     private boolean voiceListening=false;
     private final int bg=Color.rgb(22,25,32), keyBg=Color.rgb(43,48,59),
         functionBg=Color.rgb(57,65,79), ink=Color.WHITE, muted=Color.rgb(198,205,218),
@@ -668,66 +664,20 @@ public class MayMiImeService extends InputMethodService {
     private void startVoiceTyping(){
         if(android.os.Build.VERSION.SDK_INT>=23 &&
                 checkSelfPermission(android.Manifest.permission.RECORD_AUDIO)!=PackageManager.PERMISSION_GRANTED){
-            openVoiceSetup();
+            openVoiceSetup(); return;
+        }
+        if(voiceListening){
+            MayMiOfflineVoice.stop();
+            showVoiceStatus("အသံဖမ်းတာ ရပ်လိုက်ပါပြီ။ စာသားပြောင်းနေပါတယ်…");
             return;
         }
-        boolean consent=getSharedPreferences("maymi_privacy",MODE_PRIVATE)
-                .getBoolean("voice_provider_consent",false);
-        if(!consent){
-            openVoiceSetup();
-            return;
-        }
-        if(!SpeechRecognizer.isRecognitionAvailable(this)){
-            showVoiceStatus("ဒီဖုန်းမှာ အသံမှတ်သားစနစ် မရရှိသေးပါ။");
-            return;
-        }
-        stopVoiceTyping();
-        try{
-            // Prefer the platform on-device recognizer when Android exposes one.
-            // If unavailable, use the system provider only after the explicit consent above.
-            if(android.os.Build.VERSION.SDK_INT>=31 &&
-                    SpeechRecognizer.isOnDeviceRecognitionAvailable(this)){
-                speechRecognizer=SpeechRecognizer.createOnDeviceSpeechRecognizer(this);
-            }else{
-                speechRecognizer=SpeechRecognizer.createSpeechRecognizer(this);
-            }
-            speechRecognizer.setRecognitionListener(new RecognitionListener(){
-                @Override public void onReadyForSpeech(Bundle params){voiceListening=true;showVoiceStatus("နားထောင်နေပါတယ်… စကားပြောပါ။");}
-                @Override public void onBeginningOfSpeech(){showVoiceStatus("အသံဖမ်းယူနေပါတယ်…");}
-                @Override public void onRmsChanged(float rmsdB){}
-                @Override public void onBufferReceived(byte[] buffer){}
-                @Override public void onEndOfSpeech(){voiceListening=false;showVoiceStatus("စာသားပြောင်းနေပါတယ်…");}
-                @Override public void onError(int error){
-                    voiceListening=false;
-                    showVoiceStatus(voiceErrorMessage(error));
-                }
-                @Override public void onResults(Bundle results){
-                    voiceListening=false;
-                    ArrayList<String> values=results==null?null:
-                            results.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION);
-                    showVoiceCandidates(values);
-                }
-                @Override public void onPartialResults(Bundle partialResults){
-                    ArrayList<String> values=partialResults==null?null:
-                            partialResults.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION);
-                    if(values!=null&&!values.isEmpty())showVoiceCandidates(values);
-                }
-                @Override public void onEvent(int eventType,Bundle params){}
-            });
-            Intent request=new Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH);
-            request.putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL,RecognizerIntent.LANGUAGE_MODEL_FREE_FORM);
-            request.putExtra(RecognizerIntent.EXTRA_LANGUAGE,english?"en-US":"my-MM");
-            request.putExtra(RecognizerIntent.EXTRA_LANGUAGE_PREFERENCE,english?"en-US":"my-MM");
-            request.putExtra(RecognizerIntent.EXTRA_PARTIAL_RESULTS,true);
-            request.putExtra(RecognizerIntent.EXTRA_MAX_RESULTS,4);
-            request.putExtra(RecognizerIntent.EXTRA_PREFER_OFFLINE,true);
-            request.putExtra(RecognizerIntent.EXTRA_CALLING_PACKAGE,getPackageName());
-            speechRecognizer.startListening(request);
-            showVoiceStatus("ဖုန်းထဲမှာ မှတ်သားနိုင်မှုကို ဦးစားပေးပြီး စတင်နေပါတယ်…");
-        }catch(Exception error){
-            stopVoiceTyping();
-            showVoiceStatus("အသံမှတ်သားစနစ် စတင်မရပါ။ ဖုန်းရဲ့ Speech Services ကို စစ်ဆေးပါ။");
-        }
+        voiceListening=true;
+        showVoiceStatus("စက်တွင်းအသံမော်ဒယ်ကို စစ်ဆေးနေပါတယ်… ပထမဆုံးအကြိမ်မှာ ဒေါင်းလုဒ်လုပ်ရပါမယ်။");
+        MayMiOfflineVoice.start(this,english?"en":"my",new MayMiOfflineVoice.Listener(){
+            @Override public void onStatus(String message){handler.post(()->{if(voiceListening)showVoiceStatus(message);});}
+            @Override public void onCandidates(List<String> values){handler.post(()->{voiceListening=false;showVoiceCandidates(values);});}
+            @Override public void onError(String message){handler.post(()->{voiceListening=false;showVoiceStatus(message);});}
+        });
     }
     private void openVoiceSetup(){
         try{
@@ -737,21 +687,6 @@ public class MayMiImeService extends InputMethodService {
             showVoiceStatus("အသံအသုံးပြုခွင့်နဲ့ ကိုယ်ရေးလုံခြုံမှုကို အရင်အတည်ပြုပေးပါ။");
         }catch(Exception ignored){
             showVoiceStatus("MayMi အက်ပ်ထဲကနေ အသံအသုံးပြုခွင့်ကို ဖွင့်ပေးပါ။");
-        }
-    }
-    private String voiceErrorMessage(int error){
-        switch(error){
-            case SpeechRecognizer.ERROR_AUDIO:return "မိုက်ခရိုဖုန်း အသံဖမ်းမရပါ။";
-            case SpeechRecognizer.ERROR_CLIENT:return "အသံမှတ်သားမှု ရပ်သွားပါတယ်။ ထပ်စမ်းပါ။";
-            case SpeechRecognizer.ERROR_INSUFFICIENT_PERMISSIONS:return "မိုက်ခရိုဖုန်းခွင့်ပြုချက် မရှိပါ။";
-            case SpeechRecognizer.ERROR_LANGUAGE_NOT_SUPPORTED:return "ဒီဘာသာစကားကို ဖုန်းရဲ့ အသံမော်ဒယ်က မပံ့ပိုးသေးပါ။";
-            case SpeechRecognizer.ERROR_NETWORK:
-            case SpeechRecognizer.ERROR_NETWORK_TIMEOUT:return "အင်တာနက်ချိတ်ဆက်မှု မကောင်းပါ။";
-            case SpeechRecognizer.ERROR_NO_MATCH:return "စကားသံကို မသိနိုင်သေးပါ။ ဖြည်းဖြည်းနဲ့ ထပ်ပြောကြည့်ပါ။";
-            case SpeechRecognizer.ERROR_RECOGNIZER_BUSY:return "အသံမှတ်သားစနစ် အလုပ်များနေပါတယ်။";
-            case SpeechRecognizer.ERROR_SERVER:return "အသံမှတ်သားဝန်ဆောင်မှု ခဏမရပါ။";
-            case SpeechRecognizer.ERROR_SPEECH_TIMEOUT:return "အသံမကြားရပါ။ မိုက်ခရိုဖုန်းနားမှာ ပြောပေးပါ။";
-            default:return "အသံမှတ်သားမှု မအောင်မြင်ပါ။ ထပ်စမ်းကြည့်ပါ။";
         }
     }
     private void showVoiceStatus(String message){
@@ -785,14 +720,7 @@ public class MayMiImeService extends InputMethodService {
             });
         }
     }
-    private void stopVoiceTyping(){
-        voiceListening=false;
-        if(speechRecognizer!=null){
-            try{speechRecognizer.cancel();}catch(Exception ignored){}
-            try{speechRecognizer.destroy();}catch(Exception ignored){}
-            speechRecognizer=null;
-        }
-    }
+    private void stopVoiceTyping(){voiceListening=false;MayMiOfflineVoice.stop();}
     @Override public void onDestroy(){
         serviceDestroyed=true;
         handwritingRequestGate.invalidate();
