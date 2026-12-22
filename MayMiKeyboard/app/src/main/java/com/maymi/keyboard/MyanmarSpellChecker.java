@@ -52,7 +52,8 @@ public final class MyanmarSpellChecker {
     public String correct(String word){
         if(word==null)return null;
         String normalized=normalizeWord(word);
-        String value=corrections.get(normalized);\n        return normalized.equals(value)?null:value;
+        String value=corrections.get(normalized);
+        return normalized.equals(value)?null:value;
     }
     public List<String> getOfficialWords(){return officialWords;}
     public List<String> suggestions(String word,int limit){
