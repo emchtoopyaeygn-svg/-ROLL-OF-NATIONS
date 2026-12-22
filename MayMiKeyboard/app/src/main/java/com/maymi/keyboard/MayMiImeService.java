@@ -38,15 +38,19 @@ public class MayMiImeService extends InputMethodService {
         accent=Color.rgb(151,169,255);
 
     // Frozen/Zawgyi-Old inspired QWERTY map. Values are Unicode, not Zawgyi bytes.
+    // All 33 Myanmar basic consonants are directly accessible on the main page.
+    // The shift page contains vowels, medials, signs and common punctuation.
     private static final String[][] MM = {
-        {"ဆ","တ","န","မ","အ","၌","က","င","သ","စ"},
-        {"ေ","်","ိ","္","ါ","့","ဲ","ု","ူ"},
-        {"ဖ","ထ","ခ","လ","ဗ","ဘ","ည","ျ","ရ","ယ"}
+        {"က","ခ","ဂ","ဃ","င","စ","ဆ","ဇ","ဈ"},
+        {"ဉ","ဋ","ဌ","ဍ","ဎ","ဏ","တ","ထ"},
+        {"ဒ","ဓ","န","ပ","ဖ","ဗ","ဘ","မ"},
+        {"ယ","ရ","လ","ဝ","သ","ဟ","ဠ","အ"}
     };
     private static final String[][] MM_SHIFT = {
-        {"ဉ","ည","ဋ","ဌ","ဍ","ဎ","ဏ","ဠ","ဿ","ဪ"},
-        {"ါ","ာ","ံ","း","့","ွ","ှ","်","္"},
-        {"ယ","ဝ","ဣ","ဤ","ဥ","ဦ","ဧ","ဩ","၍"}
+        {"ေ","ဲ","ိ","ီ","ု","ူ","ါ","ာ","ံ"},
+        {"့","း","်","ျ","ြ","ွ","ှ","္"},
+        {"ဣ","ဤ","ဥ","ဦ","ဧ","ဩ","ဪ","၌","၍"},
+        {"၏","၎","။","၊"}
     };
     private static final String[][] EN = {
         {"q","w","e","r","t","y","u","i","o","p"},
