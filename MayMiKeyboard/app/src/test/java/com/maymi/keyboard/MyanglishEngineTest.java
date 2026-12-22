@@ -164,4 +164,13 @@ public class MyanglishEngineTest {
         assertEquals("How are you? Hello.", result.englishMeaning);
     }
 
+    @Test
+    public void recognizesSentencesAdjacentToExclamationAndQuestionMarks() {
+        MyanglishEngine.Result result = MyanglishEngine.interpretIncoming("nay kaung lar!mingalarpar?");
+
+        assertTrue(result.supported);
+        assertEquals("နေကောင်းလား မင်္ဂလာပါ", result.myanmar);
+        assertEquals("How are you? Hello.", result.englishMeaning);
+    }
+
 }
