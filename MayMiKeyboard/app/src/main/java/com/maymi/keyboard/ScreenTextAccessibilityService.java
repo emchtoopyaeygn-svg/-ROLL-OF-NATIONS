@@ -96,7 +96,7 @@ public final class ScreenTextAccessibilityService extends AccessibilityService {
     public static void captureScreen(CaptureCallback callback){
         ScreenTextAccessibilityService service=activeService.get();
         if(service==null||Build.VERSION.SDK_INT<30){if(callback!=null)callback.onError(-1);return;}
-        TakeScreenshotCallback callback=new TakeScreenshotCallback(){
+        TakeScreenshotCallback screenshotCallback=new TakeScreenshotCallback(){
             @Override public void onSuccess(ScreenshotResult result){
                 Bitmap bitmap=null;
                 try{
@@ -119,7 +119,7 @@ public final class ScreenTextAccessibilityService extends AccessibilityService {
                 if(root!=null)root.recycle();
                 if(external){gameWindowId=window.getId();break;}
             }
-            if(gameWindowId>=0){service.takeScreenshotOfWindow(gameWindowId,SCREENSHOT_EXECUTOR,callback);return;}
+            if(gameWindowId>=0){service.takeScreenshotOfWindow(gameWindowId,SCREENSHOT_EXECUTOR,screenshotCallback);return;}
         }
         service.takeScreenshot(Display.DEFAULT_DISPLAY,SCREENSHOT_EXECUTOR,callback);
     }
