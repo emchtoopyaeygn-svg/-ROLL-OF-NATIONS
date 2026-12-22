@@ -96,16 +96,16 @@ public class MayMiImeService extends InputMethodService {
     // All 33 Myanmar basic consonants are directly accessible on the main page.
     // The shift page contains vowels, medials, signs and common punctuation.
     private static final String[][] MM = {
-        {"ဈ","ဝ","ဋ","၎","တော","ဪ","ရ","ဂ","ဟ","၏"},
         {"ဆ","တ","န","မ","အ","ပ","က","င","သ","စ"},
         {"ေ","ျ","ိ","်","ါ","့","ြ","ု","ူ","း"},
-        {"ဖ","ထ","ခ","လ","ဘ","ည","ာ","ယ"}
+        {"ဖ","ထ","ခ","လ","ဘ","ည","ာ","ယ","ဥ"},
+        {"ဇ","ဌ","ဃ","ဠ","ဟ","ရ","ဝ"}
     };
     private static final String[][] MM_SHIFT = {
-        {"ေ","ဲ","ိ","ီ","ု","ူ","ါ","ာ","ံ"},
-        {"့","း","်","ျ","ြ","ွ","ှ","္"},
-        {"ဣ","ဤ","ဥ","ဦ","ဧ","ဩ","ဪ","၌","၍"},
-        {"၏","၎","။","၊"}
+        {"၁","၂","၃","၄","၅","၆","၇","၈","၉","၀"},
+        {"ဗ","ှ","ီ","္","ွ","ံ","ဲ","ဒ","ဓ","ဣ"},
+        {"ဍ","ဏ္ဍ","ဋ","၎","ဩ","ဪ","ဦ","ဧ","ဤ"},
+        {"ဈ","ဉ","ဏ","ဿ","၌","၍","၏"}
     };
     private static final String[][] EN = {
         {"q","w","e","r","t","y","u","i","o","p"},
@@ -232,53 +232,94 @@ public class MayMiImeService extends InputMethodService {
         }else if(english){
             for(int i=0;i<EN.length;i++)addKeyRow(EN[i],i,EN.length);
         }else if(shift){
-            for(int i=0;i<MM_SHIFT.length;i++)addKeyRow(MM_SHIFT[i],i,MM_SHIFT.length);
+            addMyanmarShiftNumberRow();
+            addKeyRow(MM_SHIFT[1],1,4);
+            addCenteredMyanmarRow(MM_SHIFT[2],2);
+            addMyanmarShiftActionRow();
         }else{
             addMyanmarNumberRow();
-            addKeyRow(MM[1],1,4);
-            addKeyRow(MM[2],2,4);
+            addKeyRow(MM[0],1,4);
+            addCenteredMyanmarRow(MM[2],2);
             addMyanmarActionRow();
         }
 
-        // Six controls only; Shift and Backspace stay on Myanmar row 4.
+        // Gboard-like six-control navigation row with the requested proportions.
         LinearLayout bottom=new LinearLayout(this); bottom.setGravity(Gravity.CENTER);
-        addBottom(bottom,"?၁၂၃",.9f,()->{symbols=!symbols;shift=false;rebuild();});
-        addBottomIcon(bottom,R.drawable.ic_keyboard_emoji,"Emoji",.78f,()->finishWith("😊"));
-        addBottomIcon(bottom,R.drawable.ic_keyboard_globe,"ဘာသာစကားပြောင်းရန်",.78f,this::cycleInputMode);
-        addBottom(bottom,"မြန်မာ",2.5f,()->{if(myanglishMode)finishMyanglishWord();else finishWith(" ");});
-        addBottom(bottom,"၊",.55f,()->finishWith("၊"));
-        addBottomIcon(bottom,R.drawable.ic_keyboard_enter,"Enter",.78f,this::enterAction);
+        addBottom(bottom,"?၁၂၃",1.4f,()->{symbols=!symbols;shift=false;rebuild();});
+        addBottomIcon(bottom,R.drawable.ic_keyboard_emoji,"Emoji",1.1f,()->finishWith("😊"));
+        addBottomIcon(bottom,R.drawable.ic_keyboard_globe,"ဘာသာစကားပြောင်းရန်",1.1f,this::cycleInputMode);
+        addBottom(bottom,"မြန်မာ",3.6f,()->{if(myanglishMode)finishMyanglishWord();else finishWith(" ");});
+        addBottom(bottom,"၊",1.2f,()->finishWith("၊"));
+        addBottomIcon(bottom,R.drawable.ic_keyboard_enter,"Enter",1.6f,this::enterAction);
         panel.addView(bottom,new LinearLayout.LayoutParams(-1,dp(43)));
     }
     private void addMyanmarNumberRow(){
         LinearLayout row=new LinearLayout(this);row.setGravity(Gravity.CENTER);
-        String[] values={"ဈ","ဝ","ဋ","၎","တော","ဪ","ရ","ဂ","ဟ","၏"};
+        String[] values=MM[0];
         String[] numbers={"1","2","3","4","5","6","7","8","9","0"};
+        String[] longPressNumbers={"၁","၂","၃","၄","၅","၆","၇","၈","၉","၀"};
         for(int i=0;i<values.length;i++){
-            TextView v=key(values[i],false,values[i].length()>1?15:19);
+            TextView v=key(values[i],false,19);
             android.text.SpannableString label=new android.text.SpannableString(values[i]+numbers[i]);
             int start=values[i].length(),end=label.length();
-            label.setSpan(new android.text.style.RelativeSizeSpan(.55f),start,end,android.text.Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
+            label.setSpan(new android.text.style.RelativeSizeSpan(.48f),start,end,android.text.Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
             label.setSpan(new android.text.style.SuperscriptSpan(),start,end,android.text.Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
             v.setText(label);
             LinearLayout.LayoutParams p=new LinearLayout.LayoutParams(0,dp(45),1f);
             p.setMargins(dp(1),dp(2),dp(1),dp(2));row.addView(v,p);
-            final String value=values[i];v.setOnClickListener(w->typeText(value));
+            final String value=values[i],alternate=longPressNumbers[i];
+            v.setOnClickListener(w->typeText(value));
+            v.setOnLongClickListener(w->{typeText(alternate);return true;});
+        }
+        panel.addView(row,new LinearLayout.LayoutParams(-1,dp(49)));
+    }
+    private void addMyanmarShiftNumberRow(){
+        LinearLayout row=new LinearLayout(this);row.setGravity(Gravity.CENTER);
+        for(String value:MM_SHIFT[0]){
+            TextView v=key(value,false,18);
+            LinearLayout.LayoutParams p=new LinearLayout.LayoutParams(0,dp(45),1f);
+            p.setMargins(dp(1),dp(2),dp(1),dp(2));row.addView(v,p);
+            v.setOnClickListener(w->typeText(value));
+            v.setOnLongClickListener(w->{showAlternates(v,value);return true;});
+        }
+        panel.addView(row,new LinearLayout.LayoutParams(-1,dp(49)));
+    }
+    private void addCenteredMyanmarRow(String[] values,int rowIndex){
+        LinearLayout row=new LinearLayout(this);row.setGravity(Gravity.CENTER);
+        int inset=dp(8);row.setPadding(inset,0,inset,0);
+        for(String value:values){
+            TextView v=key(value,false,value.length()>2?16:19);
+            LinearLayout.LayoutParams p=new LinearLayout.LayoutParams(0,dp(45),1f);
+            p.setMargins(dp(2),dp(2),dp(2),dp(2));row.addView(v,p);
+            v.setOnClickListener(w->typeText(value));
             v.setOnLongClickListener(w->{showAlternates(v,value);return true;});
         }
         panel.addView(row,new LinearLayout.LayoutParams(-1,dp(49)));
     }
     private void addMyanmarActionRow(){
         LinearLayout row=new LinearLayout(this);row.setGravity(Gravity.CENTER);
-        addActionIconKey(row,R.drawable.ic_keyboard_shift,"Shift",1.3f,()->{shift=!shift;rebuild();});
-        for(String value:new String[]{"ဖ","ထ","ခ","လ","ဘ","ည","ာ","ယ"}){
+        addActionIconKey(row,R.drawable.ic_keyboard_shift,"Shift",1.4f,()->{shift=true;rebuild();});
+        for(String value:MM[3]){
             TextView v=key(value,false,19);
             LinearLayout.LayoutParams p=new LinearLayout.LayoutParams(0,dp(45),1f);
             p.setMargins(dp(1),dp(2),dp(1),dp(2));row.addView(v,p);
             v.setOnClickListener(w->typeText(value));
             v.setOnLongClickListener(w->{showAlternates(v,value);return true;});
         }
-        addActionIconKey(row,R.drawable.ic_keyboard_backspace,"Backspace",1.3f,this::backspace);
+        addActionIconKey(row,R.drawable.ic_keyboard_backspace,"Backspace",1.4f,this::backspace);
+        panel.addView(row,new LinearLayout.LayoutParams(-1,dp(49)));
+    }
+    private void addMyanmarShiftActionRow(){
+        LinearLayout row=new LinearLayout(this);row.setGravity(Gravity.CENTER);
+        addActionIconKey(row,R.drawable.ic_keyboard_shift,"Shift Active",1.4f,()->{shift=false;rebuild();});
+        for(String value:MM_SHIFT[3]){
+            TextView v=key(value,false,19);
+            LinearLayout.LayoutParams p=new LinearLayout.LayoutParams(0,dp(45),1f);
+            p.setMargins(dp(1),dp(2),dp(1),dp(2));row.addView(v,p);
+            v.setOnClickListener(w->typeText(value));
+            v.setOnLongClickListener(w->{showAlternates(v,value);return true;});
+        }
+        addActionIconKey(row,R.drawable.ic_keyboard_backspace,"Backspace",1.4f,this::backspace);
         panel.addView(row,new LinearLayout.LayoutParams(-1,dp(49)));
     }
     private void addActionIconKey(LinearLayout row,int icon,String description,float weight,Runnable action){
