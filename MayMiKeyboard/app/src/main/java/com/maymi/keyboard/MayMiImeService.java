@@ -157,7 +157,8 @@ public class MayMiImeService extends InputMethodService {
         super.onCreate();
         activeInstance=this;
         dictionaryDb=new OfflineDictionaryDb(this);
-        myanglishDictionary=new MyanglishDictionary(this,()->handler.post(()->{if(!serviceDestroyed)refreshCandidates();}));\n        myanmarSpellChecker=new MyanmarSpellChecker(this,()->handler.post(()->{
+        myanglishDictionary=new MyanglishDictionary(this,()->handler.post(()->{if(!serviceDestroyed)refreshCandidates();}));
+        myanmarSpellChecker=new MyanmarSpellChecker(this,()->handler.post(()->{
             if(serviceDestroyed)return;
             synchronized(myanmarWords){
                 List<String> combined=new ArrayList<>(myanmarWords);
