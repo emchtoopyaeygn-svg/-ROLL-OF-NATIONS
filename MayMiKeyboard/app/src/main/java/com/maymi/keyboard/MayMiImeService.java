@@ -326,7 +326,16 @@ public class MayMiImeService extends InputMethodService {
         tab.setContentDescription("စာသားနှင့် Screenshot ဘာသာပြန်ရန်");
         tab.setOnClickListener(v->{
             try{
+                String sourceText="";
+                InputConnection connection=getCurrentInputConnection();
+                if(connection!=null){
+                    CharSequence selected=connection.getSelectedText(0);
+                    if(selected==null||selected.toString().trim().isEmpty())
+                        selected=connection.getTextBeforeCursor(500,0);
+                    if(selected!=null)sourceText=selected.toString().trim();
+                }
                 startActivity(new Intent(this,TranslatorActivity.class)
+                        .putExtra("source_text",sourceText)
                         .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
             }catch(Exception ignored){}
         });
