@@ -10,6 +10,7 @@ import android.widget.LinearLayout;
 import android.widget.TextView;
 import android.widget.ImageView;
 import android.widget.PopupWindow;
+import android.widget.FrameLayout;
 import android.widget.HorizontalScrollView;
 import android.graphics.Color;
 import android.graphics.Typeface;
@@ -74,6 +75,7 @@ public class MayMiImeService extends InputMethodService {
     private SharedPreferences.OnSharedPreferenceChangeListener preferenceListener;
     private boolean soundEnabled=true, vibrationEnabled=true, popupEnabled=true, suggestionsEnabled=true;
     private LinearLayout panel, candidates;
+    private FrameLayout keyboardRoot;
     private String typedBuffer="";
     private PopupWindow previewPopup, alternatePopup;
     private final Handler handler=new Handler(Looper.getMainLooper());
@@ -323,7 +325,15 @@ public class MayMiImeService extends InputMethodService {
         loadPaliDictionaryAsync();
         panel=new LinearLayout(this); panel.setOrientation(LinearLayout.VERTICAL);
         panel.setPadding(dp(4),dp(4),dp(4),dp(5)); panel.setBackgroundColor(bg);
-        rebuild(); return panel;
+        rebuild();
+        keyboardRoot=new FrameLayout(this);
+        keyboardRoot.setBackgroundColor(bg);
+        int screenWidthDp=getResources().getConfiguration().screenWidthDp;
+        int contentWidth=dp(Math.min(screenWidthDp,600));
+        FrameLayout.LayoutParams contentParams=new FrameLayout.LayoutParams(
+                contentWidth,FrameLayout.LayoutParams.WRAP_CONTENT,Gravity.CENTER);
+        keyboardRoot.addView(panel,contentParams);
+        return keyboardRoot;
     }
     @Override public void onStartInputView(android.view.inputmethod.EditorInfo info,boolean restarting){
         super.onStartInputView(info,restarting); typedBuffer=""; refreshCandidates();
@@ -335,11 +345,13 @@ public class MayMiImeService extends InputMethodService {
         handwritingDownloadTag="";
         if(handwriting)finishHandwritingInput();
         closeHandwritingRecognizer();
+        dismissKeyPopups();
         stopDeleteRepeat();stopVoiceTyping();
         super.onFinishInputView(finishingInput);
     }
     private void rebuild(){
         if(panel==null)return; panel.removeAllViews(); panel.setBackgroundColor(bg);
+        if(keyboardRoot!=null)keyboardRoot.setBackgroundColor(bg);
         if(handwriting){buildHandwritingPanel();return;}
         if(paliMode){buildPaliPanel();return;}
 
@@ -349,10 +361,10 @@ public class MayMiImeService extends InputMethodService {
         addHandwritingFunction(top);
         addVoiceFunction(top);
         addTranslatorFunction(top);
-        panel.addView(top,new LinearLayout.LayoutParams(-1,dp(40)));
+        panel.addView(top,new LinearLayout.LayoutParams(-1,keyDp(40)));
 
         candidates=new LinearLayout(this); candidates.setGravity(Gravity.CENTER_VERTICAL);
-        panel.addView(candidates,new LinearLayout.LayoutParams(-1,dp(30))); refreshCandidates();
+        panel.addView(candidates,new LinearLayout.LayoutParams(-1,keyDp(30))); refreshCandidates();
 
         if(symbols){
             String[][] rows=SYM;
@@ -379,7 +391,7 @@ public class MayMiImeService extends InputMethodService {
         addBottom(bottom,"မြန်မာ",3.6f,()->{if(myanglishMode)finishMyanglishWord();else finishWith(" ");});
         addBottom(bottom,"၊",1.2f,()->finishWith("၊"));
         addBottomIcon(bottom,R.drawable.ic_keyboard_enter,"Enter",1.6f,this::enterAction);
-        panel.addView(bottom,new LinearLayout.LayoutParams(-1,dp(43)));
+        panel.addView(bottom,new LinearLayout.LayoutParams(-1,keyDp(43)));
     }
     private void addMyanmarNumberRow(){
         LinearLayout row=new LinearLayout(this);row.setGravity(Gravity.CENTER);
@@ -393,13 +405,13 @@ public class MayMiImeService extends InputMethodService {
             label.setSpan(new android.text.style.RelativeSizeSpan(.48f),start,end,android.text.Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
             label.setSpan(new android.text.style.SuperscriptSpan(),start,end,android.text.Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
             v.setText(label);
-            LinearLayout.LayoutParams p=new LinearLayout.LayoutParams(0,dp(45),1f);
+            LinearLayout.LayoutParams p=new LinearLayout.LayoutParams(0,keyDp(45),1f);
             p.setMargins(dp(1),dp(2),dp(1),dp(2));row.addView(v,p);
             final String value=values[i],alternate=longPressNumbers[i];
             v.setOnClickListener(w->typeText(value));
             v.setOnLongClickListener(w->{typeText(alternate);return true;});
         }
-        panel.addView(row,new LinearLayout.LayoutParams(-1,dp(49)));
+        panel.addView(row,new LinearLayout.LayoutParams(-1,keyDp(49)));
     }
     private void addMyanmarShiftNumberRow(){
         LinearLayout row=new LinearLayout(this);row.setGravity(Gravity.CENTER);
@@ -713,6 +725,20 @@ public class MayMiImeService extends InputMethodService {
         d.setStroke(dp(1),Color.rgb(82,91,108));return d;
     }
     private int dp(float n){return Math.round(n*getResources().getDisplayMetrics().density);}
+    // Scale the normal 318dp keyboard stack to the requested screen-height cap.
+    private float keyboardHeightScale(){
+        android.content.res.Configuration c=getResources().getConfiguration();
+        float screenHeightDp=c.screenHeightDp>0?c.screenHeightDp:
+                getResources().getDisplayMetrics().heightPixels/getResources().getDisplayMetrics().density;
+        boolean landscape=c.orientation==android.content.res.Configuration.ORIENTATION_LANDSCAPE;
+        float cap=screenHeightDp*(landscape?0.48f:0.36f);
+        return Math.min(1f,Math.max(0.45f,cap/318f));
+    }
+    private int keyDp(float value){return dp(value*keyboardHeightScale());}
+    private void dismissKeyPopups(){
+        if(previewPopup!=null){try{previewPopup.dismiss();}catch(Exception ignored){}previewPopup=null;}
+        if(alternatePopup!=null){try{alternatePopup.dismiss();}catch(Exception ignored){}alternatePopup=null;}
+    }
     private void showPreview(View anchor,String value){
         if(!popupEnabled)return;
         hidePreview();
@@ -1381,6 +1407,7 @@ public class MayMiImeService extends InputMethodService {
     }
     @Override public void onDestroy(){
         handwritingHandler.removeCallbacksAndMessages(null);
+        handler.removeCallbacksAndMessages(null);
         autoCommitRunnable=null;
         cancelPendingHandwritingRecognition();
         handwritingDownloadTag="";
@@ -1390,6 +1417,7 @@ public class MayMiImeService extends InputMethodService {
         handwritingRequestGate.invalidate();
         stopDeleteRepeat();
         stopVoiceTyping();
+        dismissKeyPopups();
         closeHandwritingRecognizer();
         dictionaryRequestSequence.incrementAndGet();
         dictionaryExecutor.shutdownNow();
