@@ -200,12 +200,22 @@ public final class DictionaryDatabaseHelper extends SQLiteOpenHelper {
                 long id = db.insertWithOnConflict(table, null, values, SQLiteDatabase.CONFLICT_REPLACE);
                 if (id != -1) count++;
                 if ("spellcheck".equals(table)) {
-                    ContentValues wordValues = new ContentValues();
-                    wordValues.put("word", output);
-                    wordValues.put("unstacked_key", unstackedKey(output));
-                    wordValues.put("frequency", 1);
-                    db.insertWithOnConflict("myanmar_words", null, wordValues,
-                            SQLiteDatabase.CONFLICT_IGNORE);
+                    String[] correctedWords = output.split("\\s+");
+                    List<String> wordsToIndex = new ArrayList<>();
+                    wordsToIndex.add(output);
+                    for (String token : correctedWords) {
+                        if (!token.isEmpty() && !wordsToIndex.contains(token)) {
+                            wordsToIndex.add(token);
+                        }
+                    }
+                    for (String correctedWord : wordsToIndex) {
+                        ContentValues wordValues = new ContentValues();
+                        wordValues.put("word", correctedWord);
+                        wordValues.put("unstacked_key", unstackedKey(correctedWord));
+                        wordValues.put("frequency", 1);
+                        db.insertWithOnConflict("myanmar_words", null, wordValues,
+                                SQLiteDatabase.CONFLICT_IGNORE);
+                    }
                 }
             }
         }
