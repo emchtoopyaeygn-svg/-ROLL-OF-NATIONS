@@ -14,8 +14,14 @@ import com.google.mlkit.vision.digitalink.recognition.DigitalInkRecognitionModel
 
 import java.util.concurrent.TimeUnit;
 
-/** Refreshes ML Kit's Myanmar and English handwriting models in the background. */
+/**
+ * Refreshes one ML Kit Digital Ink model per WorkManager run.
+ * Pali currently uses the Myanmar (my) model plus local vocabulary ranking.
+ */
 public class HandwritingModelUpdateWorker extends Worker {
+    private static final String INPUT_LANGUAGE_TAG = "language_tag";
+    private static final long DOWNLOAD_TIMEOUT_MINUTES = 8;
+
     public HandwritingModelUpdateWorker(
             @NonNull Context context,
             @NonNull WorkerParameters parameters) {
@@ -25,25 +31,31 @@ public class HandwritingModelUpdateWorker extends Worker {
     @NonNull
     @Override
     public Result doWork() {
-        // Pali currently uses the Myanmar (my) model plus local vocabulary ranking.
-        String[] languageTags = {"my", "en-US"};
-        RemoteModelManager manager = RemoteModelManager.getInstance();
+        String languageTag = getInputData().getString(INPUT_LANGUAGE_TAG);
+        if (!"my".equals(languageTag) && !"en-US".equals(languageTag)) {
+            return Result.failure();
+        }
 
         try {
-            for (String tag : languageTags) {
-                DigitalInkRecognitionModelIdentifier identifier =
-                        DigitalInkRecognitionModelIdentifier.fromLanguageTag(tag);
-                if (identifier == null) continue;
-
-                DigitalInkRecognitionModel model =
-                        DigitalInkRecognitionModel.builder(identifier).build();
-
-                Tasks.await(
-                        manager.download(model, new DownloadConditions.Builder().build()),
-                        8, TimeUnit.MINUTES);
+            DigitalInkRecognitionModelIdentifier identifier =
+                    DigitalInkRecognitionModelIdentifier.fromLanguageTag(languageTag);
+            if (identifier == null) {
+                return Result.failure();
             }
+
+            DigitalInkRecognitionModel model =
+                    DigitalInkRecognitionModel.builder(identifier).build();
+
+            Tasks.await(
+                    RemoteModelManager.getInstance().download(
+                            model,
+                            new DownloadConditions.Builder().build()),
+                    DOWNLOAD_TIMEOUT_MINUTES,
+                    TimeUnit.MINUTES);
+
             return Result.success();
         } catch (Exception error) {
+            // Retain the currently installed model; WorkManager will retry later.
             return Result.retry();
         }
     }
