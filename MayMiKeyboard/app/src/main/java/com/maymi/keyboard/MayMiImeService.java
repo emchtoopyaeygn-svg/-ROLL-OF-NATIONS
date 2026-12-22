@@ -522,12 +522,8 @@ public class MayMiImeService extends InputMethodService {
             .addOnSuccessListener(result->{
                 if(!handwritingRequestGate.isCurrent(requestId) || !handwriting
                         || !requestLanguage.equals(handwritingModelLanguage()))return;
-                List<String> words=new ArrayList<>();
-                for(int candidateIndex=0;candidateIndex<result.getCandidates().size();candidateIndex++){
-                    String value=result.getCandidates().get(candidateIndex).getText();
-                    if(value!=null && !value.trim().isEmpty() && !words.contains(value))
-                        words.add(value);
-                }
+                List<String> words=HandwritingCandidates.normalize(
+                        result.getCandidates(),4);
                 if("pali".equals(handwritingLanguage) && words.size()>1){
                     Collections.sort(words,(a,b)->Integer.compare(paliCandidateScore(b),paliCandidateScore(a)));
                 }
