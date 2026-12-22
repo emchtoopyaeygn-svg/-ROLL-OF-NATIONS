@@ -190,4 +190,21 @@ public class MyanglishEngineTest {
         assertEquals("နေကောင်းလား မင်္ဂလာပါ", result.myanmar);
     }
 
+    @Test
+    public void rejectsExcessivelyLongSpacedInputBeforePhraseMatching() {
+        StringBuilder input = new StringBuilder();
+        for (int i = 0; i < 4097; i++) input.append("a ");
+        MyanglishEngine.Result result = MyanglishEngine.interpretIncoming(input.toString());
+        assertFalse(result.supported);
+        assertNull(result.myanmar);
+        assertNull(result.englishMeaning);
+    }
+
+    @Test
+    public void acceptsInputAtTheTotalLengthBoundary() {
+        MyanglishEngine.Result result = MyanglishEngine.interpretIncoming("nay kaung lar");
+        assertTrue(result.supported);
+        assertEquals("နေကောင်းလား", result.myanmar);
+    }
+
 }
