@@ -180,7 +180,10 @@ public final class DictionaryDatabaseHelper extends SQLiteOpenHelper {
                 int split = line.indexOf('=');
                 if (split <= 0 || split == line.length() - 1) continue;
                 String alias = line.substring(0, split).trim();
-                String output = Normalizer.normalize(line.substring(split + 1).trim(), Normalizer.Form.NFC);
+                String rawOutput = Normalizer.normalize(
+                        line.substring(split + 1).trim(), Normalizer.Form.NFC);
+                String output = "spellcheck".equals(table)
+                        ? MyanmarSpellChecker.normalizeAndValidate(rawOutput) : rawOutput;
                 String key = normalize(alias);
                 if (key.isEmpty() || output.isEmpty()) continue;
                 ContentValues values = new ContentValues();
