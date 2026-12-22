@@ -207,7 +207,7 @@ public final class ScreenTextAccessibilityService extends AccessibilityService {
     }
 
     private void updateStateButton() {
-        if (stateButton != null) stateButton.setText(autoTranslateEnabled ? "MayMi · ON" : "MayMi · OFF");
+        if (stateButton != null) stateButton.setText(autoTranslateEnabled ? "ON" : "OFF");
     }
 
     private void removeOverlay() {
@@ -340,7 +340,7 @@ public final class ScreenTextAccessibilityService extends AccessibilityService {
                                     || bounds.centerY() > height * 0.94f) continue;
                             if (!value.matches("(?s).*\\p{IsLatin}.*")) continue;
                             String lower = value.toLowerCase(Locale.ROOT);
-                            if (lower.contains("maymi") || lower.equals("on") || lower.equals("off")) continue;
+                            if (lower.equals("on") || lower.equals("off")) continue;
                             String key = lower.replaceAll("\\s+", " ").trim();
                             if (key.isEmpty() || !seenLines.add(key)) continue;
                             newLines.add(value);
