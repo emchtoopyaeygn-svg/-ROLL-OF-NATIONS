@@ -6,6 +6,7 @@ import android.content.ClipboardManager;
 import android.content.Context;
 import android.content.Intent;
 import android.graphics.Color;
+import android.graphics.Typeface;
 import android.net.Uri;
 import android.os.Bundle;
 import android.os.Handler;
@@ -74,7 +75,7 @@ public class TranslatorActivity extends Activity {
         title.setText("MayMi  •  ဘာသာပြန်");
         title.setTextColor(Color.rgb(171,181,255));
         title.setTextSize(22);
-        title.setTypeface(null,1);
+        title.setTypeface(null,Typeface.BOLD);
         root.addView(title);
 
         TextView subtitle = new TextView(this);
