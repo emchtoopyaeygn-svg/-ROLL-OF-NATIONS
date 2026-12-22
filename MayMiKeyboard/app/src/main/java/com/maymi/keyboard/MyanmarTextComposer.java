@@ -5,27 +5,42 @@ final class MyanmarTextComposer {
     private MyanmarTextComposer() {}
 
     /**
-     * Moves a newly typed pre-base E vowel before the final Myanmar base in the
-     * current uninterrupted Myanmar syllable. It never moves the vowel across
-     * whitespace or punctuation into an earlier word.
+     * Moves a newly typed pre-base E vowel before the Myanmar syllable's
+     * leading consonant, including any stacked consonants and trailing marks.
+     * It never moves the vowel across whitespace or punctuation.
      */
     static String insertPrebaseE(String text) {
         if (text == null || text.isEmpty()) return text == null ? "" : text;
         int index = text.length();
+
+        // Skip marks attached to the final consonant.
         while (index > 0) {
             int cp = Character.codePointBefore(text, index);
-            int start = index - Character.charCount(cp);
-            if (isTrailingMyanmarMark(cp)) {
-                index = start;
-                continue;
-            }
-            if (!isMyanmarBase(cp)) return text;
-            if (start > 0 && Character.codePointBefore(text, start) == 0x1031) {
-                return text;
-            }
-            return text.substring(0, start) + "\u1031" + text.substring(start);
+            if (!isTrailingMyanmarMark(cp)) break;
+            index -= Character.charCount(cp);
         }
-        return text;
+        if (index == 0) return text;
+
+        int cp = Character.codePointBefore(text, index);
+        if (!isMyanmarBase(cp)) return text;
+
+        // Walk back over stacked consonants: base + VIRAMA + consonant.
+        int clusterStart = index - Character.charCount(cp);
+        while (clusterStart > 0) {
+            int before = Character.codePointBefore(text, clusterStart);
+            if (before != 0x1039) break;
+            int viramaStart = clusterStart - Character.charCount(before);
+            if (viramaStart == 0) break;
+            int preceding = Character.codePointBefore(text, viramaStart);
+            if (!isMyanmarBase(preceding)) break;
+            clusterStart = viramaStart - Character.charCount(preceding);
+        }
+
+        if (clusterStart > 0
+                && Character.codePointBefore(text, clusterStart) == 0x1031) {
+            return text;
+        }
+        return text.substring(0, clusterStart) + "\u1031" + text.substring(clusterStart);
     }
 
     private static boolean isMyanmarBase(int cp) {
