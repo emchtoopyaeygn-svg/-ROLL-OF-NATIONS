@@ -198,7 +198,7 @@ public class MayMiImeService extends InputMethodService {
         label.setText("လက်ရေး");
         label.setTextColor(ink);
         label.setTextSize(12);
-        label.setTypeface(Typeface.DEFAULT_MEDIUM);
+        label.setTypeface(Typeface.create("sans-serif-medium",Typeface.NORMAL));
         tab.addView(label);
         LinearLayout.LayoutParams p=new LinearLayout.LayoutParams(0,dp(34),1.05f);
         p.setMargins(dp(2),dp(1),dp(2),dp(1));
@@ -235,7 +235,7 @@ public class MayMiImeService extends InputMethodService {
         label.setText("ဘာသာပြန်");
         label.setTextColor(ink);
         label.setTextSize(11);
-        label.setTypeface(Typeface.DEFAULT_MEDIUM);
+        label.setTypeface(Typeface.create("sans-serif-medium",Typeface.NORMAL));
         tab.addView(label);
         LinearLayout.LayoutParams p=new LinearLayout.LayoutParams(0,dp(34),.95f);
         p.setMargins(dp(2),dp(1),dp(2),dp(1));
