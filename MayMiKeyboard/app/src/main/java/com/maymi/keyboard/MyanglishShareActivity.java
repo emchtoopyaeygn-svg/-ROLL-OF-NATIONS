@@ -27,9 +27,29 @@ public class MyanglishShareActivity extends Activity {
         super.onCreate(state);
         String original = extractSharedText(getIntent());
         boolean looksMyanmar = containsMyanmar(original);
-        MyanglishEngine.Result result = looksMyanmar
-                ? MyanglishEngine.renderMyanmarReply(original)
-                : MyanglishEngine.interpretIncoming(original);
+        MyanglishEngine.Result result;
+        OfflineDictionaryDb dictionary = new OfflineDictionaryDb(this);
+        try {
+            OfflineDictionaryDb.Entry entry = looksMyanmar
+                    ? dictionary.findMyanmar(original) : dictionary.findRoman(original);
+            if (entry != null) {
+                result = looksMyanmar
+                        ? MyanglishEngine.Result.fromDictionary(original, original, null, entry.roman)
+                        : MyanglishEngine.Result.fromDictionary(original, entry.script,
+                                entry.englishMeaning, null);
+            } else {
+                result = looksMyanmar
+                        ? MyanglishEngine.renderMyanmarReply(original)
+                        : MyanglishEngine.interpretIncoming(original);
+            }
+        } catch (RuntimeException databaseError) {
+            // A damaged/unavailable local database must not disable the phrase fallback.
+            result = looksMyanmar
+                    ? MyanglishEngine.renderMyanmarReply(original)
+                    : MyanglishEngine.interpretIncoming(original);
+        } finally {
+            dictionary.close();
+        }
         showResult(original, result, looksMyanmar);
     }
 
