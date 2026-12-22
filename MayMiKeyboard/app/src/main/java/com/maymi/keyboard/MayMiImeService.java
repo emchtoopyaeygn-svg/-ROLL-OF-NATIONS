@@ -25,6 +25,9 @@ import android.content.pm.PackageManager;
 import android.content.Intent;
 import android.content.SharedPreferences;
 import android.media.AudioManager;
+import android.speech.RecognitionListener;
+import android.speech.RecognizerIntent;
+import android.speech.SpeechRecognizer;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
@@ -80,6 +83,8 @@ public class MayMiImeService extends InputMethodService {
     private volatile boolean lexiconLoadStarted=false;
     private volatile boolean serviceDestroyed=false;
     private OfflineDictionaryDb dictionaryDb;
+    private DictionaryDatabaseHelper assetDictionaryDb;
+    private SpeechRecognizer speechRecognizer;
     private final ExecutorService dictionaryExecutor=Executors.newSingleThreadExecutor();
     private final AtomicInteger dictionaryRequestSequence=new AtomicInteger();
     private boolean handwriting=false;
@@ -143,23 +148,114 @@ public class MayMiImeService extends InputMethodService {
         "ဘာလုပ်နေလဲ","ဘယ်သွားမလဲ","ဒီနေ့","မနက်ဖြန်","မိသားစု","သူငယ်ချင်း","စာအုပ်","ဖုန်း","ကောင်းတယ်","တောင်းပန်ပါတယ်"
     };
     private static final String[] PALI={
-        "က္က","က္ခ","ဂ္ဂ","ဂ္ဃ","င်္က","င်္ခ","င်္ဂ","င်္ဃ",
-        "စ္စ","စ္ဆ","ဇ္ဇ","ဇ္ဈ","ဉ္စ","ဉ္ဆ","ဉ္ဇ","ဉ္ဈ",
-        "ဋ္ဋ","ဋ္ဌ","ဍ္ဍ","ဍ္ဎ","ဏ္ဋ","ဏ္ဌ","ဏ္ဍ","ဏ္ဎ","ဏ္ဏ",
-        "တ္တ","တ္ထ","ဒ္ဒ","ဒ္ဓ","န္တ","န္ထ","န္ဒ","န္ဓ","န္န",
-        "ပ္ပ","ပ္ဖ","ဗ္ဗ","ဗ္ဘ","မ္ပ","မ္ဖ","မ္ဗ","မ္ဘ","မ္မ",
-        "လ္လ","ဿ","သ္မ","သ္သ","ဟ္မ","ဟ္န","ဠှ","ဠ္ဠ",
-        "င်္သ","မ္ယ","န္ယ","တ္ဝ","ဒ္ဝ","သ္ဝ","ဟ္ဝ","တ္ရ","ဒ္ရ",
-        "က္ချ","ဂ္ဃျ","စ္ဆျ","ဇ္ဈျ","ဋ္ဌျ","ဍ္ဎျ","တ္ထျ","ဒ္ဓျ","န္တျ","န္ဒျ","န္ဓျ",
-        "ဗ္ဗျ","ဗ္ဘျ","မ္ဗျ","မ္ဘျ","မ္မျ","လ္လျ","ဿျ","သ္မျ",
-        "က္ယ","ခ္ယ","စ္ယ","တ္ယ","ဒ္ယ","န္ဝ","သ္က","သ္ခ","သ္တ","သ္ထ","သ္န","သ္ပ",
-        "သ္ဖ","သ္ယ","သ္ရ","ဟ္ယ","ဟ္ရ","ဟ္လ","ဟ္ဝ","ဠ္ဠ","္"
+        "က္က",
+        "က္ခ",
+        "ဂ္ဂ",
+        "ဂ္ဃ",
+        "င်္က",
+        "င်္ခ",
+        "င်္ဂ",
+        "င်္ဃ",
+        "စ္စ",
+        "စ္ဆ",
+        "ဇ္ဇ",
+        "ဇ္ဈ",
+        "ဉ္စ",
+        "ဉ္ဆ",
+        "ဉ္ဇ",
+        "ဉ္ဈ",
+        "ဋ္ဋ",
+        "ဋ္ဌ",
+        "ဍ္ဍ",
+        "ဍ္ဎ",
+        "ဏ္ဋ",
+        "ဏ္ဌ",
+        "ဏ္ဍ",
+        "ဏ္ဎ",
+        "ဏ္ဏ",
+        "တ္တ",
+        "တ္ထ",
+        "ဒ္ဒ",
+        "ဒ္ဓ",
+        "န္တ",
+        "န္ထ",
+        "န္ဒ",
+        "န္ဓ",
+        "န္န",
+        "ပ္ပ",
+        "ပ္ဖ",
+        "ဗ္ဗ",
+        "ဗ္ဘ",
+        "မ္ပ",
+        "မ္ဖ",
+        "မ္ဗ",
+        "မ္ဘ",
+        "မ္မ",
+        "လ္လ",
+        "ဿ",
+        "သ္မ",
+        "သ္သ",
+        "ဟ္မ",
+        "ဟ္န",
+        "ဠှ",
+        "ဠ္ဠ",
+        "င်္သ",
+        "မ္ယ",
+        "န္ယ",
+        "တ္ဝ",
+        "ဒ္ဝ",
+        "သ္ဝ",
+        "ဟ္ဝ",
+        "တ္ရ",
+        "ဒ္ရ",
+        "က္ချ",
+        "ဂ္ဃျ",
+        "စ္ဆျ",
+        "ဇ္ဈျ",
+        "ဋ္ဌျ",
+        "ဍ္ဎျ",
+        "တ္ထျ",
+        "ဒ္ဓျ",
+        "န္တျ",
+        "န္ဒျ",
+        "န္ဓျ",
+        "ဗ္ဗျ",
+        "ဗ္ဘျ",
+        "မ္ဗျ",
+        "မ္ဘျ",
+        "မ္မျ",
+        "လ္လျ",
+        "ဿျ",
+        "သ္မျ",
+        "က္ယ",
+        "ခ္ယ",
+        "စ္ယ",
+        "တ္ယ",
+        "ဒ္ယ",
+        "န္ဝ",
+        "သ္က",
+        "သ္ခ",
+        "သ္တ",
+        "သ္ထ",
+        "သ္န",
+        "သ္ပ",
+        "သ္ဖ",
+        "သ္ယ",
+        "သ္ရ",
+        "ဟ္ယ",
+        "ဟ္ရ",
+        "ဟ္လ",
+        "္"
     };
 
     @Override public void onCreate(){
         super.onCreate();
         activeInstance=this;
         dictionaryDb=new OfflineDictionaryDb(this);
+        assetDictionaryDb=new DictionaryDatabaseHelper(this);
+        assetDictionaryDb.importAssetsAsync(dictionaryExecutor,()->handler.post(()->{
+            if(!serviceDestroyed)refreshCandidates();
+        }));
         myanglishDictionary=new MyanglishDictionary(this,()->handler.post(()->{if(!serviceDestroyed)refreshCandidates();}));
         myanmarSpellChecker=new MyanmarSpellChecker(this,()->handler.post(()->{
             if(serviceDestroyed)return;
@@ -228,7 +324,7 @@ public class MayMiImeService extends InputMethodService {
         super.onStartInputView(info,restarting); typedBuffer=""; refreshCandidates();
     }
     @Override public void onFinishInputView(boolean finishingInput){
-        handwritingHandler.removeCallbacks(autoCommitRunnable);
+        handwritingHandler.removeCallbacksAndMessages(null);
         autoCommitRunnable=null;
         cancelPendingHandwritingRecognition();
         handwritingDownloadTag="";
@@ -1112,22 +1208,67 @@ public class MayMiImeService extends InputMethodService {
         }
     }
     private void startVoiceTyping(){
-        if(android.os.Build.VERSION.SDK_INT>=23 &&
-                checkSelfPermission(android.Manifest.permission.RECORD_AUDIO)!=PackageManager.PERMISSION_GRANTED){
-            openVoiceSetup(); return;
+        if(voiceListening){stopVoiceTyping();showVoiceStatus("အသံနားထောင်မှု ရပ်လိုက်ပါပြီ။");return;}
+        if(android.os.Build.VERSION.SDK_INT>=23
+                &&checkSelfPermission(android.Manifest.permission.RECORD_AUDIO)!=PackageManager.PERMISSION_GRANTED){
+            openVoiceSetup();return;
         }
-        if(voiceListening){
-            MayMiOfflineVoice.stop();
-            showVoiceStatus("အသံဖမ်းတာ ရပ်လိုက်ပါပြီ။ စာသားပြောင်းနေပါတယ်…");
-            return;
+        if(!SpeechRecognizer.isRecognitionAvailable(this)){
+            showVoiceStatus("ဒီဖုန်းမှာ အသံမှတ်မိစနစ် မရနိုင်သေးပါ။");return;
         }
-        voiceListening=true;
-        showVoiceStatus("စက်တွင်းအသံမော်ဒယ်ကို စစ်ဆေးနေပါတယ်… ပထမဆုံးအကြိမ်မှာ ဒေါင်းလုဒ်လုပ်ရပါမယ်။");
-        MayMiOfflineVoice.start(this,english&&!myanglishMode?"en":"my",new MayMiOfflineVoice.Listener(){
-            @Override public void onStatus(String message){handler.post(()->{if(voiceListening)showVoiceStatus(message);});}
-            @Override public void onCandidates(List<String> values){handler.post(()->{voiceListening=false;showVoiceCandidates(values);});}
-            @Override public void onError(String message){handler.post(()->{voiceListening=false;showVoiceStatus(message);});}
-        });
+        stopVoiceTyping();
+        try{
+            speechRecognizer=SpeechRecognizer.createSpeechRecognizer(this);
+            speechRecognizer.setRecognitionListener(new RecognitionListener(){
+                @Override public void onReadyForSpeech(Bundle params){voiceListening=true;showVoiceStatus("နားထောင်နေပါတယ်…");}
+                @Override public void onBeginningOfSpeech(){voiceListening=true;}
+                @Override public void onRmsChanged(float rmsdB){}
+                @Override public void onBufferReceived(byte[] buffer){}
+                @Override public void onEndOfSpeech(){showVoiceStatus("ပြောထားတဲ့အသံကို စာသားပြောင်းနေပါတယ်…");}
+                @Override public void onError(int error){
+                    voiceListening=false;
+                    String message;
+                    switch(error){
+                        case SpeechRecognizer.ERROR_NO_MATCH:
+                        case SpeechRecognizer.ERROR_SPEECH_TIMEOUT: message="အသံမကြားရပါ။ မိုက်နားမှာ ထပ်ပြောကြည့်ပါ။";break;
+                        case SpeechRecognizer.ERROR_NETWORK:
+                        case SpeechRecognizer.ERROR_NETWORK_TIMEOUT: message="အသံဝန်ဆောင်မှုအတွက် အင်တာနက်လိုင်း စစ်ဆေးပါ။";break;
+                        case SpeechRecognizer.ERROR_INSUFFICIENT_PERMISSIONS: message="မိုက်ခွင့်ပြုချက် မရသေးပါ။";break;
+                        case SpeechRecognizer.ERROR_RECOGNIZER_BUSY: message="အသံစနစ် အလုပ်များနေပါတယ်။ ခဏနေ ထပ်စမ်းပါ။";break;
+                        default: message="အသံဖတ်မရပါ။ ထပ်ပြောကြည့်ပါ။";break;
+                    }
+                    showVoiceStatus(message);
+                    destroySpeechRecognizer();
+                }
+                @Override public void onResults(Bundle results){
+                    voiceListening=false;
+                    ArrayList<String> values=results==null?null:
+                            results.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION);
+                    showVoiceCandidates(values==null?new ArrayList<>():values);
+                    destroySpeechRecognizer();
+                }
+                @Override public void onPartialResults(Bundle partialResults){
+                    if(partialResults==null)return;
+                    ArrayList<String> partial=partialResults.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION);
+                    if(partial!=null&&!partial.isEmpty())showVoiceStatus("ကြားရတာ — "+partial.get(0));
+                }
+                @Override public void onEvent(int eventType,Bundle params){}
+            });
+            Intent intent=new Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH);
+            intent.putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL,RecognizerIntent.LANGUAGE_MODEL_FREE_FORM);
+            intent.putExtra(RecognizerIntent.EXTRA_LANGUAGE,"my-MM");
+            intent.putExtra(RecognizerIntent.EXTRA_LANGUAGE_PREFERENCE,"my-MM");
+            intent.putExtra(RecognizerIntent.EXTRA_ONLY_RETURN_LANGUAGE_PREFERENCE,false);
+            intent.putExtra(RecognizerIntent.EXTRA_PREFER_OFFLINE,true);
+            intent.putExtra(RecognizerIntent.EXTRA_MAX_RESULTS,4);
+            speechRecognizer.startListening(intent);
+            voiceListening=true;
+            showVoiceStatus("မြန်မာအသံကို နားထောင်နေပါတယ်…");
+        }catch(Exception error){
+            voiceListening=false;
+            destroySpeechRecognizer();
+            showVoiceStatus("အသံစနစ် စတင်မရပါ။ ဖုန်းရဲ့ Speech Services ကို စစ်ဆေးပါ။");
+        }
     }
     private void openVoiceSetup(){
         try{
@@ -1170,9 +1311,19 @@ public class MayMiImeService extends InputMethodService {
             });
         }
     }
-    private void stopVoiceTyping(){voiceListening=false;MayMiOfflineVoice.stop();}
+    private void destroySpeechRecognizer(){
+        if(speechRecognizer!=null){
+            try{speechRecognizer.cancel();}catch(Exception ignored){}
+            try{speechRecognizer.destroy();}catch(Exception ignored){}
+            speechRecognizer=null;
+        }
+    }
+    private void stopVoiceTyping(){
+        voiceListening=false;
+        destroySpeechRecognizer();
+    }
     @Override public void onDestroy(){
-        handwritingHandler.removeCallbacks(autoCommitRunnable);
+        handwritingHandler.removeCallbacksAndMessages(null);
         autoCommitRunnable=null;
         cancelPendingHandwritingRecognition();
         handwritingDownloadTag="";
@@ -1186,6 +1337,7 @@ public class MayMiImeService extends InputMethodService {
         dictionaryRequestSequence.incrementAndGet();
         dictionaryExecutor.shutdownNow();
         if(dictionaryDb!=null){dictionaryDb.close();dictionaryDb=null;}
+        if(assetDictionaryDb!=null){assetDictionaryDb.close();assetDictionaryDb=null;}
         super.onDestroy();
     }
 
