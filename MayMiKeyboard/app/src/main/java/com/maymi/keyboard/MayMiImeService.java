@@ -325,13 +325,13 @@ public class MayMiImeService extends InputMethodService {
     @Override public View onCreateInputView(){
         loadPaliDictionaryAsync();
         panel=new LinearLayout(this); panel.setOrientation(LinearLayout.VERTICAL);
-        panel.setPadding(dp(4),dp(4),dp(4),dp(5)); panel.setBackgroundColor(bg);
+        panel.setPadding(dp(4),keyDp(4),dp(4),keyDp(5)); panel.setBackgroundColor(bg);
         rebuild();
         keyboardRoot=new FrameLayout(this);
         keyboardRoot.setBackgroundColor(bg);
         int screenWidthDp=getResources().getConfiguration().screenWidthDp;
         if(screenWidthDp<=0)screenWidthDp=Math.round(getResources().getDisplayMetrics().widthPixels/getResources().getDisplayMetrics().density);
-        int contentWidth=dp(Math.min(screenWidthDp,600));
+        int contentWidth=dp(Math.min(screenWidthDp,520));
         FrameLayout.LayoutParams contentParams=new FrameLayout.LayoutParams(
                 contentWidth,FrameLayout.LayoutParams.WRAP_CONTENT,Gravity.CENTER);
         keyboardRoot.addView(panel,contentParams);
@@ -494,7 +494,7 @@ public class MayMiImeService extends InputMethodService {
     private void addBottomIcon(LinearLayout row,int icon,String description,float weight,Runnable action){
         ImageView v=new ImageView(this);v.setImageResource(icon);v.setColorFilter(ink);
         v.setScaleType(ImageView.ScaleType.CENTER_INSIDE);v.setBackground(round(functionBg,dp(8)));
-        LinearLayout.LayoutParams p=new LinearLayout.LayoutParams(0,dp(39),weight);
+        LinearLayout.LayoutParams p=new LinearLayout.LayoutParams(0,keyDp(39),weight);
         p.setMargins(dp(2),dp(1),dp(2),dp(1));row.addView(v,p);v.setContentDescription(description);
         v.setOnClickListener(w->action.run());
     }
@@ -551,7 +551,7 @@ public class MayMiImeService extends InputMethodService {
         label.setTextSize(12);
         label.setTypeface(Typeface.create("sans-serif-medium",Typeface.NORMAL));
         tab.addView(label);
-        LinearLayout.LayoutParams p=new LinearLayout.LayoutParams(0,dp(36),1f);
+        LinearLayout.LayoutParams p=new LinearLayout.LayoutParams(0,keyDp(36),1f);
         p.setMargins(dp(2),dp(1),dp(2),dp(1));
         row.addView(tab,p);
         tab.setContentDescription("လက်ရေးထည့်သွင်းမှု");
@@ -623,7 +623,7 @@ public class MayMiImeService extends InputMethodService {
         icon.setOnClickListener(v->action.run());
     }
     private void addFunction(LinearLayout row,String label,Runnable action,float weight){
-        TextView v=key(label,true,label.length()>3?11:15); LinearLayout.LayoutParams p=new LinearLayout.LayoutParams(0,dp(29),weight);
+        TextView v=key(label,true,label.length()>3?11:15); LinearLayout.LayoutParams p=new LinearLayout.LayoutParams(0,keyDp(29),weight);
         p.setMargins(dp(2),0,dp(2),0); row.addView(v,p); v.setOnClickListener(w->action.run());
     }
     private void addKeyRow(String[] keys,int rowIndex,int rowCount){
