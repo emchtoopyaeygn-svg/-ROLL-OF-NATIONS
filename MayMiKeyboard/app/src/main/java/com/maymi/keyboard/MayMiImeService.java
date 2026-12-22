@@ -419,11 +419,16 @@ public class MayMiImeService extends InputMethodService {
         addBottom(actions,"နောက်ပြန်",.95f,()->{
             handwritingRequestSequence.incrementAndGet();
             if(handwritingCanvas!=null)handwritingCanvas.undo();
+            if(handwritingCandidateRow!=null)handwritingCandidateRow.removeAllViews();
+            setHandwritingStatus(handwritingCanvas!=null && handwritingCanvas.getStrokeCount()>0
+                    ? "ပြင်ဆင်ပြီးပါပြီ။ ဖတ်ရန်ကို နှိပ်ပါ။"
+                    : "စာရေးရန် အသင့်ဖြစ်ပါပြီ။");
         });
         addBottom(actions,"ရှင်းရန်",.9f,()->{
             handwritingRequestSequence.incrementAndGet();
             if(handwritingCanvas!=null)handwritingCanvas.clear();
             if(handwritingCandidateRow!=null)handwritingCandidateRow.removeAllViews();
+            setHandwritingStatus("စာရေးရန် အသင့်ဖြစ်ပါပြီ။");
         });
         panel.addView(actions,new LinearLayout.LayoutParams(-1,dp(43)));
         ensureHandwritingRecognizer();
