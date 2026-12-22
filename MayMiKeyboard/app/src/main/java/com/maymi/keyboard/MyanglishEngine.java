@@ -108,7 +108,7 @@ public final class MyanglishEngine {
 
     public static Result interpretIncoming(String original) {
         if (original == null || original.trim().isEmpty()) return Result.unsupported(original);
-        String[] sentences = original.trim().split("(?:\\\\R+|(?<=[.!?။])\\s*)");
+        String[] sentences = original.trim().split("(?:\\R+|(?<=[.!?။])\\s*)");
         List<String> myanmarParts = new ArrayList<>();
         List<String> englishParts = new ArrayList<>();
         for (String sentence : sentences) {
