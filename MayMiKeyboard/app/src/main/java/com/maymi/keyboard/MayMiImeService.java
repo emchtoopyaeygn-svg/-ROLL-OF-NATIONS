@@ -208,7 +208,9 @@ public class MayMiImeService extends InputMethodService {
         super.onStartInputView(info,restarting); typedBuffer=""; refreshCandidates();
     }
     @Override public void onFinishInputView(boolean finishingInput){
-        // Stop held-key repetition and voice capture when the keyboard is dismissed.
+        // Commit any recognized composing character before the keyboard is dismissed.
+        if(handwriting)finishHandwritingInput();
+        else cancelHandwritingAutoCommit();
         handwritingRequestGate.invalidate();
         stopDeleteRepeat();
         stopVoiceTyping();
@@ -698,7 +700,7 @@ public class MayMiImeService extends InputMethodService {
         return "en-US".equals(handwritingLanguage) ? "en-US" : "my";
     }
     private void setHandwritingLanguage(String language){
-        handwritingRequestGate.invalidate();
+        finishHandwritingInput();
         handwritingLanguage=language;
         rebuild();
     }
@@ -716,7 +718,7 @@ public class MayMiImeService extends InputMethodService {
         brand.setText("MayMi ✍");brand.setTextColor(accent);brand.setTextSize(15);
         brand.setTypeface(Typeface.DEFAULT_BOLD);
         header.addView(brand,new LinearLayout.LayoutParams(0,dp(34),1));
-        TextView back=handwritingModeButton("⌨",false,()->{handwritingRequestGate.invalidate();handwriting=false;rebuild();});
+        TextView back=handwritingModeButton("⌨",false,()->{finishHandwritingInput();handwriting=false;rebuild();});
         header.addView(back,new LinearLayout.LayoutParams(dp(48),dp(34)));
         panel.addView(header,new LinearLayout.LayoutParams(-1,dp(38)));
 
@@ -817,6 +819,7 @@ public class MayMiImeService extends InputMethodService {
                     handwritingRecognizerTag=tag;
                     if(previous!=null)previous.close();
                     setHandwritingStatus("လက်ရေးဖတ်ရန် အသင့်ဖြစ်ပါပြီ။");
+                    if(handwritingCanvas!=null&&handwritingCanvas.getStrokeCount()>0)recognizeHandwriting();
                 }catch(Exception e){
                     if(tag.equals(handwritingRecognizerTag) && handwritingRecognizer!=null)
                         setHandwritingStatus("မော်ဒယ်အသစ် မဖွင့်နိုင်ပါ။ အရင် Model နဲ့ ဆက်သုံးနေပါတယ်။");
@@ -849,19 +852,22 @@ public class MayMiImeService extends InputMethodService {
     }
     private void scheduleHandwritingAutoCommit(){
         cancelHandwritingAutoCommit();
-        handwritingAutoCommitTask=()->{
-            handwritingAutoCommitTask=null;
-            if(!handwriting || handwritingCanvas==null || handwritingCanvas.getStrokeCount()==0)return;
-            // Recognition can take longer than the debounce window on first use.
-            // Never commit until the latest ink has a corresponding result.
-            if(handwritingRecognitionPending){
-                handwritingAutoCommitTask=this::scheduleHandwritingAutoCommit;
-                handler.postDelayed(handwritingAutoCommitTask,150);
-                return;
-            }
-            if(handwritingHasCurrentResult)finishHandwritingInput();
-        };
+        handwritingAutoCommitTask=this::checkHandwritingAutoCommit;
         handler.postDelayed(handwritingAutoCommitTask,1200);
+    }
+    private void checkHandwritingAutoCommit(){
+        if(!handwriting || handwritingCanvas==null || handwritingCanvas.getStrokeCount()==0){
+            handwritingAutoCommitTask=null;
+            return;
+        }
+        // Recognition can take longer than the debounce window on first use.
+        // Never commit until the latest ink has a corresponding result.
+        if(handwritingRecognitionPending){
+            handler.postDelayed(handwritingAutoCommitTask,150);
+            return;
+        }
+        handwritingAutoCommitTask=null;
+        if(handwritingHasCurrentResult)finishHandwritingInput();
     }
     private void finishHandwritingInput(){
         cancelHandwritingAutoCommit();
