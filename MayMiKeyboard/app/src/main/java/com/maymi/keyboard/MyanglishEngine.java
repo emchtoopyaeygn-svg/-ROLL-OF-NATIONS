@@ -62,13 +62,17 @@ public final class MyanglishEngine {
         add(new String[]{"ma pyaw nae", "ma pyaw nae naw"}, "မပြောနဲ့", "Don't say it.");
 
         // Common Pali formulae. Transliteration variants are explicit, not guessed.
-        add(new String[]{"buddham saranam gacchami", "buddham saranam gachchami"},
+        add(new String[]{"buddham saranam gacchami", "buddham saranam gachchami",
+                        "buddhaṃ saraṇaṃ gacchāmi"},
                 "ဗုဒ္ဓံ သရဏံ ဂစ္ဆာမိ", "I go to the Buddha for refuge.");
-        add(new String[]{"dhammam saranam gacchami", "dhammam saranam gachchami"},
+        add(new String[]{"dhammam saranam gacchami", "dhammam saranam gachchami",
+                        "dhammaṃ saraṇaṃ gacchāmi"},
                 "ဓမ္မံ သရဏံ ဂစ္ဆာမိ", "I go to the Dhamma for refuge.");
-        add(new String[]{"sangham saranam gacchami", "sangham saranam gachchami"},
+        add(new String[]{"sangham saranam gacchami", "sangham saranam gachchami",
+                        "saṅghaṃ saraṇaṃ gacchāmi"},
                 "သံဃံ သရဏံ ဂစ္ဆာမိ", "I go to the Sangha for refuge.");
-        add(new String[]{"namo tassa bhagavato arahato samma sambuddhassa"},
+        add(new String[]{"namo tassa bhagavato arahato samma sambuddhassa",
+                        "namo tassa bhagavato arahato sammāsambuddhassa"},
                 "နမော တဿ ဘဂဝတော အရဟတော သမ္မာသမ္ဗုဒ္ဓဿ",
                 "Homage to the Blessed One, the Worthy One, the Perfectly Enlightened Buddha.");
     }
