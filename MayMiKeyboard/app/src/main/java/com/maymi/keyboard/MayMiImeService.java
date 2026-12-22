@@ -160,6 +160,12 @@ public class MayMiImeService extends InputMethodService {
         keyboardPrefs.registerOnSharedPreferenceChangeListener(preferenceListener);
     }
 
+    @Override public void onConfigurationChanged(android.content.res.Configuration newConfig){
+        super.onConfigurationChanged(newConfig);
+        applyKeyboardPreferences();
+        if(panel!=null)rebuild();
+    }
+
     private void applyKeyboardPreferences(){
         if(keyboardPrefs==null)return;
         soundEnabled=keyboardPrefs.getBoolean("key_sound",true);
