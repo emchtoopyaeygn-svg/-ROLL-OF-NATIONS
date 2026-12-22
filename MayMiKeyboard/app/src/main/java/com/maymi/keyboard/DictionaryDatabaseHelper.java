@@ -55,15 +55,15 @@ public final class DictionaryDatabaseHelper extends SQLiteOpenHelper {
         }
     }
 
-    /** Imports all text assets once on the supplied background executor. */
+    /** Imports base assets once and refreshes the expandable spelling asset each launch. */
     public void importAssetsAsync(ExecutorService executor, Runnable onComplete) {
         if (executor == null) return;
         executor.execute(() -> {
             try {
                 SQLiteDatabase db = getWritableDatabase();
-                if (!isImported(db, "all_assets_v4")) {
-                    db.beginTransaction();
-                    try {
+                db.beginTransaction();
+                try {
+                    if (!isImported(db, "all_assets_v4")) {
                         int count = importPali(db);
                         count += importMyanmarWords(db);
                         count += importPairs(db, "myanglish_dict.txt", "myanglish");
@@ -71,17 +71,18 @@ public final class DictionaryDatabaseHelper extends SQLiteOpenHelper {
                         state.put("asset", "all_assets_v4");
                         state.put("imported_at", System.currentTimeMillis());
                         state.put("row_count", count);
-                        db.insertWithOnConflict("import_state", null, state, SQLiteDatabase.CONFLICT_REPLACE);
+                        db.insertWithOnConflict("import_state", null, state,
+                                SQLiteDatabase.CONFLICT_REPLACE);
                     }
-                    // Re-read the spelling asset on every launch so appended official
-                    // word pairs are indexed without requiring a code or DB-version change.
-                    count += importPairs(db, "myanmar_spellcheck.txt", "spellcheck");
+                    // Always reread this small text file: appending new spelling pairs
+                    // updates corrections and the autocomplete word index without code changes.
+                    importPairs(db, "myanmar_spellcheck.txt", "spellcheck");
                     db.setTransactionSuccessful();
                 } finally {
                     db.endTransaction();
                 }
             } catch (Exception ignored) {
-                // No completion marker is written on failure; next launch retries.
+                // A failed transaction is rolled back and retried on the next launch.
             }
             if (onComplete != null) onComplete.run();
         });
