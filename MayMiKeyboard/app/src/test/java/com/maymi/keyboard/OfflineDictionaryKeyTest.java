@@ -23,6 +23,25 @@ public class OfflineDictionaryKeyTest {
     }
 
     @Test
+    public void stripsTrailingMyanmarSentencePunctuationForLookup() {
+        assertEquals("မင်္ဂလာပါ",
+                OfflineDictionaryDb.normalizeMyanmarLookupKey("  မင်္ဂလာပါ။ "));
+        assertEquals("နေကောင်းလား",
+                OfflineDictionaryDb.normalizeMyanmarLookupKey("နေကောင်းလား၊?!"));
+    }
+
+    @Test
+    public void preservesInternalMyanmarSpacingAndPunctuation() {
+        assertEquals("ဗုဒ္ဓံ သရဏံ ဂစ္ဆာမိ",
+                OfflineDictionaryDb.normalizeMyanmarLookupKey("ဗုဒ္ဓံ သရဏံ ဂစ္ဆာမိ"));
+    }
+
+    @Test
+    public void nullMyanmarLookupProducesEmptyKey() {
+        assertEquals("", OfflineDictionaryDb.normalizeMyanmarLookupKey(null));
+    }
+
+    @Test
     public void nullInputProducesEmptyKey() {
         assertEquals("", OfflineDictionaryDb.normalizeKey(null));
         assertEquals("", OfflineDictionaryDb.compactKey(null));
