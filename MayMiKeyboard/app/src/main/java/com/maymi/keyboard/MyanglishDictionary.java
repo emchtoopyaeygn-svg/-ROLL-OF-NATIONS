@@ -60,6 +60,23 @@ public final class MyanglishDictionary {
         return null;
     }
 
+    public static List<String> transliterationCandidates(String raw){
+        List<String> result=new ArrayList<>();
+        String base=transliterate(raw);
+        if(base==null||base.isEmpty())return result;
+        result.add(base);
+        String lower=normalize(raw);
+        if(lower.indexOf('b')>=0){
+            String alternate=base.replace("ဗ","ဘ");
+            if(!alternate.equals(base)&&!result.contains(alternate))result.add(alternate);
+        }
+        if(lower.indexOf('y')>=0){
+            String alternate=base.replace("ယ","ရ");
+            if(!alternate.equals(base)&&!result.contains(alternate))result.add(alternate);
+        }
+        return result;
+    }
+
     /** Basic longest-token phonetic fallback; dictionary matches always take priority. */
     public static String transliterate(String raw){
         String input=normalize(raw).replace(" ","");
