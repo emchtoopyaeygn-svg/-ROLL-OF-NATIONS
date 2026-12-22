@@ -87,7 +87,7 @@ class DecoderExport:
                     (cross_k2, cross_v2),
                 ]
                 hidden = self.inner.decode_seq(decoder_input_ids, cross_kv, enc_mask)
-                return self.inner.lm_head(hidden)
+                return self.inner.lm_head(hidden[:, -1, :])
 
         return Wrapper(model).eval()
 
@@ -185,8 +185,7 @@ def main():
                 "cross_k1": {2: "source_length"}, "cross_v1": {2: "source_length"},
                 "cross_k2": {2: "source_length"}, "cross_v2": {2: "source_length"},
                 "enc_mask": {3: "source_length"},
-                "logits": {1: "target_length"},
-            },
+                },
             opset_version=17, do_constant_folding=True, dynamo=False,
         )
 
@@ -201,7 +200,7 @@ def main():
     dec_fp_session = ort.InferenceSession(str(decoder_fp), options,
                                           providers=["CPUExecutionProvider"])
     with torch.inference_mode():
-        ref = model(input_ids=source_ids, decoder_input_ids=target_ids).logits.cpu().numpy()
+        ref = model(input_ids=source_ids, decoder_input_ids=target_ids).logits[:, -1, :].cpu().numpy()
     enc_values = enc_fp_session.run(None, {"input_ids": source_ids.numpy()})
     decoder_inputs = {"decoder_input_ids": target_ids.numpy()}
     for name, value in zip(
@@ -252,7 +251,7 @@ def main():
                  "cross_k2", "cross_v2", "enc_mask"], enc_out
             ):
                 inputs[name] = value
-            logits = dec.run(["logits"], inputs)[0][0, -1].astype(np.float32)
+            logits = dec.run(["logits"], inputs)[0][0].astype(np.float32)
             logits[SPECIAL_IDS] = -1e9
             seen = set(decoder_ids[1:])
             if seen:
