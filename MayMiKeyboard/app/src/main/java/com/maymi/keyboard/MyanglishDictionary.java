@@ -50,6 +50,17 @@ public final class MyanglishDictionary {
         return result;
     }
 
+    /** True when the current input is only the beginning of a longer dictionary phrase. */
+    public boolean hasLongerAliasPrefix(String raw){
+        String query=normalize(raw).replace(" ","");
+        if(query.isEmpty())return false;
+        for(String alias:entries.keySet()){
+            String compact=alias.replace(" ","");
+            if(compact.length()>query.length()&&compact.startsWith(query))return true;
+        }
+        return false;
+    }
+
     public String exact(String raw){
         String query=normalize(raw);
         String found=entries.get(query);
