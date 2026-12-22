@@ -28,6 +28,7 @@ public class MyanmarUnicodeOrderTest {
         String value = "သင်္က္ခ";
         assertEquals(value, MyanmarUnicodeOrder.canonicalize(value));
         assertEquals("ကင်္က္ခှ", MyanmarUnicodeOrder.canonicalize("ကှင်္က္ခ"));
+        assertEquals("ကင်္က္ခှ", MyanmarSpellChecker.normalizeAndValidate("ကှင်္က္ခ"));
     }
 
     @Test public void committedNormalizationAcceptsCanonicalAsatAfterVowels() {
