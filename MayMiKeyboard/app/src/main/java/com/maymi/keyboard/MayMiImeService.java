@@ -1378,13 +1378,6 @@ public class MayMiImeService extends InputMethodService {
                 &&(" ".equals(value)||"၊".equals(value)||"။".equals(value))){
             applyMyanmarAutoCorrection(ic,value);
         }
-        if(!english&&!myanglishMode&&!value.trim().isEmpty()){
-            if(!typedBuffer.isEmpty()
-                    &&MyanmarSpellChecker.normalizeAndValidate(typedBuffer+value).isEmpty())return;
-            String safe=MyanmarSpellChecker.normalizeAndValidate(value);
-            if(safe.isEmpty())return;
-            value=safe;
-        }
         if(myanglishMode){
             if(value.matches("[A-Za-z]+")){
                 typedBuffer+=value.toLowerCase(java.util.Locale.ROOT);
@@ -1394,16 +1387,20 @@ public class MayMiImeService extends InputMethodService {
             }
             refreshCandidates();return;
         }
-        if(!english && "\u1031".equals(value) && !typedBuffer.isEmpty()){
-            String corrected=MyanmarTextComposer.insertPrebaseE(typedBuffer);
-            if(!corrected.equals(typedBuffer)){
-                int count=typedBuffer.codePointCount(0,typedBuffer.length());
-                deleteBeforeCodePoints(ic,count);
-                ic.commitText(corrected,1);
-                typedBuffer=corrected;
+        if(!english&&!value.trim().isEmpty()){
+            String combined=MyanmarSpellChecker.normalizeAndValidate(typedBuffer+value);
+            if(combined.isEmpty())return;
+            CharSequence before=ic.getTextBeforeCursor(128,0);
+            if(!typedBuffer.isEmpty()
+                    &&MyanmarCandidateReplacement.matchesTypedSuffix(before,typedBuffer)){
+                deleteBeforeCodePoints(ic,typedBuffer.codePointCount(0,typedBuffer.length()));
+                ic.commitText(combined,1);
+                typedBuffer=combined;
             }else{
-                ic.commitText(value,1);
-                typedBuffer+=value;
+                String safe=MyanmarSpellChecker.normalizeAndValidate(value);
+                if(safe.isEmpty())return;
+                ic.commitText(safe,1);
+                typedBuffer=safe;
             }
         }else{
             ic.commitText(value,1);
