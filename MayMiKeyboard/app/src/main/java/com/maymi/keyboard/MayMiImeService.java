@@ -217,6 +217,7 @@ public class MayMiImeService extends InputMethodService {
         handwritingHandler.removeCallbacks(autoCommitRunnable);
         autoCommitRunnable=null;
         cancelPendingHandwritingRecognition();
+        handwritingDownloadTag="";
         if(handwriting)finishHandwritingInput();
         closeHandwritingRecognizer();
         stopDeleteRepeat();stopVoiceTyping();
