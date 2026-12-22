@@ -503,7 +503,14 @@ public class MayMiImeService extends InputMethodService {
         }
         stopVoiceTyping();
         try{
-            speechRecognizer=SpeechRecognizer.createSpeechRecognizer(this);
+            // Prefer the platform on-device recognizer when Android exposes one.
+            // If unavailable, use the system provider only after the explicit consent above.
+            if(android.os.Build.VERSION.SDK_INT>=31 &&
+                    SpeechRecognizer.isOnDeviceRecognitionAvailable(this)){
+                speechRecognizer=SpeechRecognizer.createOnDeviceSpeechRecognizer(this);
+            }else{
+                speechRecognizer=SpeechRecognizer.createSpeechRecognizer(this);
+            }
             speechRecognizer.setRecognitionListener(new RecognitionListener(){
                 @Override public void onReadyForSpeech(Bundle params){voiceListening=true;showVoiceStatus("နားထောင်နေပါတယ်… စကားပြောပါ။");}
                 @Override public void onBeginningOfSpeech(){showVoiceStatus("အသံဖမ်းယူနေပါတယ်…");}
@@ -533,10 +540,10 @@ public class MayMiImeService extends InputMethodService {
             request.putExtra(RecognizerIntent.EXTRA_LANGUAGE_PREFERENCE,english?"en-US":"my-MM");
             request.putExtra(RecognizerIntent.EXTRA_PARTIAL_RESULTS,true);
             request.putExtra(RecognizerIntent.EXTRA_MAX_RESULTS,4);
-            request.putExtra(RecognizerIntent.EXTRA_PREFER_OFFLINE,false);
+            request.putExtra(RecognizerIntent.EXTRA_PREFER_OFFLINE,true);
             request.putExtra(RecognizerIntent.EXTRA_CALLING_PACKAGE,getPackageName());
             speechRecognizer.startListening(request);
-            showVoiceStatus("အသံမှတ်သားစနစ်ကို စတင်နေပါတယ်…");
+            showVoiceStatus("ဖုန်းထဲမှာ မှတ်သားနိုင်မှုကို ဦးစားပေးပြီး စတင်နေပါတယ်…");
         }catch(Exception error){
             stopVoiceTyping();
             showVoiceStatus("အသံမှတ်သားစနစ် စတင်မရပါ။ ဖုန်းရဲ့ Speech Services ကို စစ်ဆေးပါ။");
