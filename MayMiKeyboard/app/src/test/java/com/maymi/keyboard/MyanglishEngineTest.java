@@ -29,7 +29,7 @@ public class MyanglishEngineTest {
 
     @Test
     public void segmentsAdjacentUnspacedKnownPhrases() {
-        MyanglishEngine.Result result = MyanglishEngine.interpretIncoming("naykaunglarningalarpar");
+        MyanglishEngine.Result result = MyanglishEngine.interpretIncoming("naykaunglarmingalarpar");
         assertTrue(result.supported);
         assertEquals("နေကောင်းလား မင်္ဂလာပါ", result.myanmar);
     }
