@@ -41,10 +41,12 @@ public class MayMiImeService extends InputMethodService {
     // All 33 Myanmar basic consonants are directly accessible on the main page.
     // The shift page contains vowels, medials, signs and common punctuation.
     private static final String[][] MM = {
-        {"က","ခ","ဂ","ဃ","င","စ","ဆ","ဇ","ဈ"},
-        {"ဉ","ဋ","ဌ","ဍ","ဎ","ဏ","တ","ထ"},
-        {"ဒ","ဓ","န","ပ","ဖ","ဗ","ဘ","မ"},
-        {"ယ","ရ","လ","ဝ","သ","ဟ","ဠ","အ"}
+        // Familiar Zawgyi/Frozen-style high-frequency positions first.
+        {"ဆ","တ","န","မ","အ","ပ","က","င","သ","စ"},
+        {"ဖ","ထ","ခ","လ","ဗ","ဘ","ဉ","ယ","ရ"},
+        // Less frequently used consonants remain directly available below.
+        {"ဂ","ဃ","ဇ","ဈ","ဋ","ဌ","ဍ"},
+        {"ဎ","ဏ","ဒ","ဓ","ဝ","ဟ","ဠ"}
     };
     private static final String[][] MM_SHIFT = {
         {"ေ","ဲ","ိ","ီ","ု","ူ","ါ","ာ","ံ"},
