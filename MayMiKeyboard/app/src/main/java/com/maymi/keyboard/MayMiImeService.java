@@ -74,9 +74,9 @@ public class MayMiImeService extends InputMethodService {
         top.addView(brand,new LinearLayout.LayoutParams(0,dp(32),1));
         addTop(top,symbols?"ABC":"⋯",()->{symbols=!symbols;rebuild();},.8f);
         addTop(top,"⚙",()->{try{startActivity(new android.content.Intent(this,MainActivity.class).addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK));}catch(Exception ignored){}},.65f);
-        panel.addView(top,new LinearLayout.LayoutParams(-1,dp(34)));
+        panel.addView(top,new LinearLayout.LayoutParams(-1,dp(30)));
         candidates=new LinearLayout(this); candidates.setGravity(Gravity.CENTER_VERTICAL); candidates.setPadding(dp(2),0,dp(2),0);
-        panel.addView(candidates,new LinearLayout.LayoutParams(-1,dp(39))); refreshCandidates();
+        panel.addView(candidates,new LinearLayout.LayoutParams(-1,dp(34))); refreshCandidates();
 
         String[][] rows=symbols?SYM:(english?EN:MY);
         for(String[] row:rows)addRow(row,false);
@@ -89,19 +89,19 @@ public class MayMiImeService extends InputMethodService {
         addBottom(bottom,"space",2.35f,()->finishWith(" "),false);
         addBottom(bottom,"⌫",.88f,this::backspace,true);
         addBottom(bottom,"↵",.88f,this::enterAction,true);
-        panel.addView(bottom,new LinearLayout.LayoutParams(-1,dp(42)));
+        panel.addView(bottom,new LinearLayout.LayoutParams(-1,dp(36)));
     }
     private void addTop(LinearLayout row,String label,Runnable action,float weight){
         TextView v=key(label,true,13); LinearLayout.LayoutParams p=new LinearLayout.LayoutParams(0,dp(30),weight);p.setMargins(dp(2),0,dp(2),0);row.addView(v,p);v.setOnClickListener(w->action.run());
     }
     private void addRow(String[] keys,boolean compact){
         LinearLayout row=new LinearLayout(this);row.setGravity(Gravity.CENTER);
-        for(String k:keys){TextView v=key(k,compact,compact?15:18);LinearLayout.LayoutParams p=new LinearLayout.LayoutParams(0,dp(compact?32:41),1);p.setMargins(dp(2),dp(2),dp(2),dp(2));row.addView(v,p);
+        for(String k:keys){TextView v=key(k,compact,compact?15:18);LinearLayout.LayoutParams p=new LinearLayout.LayoutParams(0,dp(compact?28:36),1);p.setMargins(dp(2),dp(2),dp(2),dp(2));row.addView(v,p);
             v.setOnClickListener(w->{String value=k.equals("quote")?"\"":k;if(english&&shift&&value.length()==1)value=value.toUpperCase();typeText(value);if(english&&shift){shift=false;}});}
-        panel.addView(row,new LinearLayout.LayoutParams(-1,dp(compact?36:45)));
+        panel.addView(row,new LinearLayout.LayoutParams(-1,dp(compact?31:39)));
     }
     private void addBottom(LinearLayout row,String label,float weight,Runnable action,boolean special){
-        TextView v=key(label,special,label.length()>4?12:15);LinearLayout.LayoutParams p=new LinearLayout.LayoutParams(0,dp(38),weight);p.setMargins(dp(2),dp(1),dp(2),dp(1));row.addView(v,p);v.setOnClickListener(w->action.run());
+        TextView v=key(label,special,label.length()>4?12:15);LinearLayout.LayoutParams p=new LinearLayout.LayoutParams(0,dp(35),weight);p.setMargins(dp(2),dp(1),dp(2),dp(1));row.addView(v,p);v.setOnClickListener(w->action.run());
     }
     private TextView key(String label,boolean special,int size){
         TextView v=new TextView(this);v.setText(label);v.setTextSize(size);v.setTextColor(ink);v.setGravity(Gravity.CENTER);v.setSingleLine(true);v.setTypeface(Typeface.DEFAULT);v.setIncludeFontPadding(false);
