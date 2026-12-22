@@ -1098,6 +1098,12 @@ public class MayMiImeService extends InputMethodService {
         // Pali mode belongs to the handwriting panel and must not leak
         // into Myanmar keyboard suggestions after returning from handwriting.
         addPrefixMatches(myanmarWords,myanmarLoaded,typedBuffer,found,3);
+        // Use the complete packaged Pali lexicon for live prefix suggestions.
+        // The phrase file remains a small fallback for curated religious terms
+        // while the larger offline lexicon is loading or unavailable.
+        if(found.size()<3){
+            addPrefixMatches(paliWords,paliLoaded,typedBuffer,found,3);
+        }
         if(found.size()<3&&paliPhrasePredictor!=null){
             for(String word:paliPhrasePredictor.prefixSuggestions(typedBuffer,3-found.size()))
                 if(!found.contains(word))found.add(word);
