@@ -67,6 +67,7 @@ public class MayMiImeService extends InputMethodService {
     private String typedBuffer="";
     private PopupWindow previewPopup, alternatePopup;
     private final Handler handler=new Handler(Looper.getMainLooper());
+    private final Handler handwritingHandler=new Handler(Looper.getMainLooper());
     private boolean deletePressed=false;
     private Runnable deleteRepeatTask;
     private final List<String> paliWords=new ArrayList<>();
@@ -83,13 +84,15 @@ public class MayMiImeService extends InputMethodService {
     private String handwritingModelTag="";
     private String handwritingRecognizerTag="";
     private String handwritingDownloadTag="";
+    private final java.util.Set<String> handwritingDownloadAttempted=new java.util.HashSet<>();
+    private boolean handwritingModelDownloaded=false;
     private DigitalInkRecognitionModel handwritingModel;
     private DigitalInkRecognizer handwritingRecognizer;
     // Ignore recognition callbacks made stale by a language/mode/canvas change.
     private final HandwritingRequestGate handwritingRequestGate=new HandwritingRequestGate();
     private HandwritingCanvasView handwritingCanvas;
     private LinearLayout handwritingCandidateRow;
-    private Runnable handwritingAutoCommitTask;
+    private Runnable autoCommitRunnable;
     private boolean handwritingRecognitionPending=false;
     private boolean handwritingHasCurrentResult=false;
     private String handwritingComposingText="";
@@ -212,13 +215,12 @@ public class MayMiImeService extends InputMethodService {
         super.onStartInputView(info,restarting); typedBuffer=""; refreshCandidates();
     }
     @Override public void onFinishInputView(boolean finishingInput){
-        // Always detach the debounce callback before the IME view is dismissed.
-        cancelHandwritingAutoCommit();
-        // Commit any recognized composing character before the keyboard is dismissed.
+        handwritingHandler.removeCallbacks(autoCommitRunnable);
+        autoCommitRunnable=null;
+        cancelPendingHandwritingRecognition();
         if(handwriting)finishHandwritingInput();
-        handwritingRequestGate.invalidate();
-        stopDeleteRepeat();
-        stopVoiceTyping();
+        closeHandwritingRecognizer();
+        stopDeleteRepeat();stopVoiceTyping();
         super.onFinishInputView(finishingInput);
     }
     private void rebuild(){
@@ -866,6 +868,7 @@ public class MayMiImeService extends InputMethodService {
                 if(serviceDestroyed || !handwriting || !tag.equals(handwritingDownloadTag)
                         || !tag.equals(handwritingModelLanguage()))return;
                 if(Boolean.TRUE.equals(downloaded)){
+                    handwritingModelDownloaded=true;
                     activateHandwritingRecognizer(model,tag);
                     if(!hasValidatedInternetConnection()){
                         handwritingDownloadTag="";
@@ -879,6 +882,7 @@ public class MayMiImeService extends InputMethodService {
                             if(serviceDestroyed || !handwriting || !tag.equals(handwritingDownloadTag)
                                     || !tag.equals(handwritingModelLanguage()))return;
                             handwritingDownloadTag="";
+                            handwritingModelDownloaded=true;
                             activateHandwritingRecognizer(model,tag);
                         })
                         .addOnFailureListener(error->{
@@ -891,11 +895,18 @@ public class MayMiImeService extends InputMethodService {
                         });
                     return;
                 }
+                handwritingModelDownloaded=false;
                 if(!hasValidatedInternetConnection()){
                     handwritingDownloadTag="";
                     setHandwritingStatus("Offline model not downloaded yet—connect to internet once to download");
                     return;
                 }
+                if(handwritingDownloadAttempted.contains(tag)){
+                    handwritingDownloadTag="";
+                    setHandwritingStatus("မော်ဒယ်ဒေါင်းလုဒ်ကို ထပ်လုပ်ရန် အင်တာနက်ပြန်ချိတ်ပြီး keyboard ကို ပြန်ဖွင့်ပါ။");
+                    return;
+                }
+                handwritingDownloadAttempted.add(tag);
                 setHandwritingStatus("Downloading handwriting model...");
                 manager.download(model,new DownloadConditions.Builder().build())
                     .addOnSuccessListener(done->{
@@ -907,6 +918,7 @@ public class MayMiImeService extends InputMethodService {
                     .addOnFailureListener(error->{
                         if(serviceDestroyed || !tag.equals(handwritingDownloadTag))return;
                         handwritingDownloadTag="";
+                        handwritingModelDownloaded=false;
                         if(!hasValidatedInternetConnection())
                             setHandwritingStatus("Offline model not downloaded yet—connect to internet once to download");
                         else
@@ -918,8 +930,10 @@ public class MayMiImeService extends InputMethodService {
                 handwritingDownloadTag="";
                 if(tag.equals(handwritingRecognizerTag) && handwritingRecognizer!=null)
                     setHandwritingStatus("လက်ရှိ Model နဲ့ ဆက်သုံးနိုင်ပါတယ်။ Update စစ်ဆေးမှု မအောင်မြင်ပါ။");
-                else if(!hasValidatedInternetConnection())
+                else if(!hasValidatedInternetConnection()){
+                    handwritingModelDownloaded=false;
                     setHandwritingStatus("Offline model not downloaded yet—connect to internet once to download");
+                }
                 else
                     setHandwritingStatus("လက်ရေးမော်ဒယ် အခြေအနေ စစ်ဆေးမရပါ။ အင်တာနက်ပြန်စစ်ပါ။");
             });
@@ -932,15 +946,19 @@ public class MayMiImeService extends InputMethodService {
                 && handwritingRecognizerTag.equals(handwritingModelLanguage());
     }
     private void cancelHandwritingAutoCommit(){
-        if(handwritingAutoCommitTask!=null){
-            handler.removeCallbacks(handwritingAutoCommitTask);
-            handwritingAutoCommitTask=null;
-        }
+        if(autoCommitRunnable!=null){handwritingHandler.removeCallbacks(autoCommitRunnable);autoCommitRunnable=null;}
+    }
+    private void cancelPendingHandwritingRecognition(){
+        handwritingRequestGate.invalidate();handwritingRecognitionPending=false;
+    }
+    private void closeHandwritingRecognizer(){
+        closeHandwritingRecognizer();
+        handwritingRecognizerTag="";
     }
     private void scheduleHandwritingAutoCommit(){
         cancelHandwritingAutoCommit();
-        handwritingAutoCommitTask=this::checkHandwritingAutoCommit;
-        handler.postDelayed(handwritingAutoCommitTask,1200);
+        autoCommitRunnable=this::checkHandwritingAutoCommit;
+        handwritingHandler.postDelayed(autoCommitRunnable,1200);
     }
     private void checkHandwritingAutoCommit(){
         if(!handwriting || handwritingCanvas==null || handwritingCanvas.getStrokeCount()==0){
@@ -996,11 +1014,12 @@ public class MayMiImeService extends InputMethodService {
     }
     private void recognizeHandwriting(){
         if(handwritingCanvas==null || handwritingCanvas.getStrokeCount()==0)return;
-        if(handwritingRecognizer==null || !handwritingLanguageModelMatches()){
+        if(!handwritingModelDownloaded || handwritingRecognizer==null || !handwritingLanguageModelMatches()){
+            handwritingHasCurrentResult=false;handwritingRecognitionPending=false;
             ensureHandwritingRecognizer();
-            setHandwritingStatus("လက်ရေးမော်ဒယ် အသင့်ဖြစ်လာတာနဲ့ အလိုအလျောက် ဖတ်ပေးပါမယ်။");
-            handwritingRecognitionPending=false;
-            handwritingHasCurrentResult=false;
+            if(!hasValidatedInternetConnection()&&!handwritingModelDownloaded)
+                setHandwritingStatus("Offline model not downloaded yet—connect to internet once to download");
+            else setHandwritingStatus("လက်ရေးမော်ဒယ် အသင့်ဖြစ်လာတာနဲ့ အလိုအလျောက် ဖတ်ပေးပါမယ်။");
             return;
         }
         setHandwritingStatus("လက်ရေးကို ဖတ်နေပါတယ်…");
@@ -1139,7 +1158,9 @@ public class MayMiImeService extends InputMethodService {
     }
     private void stopVoiceTyping(){voiceListening=false;MayMiOfflineVoice.stop();}
     @Override public void onDestroy(){
-        cancelHandwritingAutoCommit();
+        handwritingHandler.removeCallbacks(autoCommitRunnable);
+        autoCommitRunnable=null;
+        cancelPendingHandwritingRecognition();
         handwritingDownloadTag="";
         serviceDestroyed=true;
         if(activeInstance==this)activeInstance=null;
