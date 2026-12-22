@@ -35,6 +35,11 @@ public class MayMiImeService extends InputMethodService {
         {"ေ","်","ိ","္","ါ","့","ဲ","ု","ူ"},
         {"ဖ","ထ","ခ","လ","ဗ","ည","ျ","ရ","ယ"}
     };
+    private static final String[][] MM_SHIFT = {
+        {"ဉ","ည","ဋ","ဌ","ဍ","ဎ","ဏ","ဠ","ဿ","ဪ"},
+        {"ါ","ာ","ံ","း","့","ွ","ှ","်","္"},
+        {"ယ","ဝ","ဣ","ဤ","ဥ","ဦ","ဧ","ဩ","၍"}
+    };
     private static final String[][] EN = {
         {"q","w","e","r","t","y","u","i","o","p"},
         {"a","s","d","f","g","h","j","k","l"},
@@ -76,7 +81,8 @@ public class MayMiImeService extends InputMethodService {
         TextView brand=new TextView(this); brand.setText("MayMi"); brand.setTextColor(accent);
         brand.setTextSize(15); brand.setTypeface(Typeface.DEFAULT_BOLD); brand.setPadding(dp(9),0,0,0);
         top.addView(brand,new LinearLayout.LayoutParams(0,dp(30),1));
-        addFunction(top,"⋯",()->showPaliPanel(),.65f);
+        addFunction(top,symbols?"ABC":"123",()->{symbols=!symbols;shift=false;rebuild();},.65f);
+        addFunction(top,"္",()->showPaliPanel(),.65f);
         addFunction(top,"⚙",()->{
             try{startActivity(new android.content.Intent(this,MainActivity.class).addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK));}
             catch(Exception ignored){}
@@ -86,7 +92,7 @@ public class MayMiImeService extends InputMethodService {
         candidates=new LinearLayout(this); candidates.setGravity(Gravity.CENTER_VERTICAL);
         panel.addView(candidates,new LinearLayout.LayoutParams(-1,dp(37))); refreshCandidates();
 
-        String[][] rows=symbols?SYM:(english?EN:MM);
+        String[][] rows=symbols?SYM:(english?EN:(shift?MM_SHIFT:MM));
         for(String[] row:rows)addKeyRow(row);
 
         LinearLayout bottom=new LinearLayout(this); bottom.setGravity(Gravity.CENTER);
