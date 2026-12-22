@@ -10,132 +10,160 @@ import android.os.Bundle;
 import android.provider.Settings;
 import android.view.inputmethod.InputMethodManager;
 import android.content.Context;
+import android.content.SharedPreferences;
 import android.widget.Button;
 import android.widget.LinearLayout;
 import android.widget.TextView;
+import android.widget.RadioGroup;
+import android.widget.RadioButton;
+import android.widget.Switch;
 import android.graphics.Color;
 import android.graphics.Typeface;
 import android.graphics.drawable.GradientDrawable;
+import android.view.View;
 
 public class MainActivity extends Activity {
+    private static final String PREFS = "maymi_keyboard_settings";
     private int dp(float n) { return Math.round(n * getResources().getDisplayMetrics().density); }
 
     @Override public void onCreate(Bundle b) {
         super.onCreate(b);
         HandwritingModelUpdateScheduler.schedule(this);
-        LinearLayout root = new LinearLayout(this);
+        SharedPreferences prefs=getSharedPreferences(PREFS,MODE_PRIVATE);
+        LinearLayout root=new LinearLayout(this);
         root.setOrientation(LinearLayout.VERTICAL);
-        root.setPadding(dp(24), dp(34), dp(24), dp(24));
-        root.setBackgroundColor(Color.rgb(245,247,252));
+        root.setPadding(dp(20),dp(28),dp(20),dp(28));
+        root.setBackgroundColor(Color.rgb(22,22,24));
 
-        TextView title = new TextView(this);
-        title.setText("MayMi Keyboard");
-        title.setTextSize(29);
-        title.setTypeface(Typeface.DEFAULT_BOLD);
-        title.setTextColor(Color.rgb(65,73,130));
+        android.widget.ScrollView scroll=new android.widget.ScrollView(this);
+        scroll.setFillViewport(true);
+        scroll.addView(root);
+
+        TextView title=label("MayMi Keyboard",25,Color.WHITE,true);
         root.addView(title);
+        TextView subtitle=label("ကီးဘုတ် ဆက်တင်များ",14,Color.rgb(171,181,255),false);
+        subtitle.setPadding(0,dp(4),0,dp(20));
+        root.addView(subtitle);
 
-        TextView sub = new TextView(this);
-        sub.setText("မြန်မာ + English  •  ဗားရှင်း 0.11.0");
-        sub.setTextSize(16);
-        sub.setTextColor(Color.rgb(80,84,101));
-        sub.setPadding(0,dp(5),0,dp(18));
-        root.addView(sub);
+        section(root,"ကီးဘုတ် စတင်အသုံးပြုရန်");
+        Button enable=makeButton("၁။ ကီးဘုတ်ကို ဖွင့်ရန်");
+        enable.setOnClickListener(v->startActivity(new Intent(Settings.ACTION_INPUT_METHOD_SETTINGS)));
+        root.addView(enable);
+        Button choose=makeButton("၂။ ကီးဘုတ်ကို ရွေးရန်");
+        choose.setOnClickListener(v->((InputMethodManager)getSystemService(Context.INPUT_METHOD_SERVICE)).showInputMethodPicker());
+        LinearLayout.LayoutParams chooseParams=match();
+        chooseParams.topMargin=dp(8);
+        root.addView(choose,chooseParams);
 
-        TextView intro = new TextView(this);
-        intro.setText("Frozen Zawgyi Old ပုံစံကို အခြေခံထားသော Unicode လက်ကွက်၊ ခလုတ်ဖိထားလျှင် အခြားစာလုံးရွေးချယ်မှု၊ ပါဠ်ဆင့်အတွဲများနှင့် အကြံပြုစာလုံးများ ပါဝင်ပါတယ်။");
-        intro.setTextSize(16);
-        intro.setTextColor(Color.rgb(55,59,72));
-        intro.setLineSpacing(dp(4),1f);
-        root.addView(intro);
+        section(root,"အရောင်အပြင်အဆင်");
+        RadioGroup themes=new RadioGroup(this);
+        themes.setOrientation(RadioGroup.VERTICAL);
+        String current=prefs.getString("keyboard_theme","dark");
+        String[][] choices={{"System Default","system"},{"iOS Light Mode","light"},{"iOS Dark Mode","dark"}};
+        int selectedId=0;
+        for(String[] choice:choices){
+            RadioButton radio=new RadioButton(this);
+            radio.setId(View.generateViewId());
+            radio.setText(choice[0]);
+            radio.setTextColor(Color.WHITE);
+            radio.setTextSize(14);
+            radio.setButtonTintList(android.content.res.ColorStateList.valueOf(Color.rgb(171,181,255)));
+            radio.setTag(choice[1]);
+            themes.addView(radio,new RadioGroup.LayoutParams(-1,dp(43)));
+            if(current.equals(choice[1]))selectedId=radio.getId();
+        }
+        themes.check(selectedId);
+        themes.setOnCheckedChangeListener((group,id)->{
+            RadioButton selected=findViewById(id);
+            if(selected!=null)prefs.edit().putString("keyboard_theme",String.valueOf(selected.getTag())).apply();
+        });
+        root.addView(themes);
 
-        Button settings = makeButton("၁။ ကီးဘုတ်ကို ဖွင့်ရန်");
-        settings.setOnClickListener(v -> startActivity(new Intent(Settings.ACTION_INPUT_METHOD_SETTINGS)));
-        root.addView(settings);
+        section(root,"ခလုတ်တုံ့ပြန်မှု");
+        addSwitch(root,prefs,"Keypress Sound","ခလုတ်နှိပ်သံ","key_sound",true);
+        addSwitch(root,prefs,"Haptic Vibration","တုန်ခါမှု","key_vibration",true);
+        section(root,"စာရိုက်အကူအညီ");
+        addSwitch(root,prefs,"Key Popup Preview","ခလုတ်ဖိထားစဉ် စာလုံးအကြီးပြ","key_popup",true);
+        addSwitch(root,prefs,"Word Suggestions","စကားလုံး အကြံပြုချက်","word_suggestions",true);
 
-        Button choose = makeButton("၂။ MayMi Keyboard ကို ရွေးရန်");
-        choose.setOnClickListener(v -> ((InputMethodManager)getSystemService(Context.INPUT_METHOD_SERVICE)).showInputMethodPicker());
-        root.addView(choose);
-
-        TextView note = new TextView(this);
-        note.setText("မှတ်ချက် — အကြံပြုစနစ်တွင် စမ်းသပ်အဘိဓာန်ကိုသာ အသုံးပြုထားပါတယ်။ ၂၀၁၉ ခုနှစ်ထုတ် မြန်မာစာလုံးပေါင်းသတ်ပုံကျမ်းအခြေခံသော တရားဝင်စာလုံးဒေတာအပြည့်အစုံကို ထည့်သွင်းပြီး အလိုအလျောက်ပြင်ဆင်မှုကို စမ်းသပ်အတည်ပြုရပါဦးမယ်။");
-        note.setTextSize(13);
-        note.setTextColor(Color.rgb(105,108,120));
-        note.setPadding(0,dp(20),0,0);
-        root.addView(note);
-        Button voice = makeButton("၃။ အသံနဲ့ စာရိုက်ရန် ဖွင့်မည်");
-        voice.setOnClickListener(v -> showVoiceSetupDialog());
+        section(root,"အသံဖြင့် စာရိုက်ခြင်း");
+        Button voice=makeButton("အသံနဲ့ စာရိုက်ရန် ခွင့်ပြုချက်");
+        voice.setOnClickListener(v->showVoiceSetupDialog());
         root.addView(voice);
-
-        TextView voiceNote = new TextView(this);
-        voiceNote.setText("MayMi ရဲ့ စက်တွင်းအသံအင်ဂျင်က အသံကို ဖုန်းထဲမှာပဲ စာပြောင်းပေးပါတယ်။ ပထမဆုံးအကြိမ်မှာ မြန်မာအသံမော်ဒယ်ကို ဒေါင်းလုဒ်လုပ်ဖို့ အင်တာနက်နဲ့ နေရာလွတ်လိုပါတယ်။ ဒေါင်းလုဒ်ပြီးရင် Offline သုံးနိုင်ပါတယ်။");
-        voiceNote.setTextSize(13);
-        voiceNote.setTextColor(Color.rgb(105,108,120));
+        TextView voiceNote=label("အသံကို ဖုန်းထဲမှာပဲ စာပြောင်းရန် ပထမဆုံးအကြိမ်တွင် မော်ဒယ်ဒေါင်းလုဒ်လုပ်ရပါမယ်။",12,Color.rgb(155,162,178),false);
         voiceNote.setPadding(0,dp(8),0,0);
         root.addView(voiceNote);
 
-        setContentView(root);
-        if (getIntent().getBooleanExtra("setup_voice", false)) {
-            root.post(this::showVoiceSetupDialog);
-        }
+        TextView note=label("မှတ်ချက် — တရားဝင်သတ်ပုံကျမ်းအပြည့်အစုံနှင့် အော့ဖ်လိုင်းဘာသာပြန်အင်ဂျင်တို့ကို သီးခြားစစ်ဆေးအတည်ပြုရန် ကျန်ရှိနေပါသေးတယ်။",12,Color.rgb(155,162,178),false);
+        note.setPadding(0,dp(20),0,0);
+        root.addView(note);
+        setContentView(scroll);
+        if(getIntent().getBooleanExtra("setup_voice",false))root.post(this::showVoiceSetupDialog);
     }
 
+    private void addSwitch(LinearLayout root,SharedPreferences prefs,String title,String burmese,String key,boolean defaultValue){
+        LinearLayout row=new LinearLayout(this);
+        row.setOrientation(LinearLayout.HORIZONTAL);
+        row.setGravity(android.view.Gravity.CENTER_VERTICAL);
+        TextView text=label(title+"\n"+burmese,14,Color.WHITE,false);
+        row.addView(text,new LinearLayout.LayoutParams(0,dp(56),1));
+        Switch toggle=new Switch(this);
+        toggle.setButtonTintList(android.content.res.ColorStateList.valueOf(Color.rgb(171,181,255)));
+        toggle.setChecked(prefs.getBoolean(key,defaultValue));
+        toggle.setOnCheckedChangeListener((button,checked)->prefs.edit().putBoolean(key,checked).apply());
+        row.addView(toggle);
+        root.addView(row,new LinearLayout.LayoutParams(-1,dp(58)));
+    }
+
+    private void section(LinearLayout root,String title){
+        TextView heading=label(title,15,Color.rgb(171,181,255),true);
+        heading.setPadding(0,dp(20),0,dp(8));
+        root.addView(heading);
+    }
+    private TextView label(String value,int size,int color,boolean bold){
+        TextView t=new TextView(this);t.setText(value);t.setTextSize(size);t.setTextColor(color);
+        if(bold)t.setTypeface(Typeface.DEFAULT,Typeface.BOLD);
+        return t;
+    }
+    private LinearLayout.LayoutParams match(){return new LinearLayout.LayoutParams(-1,dp(50));}
+
     private void showVoiceSetupDialog() {
-        boolean alreadyConsented = getSharedPreferences("maymi_privacy", MODE_PRIVATE)
-                .getBoolean("voice_provider_consent", false);
-        AlertDialog.Builder dialog = new AlertDialog.Builder(this)
+        boolean alreadyConsented=getSharedPreferences("maymi_privacy",MODE_PRIVATE)
+                .getBoolean("voice_provider_consent",false);
+        AlertDialog.Builder dialog=new AlertDialog.Builder(this)
                 .setTitle("အသံနဲ့ စာရိုက်ခြင်း")
                 .setMessage("MayMi ရဲ့ စက်တွင်းအသံမှတ်သားအင်ဂျင်က အသံကို ဖုန်းထဲမှာပဲ စာပြောင်းပေးပါမယ်။ ပထမဆုံးအသုံးပြုချိန်မှာ မြန်မာအသံမော်ဒယ် (၂၆၅ MB ခန့်) ကို တစ်ကြိမ်ဒေါင်းလုဒ်လုပ်ရပါမယ်။ ဒေါင်းလုဒ်ပြီးရင် အသံဖိုင်ကို အွန်လိုင်းမပို့ဘဲ Offline သုံးနိုင်ပါတယ်။ မိုက်ခရိုဖုန်းကို ကိုယ်တိုင်နှိပ်မှသာ အသံဖမ်းပါမယ်။ ဆက်လုပ်မလား။")
-                .setNegativeButton("မလုပ်တော့ပါ", (d, w) -> {});
-        dialog.setPositiveButton(alreadyConsented ? "ဆက်လုပ်မည်" : "သဘောတူပြီး ဖွင့်မည်",
-                (d, w) -> {
-                    getSharedPreferences("maymi_privacy", MODE_PRIVATE)
-                            .edit().putBoolean("voice_provider_consent", true).apply();
-                    requestMicrophonePermissionIfNeeded();
-                });
-        if (alreadyConsented) {
-            dialog.setNeutralButton("ခွင့်ပြုချက် ပိတ်မည်", (d, w) -> {
-                getSharedPreferences("maymi_privacy", MODE_PRIVATE)
-                        .edit().putBoolean("voice_provider_consent", false).apply();
-                Toast.makeText(this, "အသံဝန်ဆောင်မှု သဘောတူညီချက် ပိတ်ပြီးပါပြီ။", Toast.LENGTH_SHORT).show();
-            });
-        }
+                .setNegativeButton("မလုပ်တော့ပါ",(d,w)->{});
+        dialog.setPositiveButton(alreadyConsented?"ဆက်လုပ်မည်":"သဘောတူပြီး ဖွင့်မည်",(d,w)->{
+            getSharedPreferences("maymi_privacy",MODE_PRIVATE).edit()
+                    .putBoolean("voice_provider_consent",true).apply();
+            requestMicrophonePermissionIfNeeded();
+        });
+        if(alreadyConsented)dialog.setNeutralButton("ခွင့်ပြုချက် ပိတ်မည်",(d,w)->{
+            getSharedPreferences("maymi_privacy",MODE_PRIVATE).edit()
+                    .putBoolean("voice_provider_consent",false).apply();
+            Toast.makeText(this,"အသံဝန်ဆောင်မှု သဘောတူညီချက် ပိတ်ပြီးပါပြီ။",Toast.LENGTH_SHORT).show();
+        });
         dialog.show();
     }
 
-    private void requestMicrophonePermissionIfNeeded() {
-        if (android.os.Build.VERSION.SDK_INT < 23 ||
-                checkSelfPermission(Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED) {
-            Toast.makeText(this, "အသံနဲ့ စာရိုက်နိုင်ပါပြီ။ ကီးဘုတ်ပေါ်က 🎙 ကိုနှိပ်ပါ။", Toast.LENGTH_LONG).show();
-            return;
+    private void requestMicrophonePermissionIfNeeded(){
+        if(android.os.Build.VERSION.SDK_INT<23||checkSelfPermission(Manifest.permission.RECORD_AUDIO)==PackageManager.PERMISSION_GRANTED){
+            Toast.makeText(this,"အသံနဲ့ စာရိုက်နိုင်ပါပြီ။ ကီးဘုတ်ပေါ်က 🎙 ကိုနှိပ်ပါ။",Toast.LENGTH_LONG).show();return;
         }
-        requestPermissions(new String[]{Manifest.permission.RECORD_AUDIO}, 7102);
+        requestPermissions(new String[]{Manifest.permission.RECORD_AUDIO},7102);
     }
-
-    @Override public void onRequestPermissionsResult(int requestCode, String[] permissions, int[] grantResults) {
-        super.onRequestPermissionsResult(requestCode, permissions, grantResults);
-        if (requestCode == 7102) {
-            boolean granted = grantResults.length > 0 && grantResults[0] == PackageManager.PERMISSION_GRANTED;
-            Toast.makeText(this, granted
-                    ? "မိုက်ခရိုဖုန်းခွင့်ပြုချက် ရပါပြီ။ ကီးဘုတ်ပေါ်က 🎙 ကိုနှိပ်ပါ။"
-                    : "မိုက်ခရိုဖုန်းခွင့်ပြုချက် မရသေးပါ။ ဖွင့်မှသာ အသံရိုက်နိုင်ပါမယ်။",
-                    Toast.LENGTH_LONG).show();
+    @Override public void onRequestPermissionsResult(int requestCode,String[] permissions,int[] grantResults){
+        super.onRequestPermissionsResult(requestCode,permissions,grantResults);
+        if(requestCode==7102){
+            boolean granted=grantResults.length>0&&grantResults[0]==PackageManager.PERMISSION_GRANTED;
+            Toast.makeText(this,granted?"မိုက်ခရိုဖုန်းခွင့်ပြုချက် ရပါပြီ။":"မိုက်ခရိုဖုန်းခွင့်ပြုချက် မရသေးပါ။",Toast.LENGTH_LONG).show();
         }
     }
-
-    private Button makeButton(String text) {
-        Button b = new Button(this);
-        b.setText(text);
-        b.setAllCaps(false);
-        b.setTextSize(15);
-        b.setTextColor(Color.WHITE);
-        GradientDrawable d = new GradientDrawable();
-        d.setColor(Color.rgb(83,91,151));
-        d.setCornerRadius(dp(12));
-        b.setBackground(d);
-        LinearLayout.LayoutParams p = new LinearLayout.LayoutParams(-1,dp(52));
-        p.setMargins(0,dp(14),0,0);
-        b.setLayoutParams(p);
-        return b;
+    private Button makeButton(String text){
+        Button b=new Button(this);b.setText(text);b.setAllCaps(false);b.setTextSize(14);b.setTextColor(Color.WHITE);
+        GradientDrawable d=new GradientDrawable();d.setColor(Color.rgb(44,44,46));d.setCornerRadius(dp(12));
+        d.setStroke(dp(1),Color.rgb(75,75,82));b.setBackground(d);
+        LinearLayout.LayoutParams p=match();p.topMargin=dp(6);b.setLayoutParams(p);return b;
     }
 }
