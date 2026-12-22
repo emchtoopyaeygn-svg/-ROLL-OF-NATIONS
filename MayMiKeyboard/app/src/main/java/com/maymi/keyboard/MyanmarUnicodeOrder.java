@@ -70,10 +70,12 @@ public final class MyanmarUnicodeOrder {
             }
 
             java.util.ArrayList<Integer> marks = new java.util.ArrayList<>();
-            while (pendingE.length() > 0) {
-                marks.add(0x1031);
-                pendingE.setLength(0);
+            for (int eOffset = 0; eOffset < pendingE.length();) {
+                int e = pendingE.codePointAt(eOffset);
+                marks.add(e);
+                eOffset += Character.charCount(e);
             }
+            pendingE.setLength(0);
             while (i < cps.length && isCombiningMark(cps[i])) {
                 marks.add(cps[i++]);
             }
