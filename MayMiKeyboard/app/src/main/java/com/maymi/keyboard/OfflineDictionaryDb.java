@@ -12,8 +12,8 @@ import java.util.List;
 import java.util.Locale;
 
 /**
- * Small, offline-first lexicon. It stores dictionary data only; no typed text,
- * clipboard content, handwriting, audio, or correction history is persisted.
+ * Offline-first dictionary and phrasebook with an explicit local translation cache.
+ * Clipboard, handwriting, and audio data are never persisted here.
  */
 public final class OfflineDictionaryDb extends SQLiteOpenHelper {
     private static final String DB_NAME = "maymi_lexicon.db";
@@ -201,6 +201,22 @@ public final class OfflineDictionaryDb extends SQLiteOpenHelper {
                 : queryOne("compact_key=?", new String[]{compact}, normalizedLanguage.isEmpty() ? null : normalizedLanguage);
     }
 
+    private Entry findFts(String query, String language, String column) {
+        String safe = query == null ? "" : query.trim().replace("\"", "");
+        if (safe.isEmpty()) return null;
+        String match = column + " : \"" + safe + "\"";
+        try (Cursor cursor = getReadableDatabase().rawQuery(
+                "SELECT language,roman_key,script_text,english_meaning,source,license,confidence FROM lexicon_fts "
+                + "JOIN " + TABLE + " USING(language,roman_key,script_text) WHERE lexicon_fts MATCH ? AND language=? LIMIT 1",
+                new String[]{match, language})) {
+            if (!cursor.moveToFirst()) return null;
+            return new Entry(cursor.getString(0), cursor.getString(1), cursor.getString(2),
+                    cursor.getString(3), cursor.getString(4), cursor.getString(5), cursor.getFloat(6));
+        } catch (Exception ignored) {
+            return null;
+        }
+    }
+
     /** Looks up a built-in English phrase and returns its Myanmar script translation. */
     public Entry findEnglish(String text) {
         String normalized = normalizeKey(text);
@@ -208,8 +224,9 @@ public final class OfflineDictionaryDb extends SQLiteOpenHelper {
         Entry exact = queryOne("roman_key=?", new String[]{normalized}, "en");
         if (exact != null) return exact;
         String compact = compactKey(normalized);
-        return compact.isEmpty() ? null
+        Entry compactMatch = compact.isEmpty() ? null
                 : queryOne("compact_key=?", new String[]{compact}, "en");
+        return compactMatch != null ? compactMatch : findFts(normalized, "en", "roman_key");
     }
 
     /** Looks up a Myanmar phrase and returns its built-in English meaning. */
