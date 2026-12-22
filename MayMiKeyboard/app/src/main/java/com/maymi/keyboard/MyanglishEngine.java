@@ -1,22 +1,23 @@
 package com.maymi.keyboard;
 
+import java.util.ArrayList;
 import java.util.LinkedHashMap;
+import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 
 /**
- * Offline, conservative Myanglish phrase engine.
- *
- * This version supports reviewed phrase variants and multi-line / punctuated
- * sequences of known phrases. It deliberately does not pretend to be a
- * general-purpose phonetic transliterator or semantic translator.
+ * Conservative offline phrase/segment engine.
+ * Unknown segments are rejected rather than silently guessed.
+ * This is a foundation, not a general-purpose transliterator or translator.
  */
 public final class MyanglishEngine {
     private static final Map<String, Entry> ROMAN_TO_ENTRY = new LinkedHashMap<>();
     private static final Map<String, String> MYANMAR_TO_ROMAN = new LinkedHashMap<>();
+    private static int MAX_PHRASE_WORDS = 1;
 
     static {
-        add(new String[]{"mingalarpar", "mingalaba", "mingalar ba"}, "မင်္ဂလာပါ", "Hello.");
+        add(new String[]{"mingalarpar", "mingalaba", "mingalar ba", "min ga lar par"}, "မင်္ဂလာပါ", "Hello.");
         add(new String[]{"nay kaung lar", "nay kaung la", "ne kaung lar", "nay kaung larr"}, "နေကောင်းလား", "How are you?");
         add(new String[]{"nay kaung par tal", "nay kaung par de", "ne kaung par tal"}, "နေကောင်းပါတယ်", "I'm fine.");
         add(new String[]{"kyay zu tin par tal", "kyay zu tin de", "kyeizu tin par tal", "kyay zuu tin par tal"}, "ကျေးဇူးတင်ပါတယ်", "Thank you.");
@@ -25,8 +26,8 @@ public final class MyanglishEngine {
         add(new String[]{"ma lote bu", "ma lote phu"}, "မလုပ်ဘူး", "I won't do it.");
         add(new String[]{"thwa mal", "thwar mal", "thwa meh"}, "သွားမယ်", "I'll go.");
         add(new String[]{"chit tal", "kyit tal", "chit de"}, "ချစ်တယ်", "I love you.");
-        add(new String[]{"ko ko"}, "ကိုကို", "An affectionate way to address an older brother or a close male.");
-        add(new String[]{"ma ma"}, "မမ", "An affectionate way to address an older sister or a close female.");
+        add(new String[]{"ko ko"}, "ကိုကို", "An affectionate form of address.");
+        add(new String[]{"ma ma"}, "မမ", "An affectionate form of address.");
         add(new String[]{"ta ta", "tata"}, "တာတာ", "Bye-bye.");
         add(new String[]{"thank you", "than kyu"}, "ကျေးဇူးတင်ပါတယ်", "Thank you.");
         add(new String[]{"sorry", "so ri"}, "ဆောရီး", "Sorry.");
@@ -39,33 +40,42 @@ public final class MyanglishEngine {
         add(new String[]{"ba pyit nay tal", "bar pyit nay tal"}, "ဘာဖြစ်နေလဲ", "What's happening?");
         add(new String[]{"a ku bar lote nay tal"}, "အခုဘာလုပ်နေလဲ", "What are you doing now?");
         add(new String[]{"ma thwa nae", "ma thwar nae"}, "မသွားနဲ့", "Don't go.");
-        add(new String[]{"a yan kaung tal", "အရမ်းကောင်းတယ်"}, "အရမ်းကောင်းတယ်", "Very good.");
+        add(new String[]{"a yan kaung tal"}, "အရမ်းကောင်းတယ်", "Very good.");
         add(new String[]{"kaung tal", "kaung de"}, "ကောင်းတယ်", "Good.");
         add(new String[]{"ma kaung bu"}, "မကောင်းဘူး", "Not good.");
         add(new String[]{"a khu", "ah ku"}, "အခု", "Now.");
         add(new String[]{"ma net", "ma nay"}, "မနက်", "Morning.");
         add(new String[]{"nya", "nyar"}, "ည", "Night.");
-        add(new String[]{"min ga lar par"}, "မင်္ဂလာပါ", "Hello.");
         add(new String[]{"bar loh lal"}, "ဘာလို့လဲ", "Why?");
         add(new String[]{"bar a twet lal"}, "ဘာအတွက်လဲ", "What for?");
         add(new String[]{"thwa pyi", "thwar pyi"}, "သွားပြီ", "I'm leaving / gone.");
         add(new String[]{"pya tal", "pyaw tal"}, "ပြောတယ်", "Say / speak.");
         add(new String[]{"ma pyaw nae", "ma pyaw nae naw"}, "မပြောနဲ့", "Don't say it.");
-        add(new String[]{"buddham saranam gacchami", "buddham saranam gachchami"}, "ဗုဒ္ဓံ သရဏံ ဂစ္ဆာမိ", "I go to the Buddha for refuge.");
-        add(new String[]{"dhammam saranam gacchami", "dhammam saranam gachchami"}, "ဓမ္မံ သရဏံ ဂစ္ဆာမိ", "I go to the Dhamma for refuge.");
-        add(new String[]{"sangham saranam gacchami", "sangham saranam gachchami"}, "သံဃံ သရဏံ ဂစ္ဆာမိ", "I go to the Sangha for refuge.");
-        add(new String[]{"namo tassa bhagavato arahato samma sambuddhassa"}, "နမော တဿ ဘဂဝတော အရဟတော သမ္မာသမ္ဗုဒ္ဓဿ", "Homage to the Blessed One, the Worthy One, the Perfectly Enlightened Buddha.");
+
+        // Common Pali formulae. Transliteration variants are explicit, not guessed.
+        add(new String[]{"buddham saranam gacchami", "buddham saranam gachchami"},
+                "ဗုဒ္ဓံ သရဏံ ဂစ္ဆာမိ", "I go to the Buddha for refuge.");
+        add(new String[]{"dhammam saranam gacchami", "dhammam saranam gachchami"},
+                "ဓမ္မံ သရဏံ ဂစ္ဆာမိ", "I go to the Dhamma for refuge.");
+        add(new String[]{"sangham saranam gacchami", "sangham saranam gachchami"},
+                "သံဃံ သရဏံ ဂစ္ဆာမိ", "I go to the Sangha for refuge.");
+        add(new String[]{"namo tassa bhagavato arahato samma sambuddhassa"},
+                "နမော တဿ ဘဂဝတော အရဟတော သမ္မာသမ္ဗုဒ္ဓဿ",
+                "Homage to the Blessed One, the Worthy One, the Perfectly Enlightened Buddha.");
     }
 
     private MyanglishEngine() {}
 
-    private static void add(String[] romanForms, String myanmar, String english) {
+    private static void add(String[] forms, String myanmar, String english) {
         Entry entry = new Entry(myanmar, english);
-        for (String form : romanForms) {
-            ROMAN_TO_ENTRY.put(normalize(form), entry);
+        for (String form : forms) {
+            String key = normalize(form);
+            ROMAN_TO_ENTRY.put(key, entry);
+            int count = key.isEmpty() ? 0 : key.split(" ").length;
+            if (count > MAX_PHRASE_WORDS) MAX_PHRASE_WORDS = count;
         }
         if (myanmar != null && !myanmar.isEmpty()) {
-            MYANMAR_TO_ROMAN.putIfAbsent(myanmar, romanForms[0]);
+            MYANMAR_TO_ROMAN.putIfAbsent(myanmar, forms[0]);
         }
     }
 
@@ -78,34 +88,97 @@ public final class MyanglishEngine {
     }
 
     public static Result interpretIncoming(String original) {
-        String key = normalize(original);
-        Entry entry = ROMAN_TO_ENTRY.get(key);
-        if (entry != null) {
-            return new Result(original, entry.myanmar, entry.english, null, true);
-        }
-
-        // Split the untouched source first so newlines and sentence punctuation
-        // remain available as boundaries. Every segment must be in the phrase
-        // table; unknown segments are never guessed.
-        String[] segments = (original == null) ? new String[0]
-                : original.trim().split("(?:[\\n\\r]+|(?<=[.!?။])\\s+)");
-        if (segments.length > 1) {
-            StringBuilder myanmar = new StringBuilder();
-            StringBuilder english = new StringBuilder();
-            for (String segment : segments) {
-                String part = normalize(segment);
-                if (part.isEmpty()) continue;
-                Entry partEntry = ROMAN_TO_ENTRY.get(part);
-                if (partEntry == null) return Result.unsupported(original);
-                if (myanmar.length() > 0) myanmar.append(" ");
-                if (english.length() > 0) english.append(" ");
-                myanmar.append(partEntry.myanmar);
-                english.append(partEntry.english);
+        if (original == null || original.trim().isEmpty()) return Result.unsupported(original);
+        String[] sentences = original.trim().split("(?:[\\r\\n]+|(?<=[.!?။])\\s*)");
+        List<String> myanmarParts = new ArrayList<>();
+        List<String> englishParts = new ArrayList<>();
+        for (String sentence : sentences) {
+            String normalized = normalize(sentence);
+            if (normalized.isEmpty()) continue;
+            Entry exact = ROMAN_TO_ENTRY.get(normalized);
+            if (exact != null) {
+                myanmarParts.add(exact.myanmar);
+                englishParts.add(exact.english);
+                continue;
             }
-            if (myanmar.length() > 0) {
-                return new Result(original, myanmar.toString(), english.toString(), null, true);
+            String[] words = normalized.split(" ");
+            int index = 0;
+            while (index < words.length) {
+                Entry match = null;
+                int matchedWords = 0;
+                int max = Math.min(MAX_PHRASE_WORDS, words.length - index);
+                for (int length = max; length >= 1; length--) {
+                    String candidate = join(words, index, length);
+                    Entry found = ROMAN_TO_ENTRY.get(candidate);
+                    if (found != null) {
+                        match = found;
+                        matchedWords = length;
+                        break;
+                    }
+                }
+                if (match == null) return Result.unsupported(original);
+                myanmarParts.add(match.myanmar);
+                englishParts.add(match.english);
+                index += matchedWords;
             }
         }
-        return Result.unsupported(original);
+        if (myanmarParts.isEmpty()) return Result.unsupported(original);
+        return new Result(original, joinList(myanmarParts, " "), joinList(englishParts, " "), null, true);
     }
 
+    private static String join(String[] words, int start, int count) {
+        StringBuilder out = new StringBuilder();
+        for (int i = start; i < start + count; i++) {
+            if (out.length() > 0) out.append(' ');
+            out.append(words[i]);
+        }
+        return out.toString();
+    }
+
+    private static String joinList(List<String> values, String separator) {
+        StringBuilder out = new StringBuilder();
+        for (String value : values) {
+            if (out.length() > 0) out.append(separator);
+            out.append(value);
+        }
+        return out.toString();
+    }
+
+    public static Result renderMyanmarReply(String original) {
+        String key = original == null ? "" : original.trim();
+        String roman = MYANMAR_TO_ROMAN.get(key);
+        if (roman == null) return Result.unsupported(original);
+        return new Result(original, original, null, roman, true);
+    }
+
+    public static final class Result {
+        public final String original;
+        public final String myanmar;
+        public final String englishMeaning;
+        public final String myanglish;
+        public final boolean supported;
+
+        private Result(String original, String myanmar, String englishMeaning,
+                       String myanglish, boolean supported) {
+            this.original = original == null ? "" : original;
+            this.myanmar = myanmar;
+            this.englishMeaning = englishMeaning;
+            this.myanglish = myanglish;
+            this.supported = supported;
+        }
+
+        private static Result unsupported(String original) {
+            return new Result(original, null, null, null, false);
+        }
+    }
+
+    private static final class Entry {
+        final String myanmar;
+        final String english;
+
+        Entry(String myanmar, String english) {
+            this.myanmar = myanmar;
+            this.english = english;
+        }
+    }
+}
