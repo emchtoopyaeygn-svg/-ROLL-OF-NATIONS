@@ -1609,6 +1609,7 @@ public class MayMiImeService extends InputMethodService {
             if(phonetic.isEmpty())
                 phonetic.addAll(MyanglishDictionary.transliterationCandidates(typedBuffer));
             if(!phonetic.isEmpty())renderCandidateWords(phonetic);
+            requestMyanglishAssetSuggestions(typedBuffer,phonetic,requestId);
             return;
         }
 
@@ -1658,7 +1659,18 @@ public class MayMiImeService extends InputMethodService {
                     if(requestId!=dictionaryRequestSequence.get()||candidates==null||!prefix.equals(typedBuffer))return;
                     List<String> dictionaryWords=new ArrayList<>();
                     for(OfflineDictionaryDb.Entry entry:results){
-                        if(entry!=null&&entry.script!=null)dictionaryWords.add(entry.script);
+                        if(entry!=null&&entry.script!=null&&!dictionaryWords.contains(entry.script))dictionaryWords.add(entry.script);
+                    }
+                    DictionaryDatabaseHelper assets=assetDictionaryDb;
+                    if(assets!=null){
+                        String correction=assets.findCorrection(prefix);
+                        if(correction!=null&&!dictionaryWords.contains(correction))dictionaryWords.add(0,correction);
+                        for(String value:assets.spellcheckPrefix(prefix,3))
+                            if(!dictionaryWords.contains(value))dictionaryWords.add(value);
+                        if(dictionaryWords.size()<3){
+                            for(String value:assets.paliPrefix(prefix,3-dictionaryWords.size()))
+                                if(!dictionaryWords.contains(value))dictionaryWords.add(value);
+                        }
                     }
                     List<String> merged=MyanmarSuggestionMerger.merge(
                             prefix,dictionaryWords,fallbackCopy,3);
@@ -1668,6 +1680,27 @@ public class MayMiImeService extends InputMethodService {
         }catch(java.util.concurrent.RejectedExecutionException ignored){
             // The IME may be shutting down; keep the already-rendered local suggestions.
         }
+    }
+
+    private void requestMyanglishAssetSuggestions(String prefix,List<String> fallback,int requestId){
+        if(prefix==null||prefix.isEmpty()||assetDictionaryDb==null)return;
+        final List<String> fallbackCopy=new ArrayList<>(fallback);
+        try{
+            dictionaryExecutor.execute(()->{
+                List<String> indexed;
+                try{indexed=assetDictionaryDb.myanglishPrefix(prefix,5);}
+                catch(Exception ignored){indexed=new ArrayList<>();}
+                final List<String> results=indexed;
+                handler.post(()->{
+                    if(requestId!=dictionaryRequestSequence.get()||candidates==null
+                            ||!myanglishMode||!prefix.equals(typedBuffer))return;
+                    List<String> merged=new ArrayList<>();
+                    for(String value:results)if(!merged.contains(value))merged.add(value);
+                    for(String value:fallbackCopy)if(!merged.contains(value))merged.add(value);
+                    if(!merged.isEmpty())renderCandidateWords(merged.subList(0,Math.min(3,merged.size())));
+                });
+            });
+        }catch(java.util.concurrent.RejectedExecutionException ignored){}
     }
 
     private void renderCandidateWords(List<String> words){
