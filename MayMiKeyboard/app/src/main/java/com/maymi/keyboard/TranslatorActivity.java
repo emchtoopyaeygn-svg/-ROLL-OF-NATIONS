@@ -245,16 +245,16 @@ public class TranslatorActivity extends Activity {
     }
 
     private void scanGameChat(){
-        if(android.os.Build.VERSION.SDK_INT<30){status.setText("ဂိမ်းမျက်နှာပြင်ကို တိုက်ရိုက်ဖတ်ရန် Android 11 နှင့်အထက် လိုအပ်ပါတယ်။ Screenshot ရွေးပြီး OCR ဖတ်နိုင်ပါတယ်။");return;}
+        if(android.os.Build.VERSION.SDK_INT<30){status.setText("ဂိမ်းမျက်နှာပြင်ကို တိုက်ရိုက်ဖတ်ရန် Android 11 နှင့်အထက် လိုအပ်ပါတယ်။");return;}
         if(!ScreenTextAccessibilityService.isEnabled(this)){
             status.setText("Game Chat ဖတ်ရန် MayMi Screen Reader Accessibility ကို ဖွင့်ပေးပါ။");
             startActivity(new Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS));return;
         }
-        status.setText("ဂိမ်းမျက်နှာပြင်ကို ဖမ်းယူပြီး စာသားရှာနေပါတယ်…");
-        ScreenTextAccessibilityService.captureScreen(new ScreenTextAccessibilityService.CaptureCallback(){
-            @Override public void onCaptured(android.graphics.Bitmap bitmap){runOnUiThread(()->runGameOcr(bitmap));}
-            @Override public void onError(int errorCode){runOnUiThread(()->status.setText("မျက်နှာပြင်ဖမ်းမရပါ။ ဂိမ်းကို ပြန်ဖွင့်ပြီး ထပ်စမ်းပါ။ (code "+errorCode+")"));}
-        });
+        if(!ScreenTextAccessibilityService.startGameOverlay()){
+            status.setText("Game Scanner ကို စတင်မရပါ။ Accessibility Service ကို ပြန်ဖွင့်ပါ။");return;
+        }
+        Toast.makeText(this,"ဂိမ်းကို ပြန်ဖွင့်ပြီး အပေါ်ထောင့်က MayMi SCAN ကို နှိပ်ပါ။",Toast.LENGTH_LONG).show();
+        finish();
     }
 
     private void runGameOcr(android.graphics.Bitmap bitmap){
@@ -347,6 +347,11 @@ public class TranslatorActivity extends Activity {
     private void handleIncomingIntent(Intent intent) {
         if(intent == null) return;
         String sourceText=intent.getStringExtra("source_text");
+        if(sourceText!=null&&!sourceText.trim().isEmpty()){
+            input.setText(sourceText);setDirectionForText(sourceText);
+            status.setText(intent.getBooleanExtra("game_scan",false)?"ဂိမ်း Chat ကို ဖတ်ပြီးပါပြီ။ ဘာသာပြန်နေပါတယ်…":"စာသားရရှိပါပြီ။ ဘာသာပြန်နေပါတယ်…");
+            main.post(this::translateText);
+        }
         if(sourceText!=null&&!sourceText.trim().isEmpty()){
             input.setText(sourceText);
             setDirectionForText(sourceText);
