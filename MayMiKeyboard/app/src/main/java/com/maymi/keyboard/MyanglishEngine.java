@@ -19,6 +19,7 @@ public final class MyanglishEngine {
     private static final Map<String, Entry> COMPACT_TO_ENTRY = new LinkedHashMap<>();
     private static final Set<String> AMBIGUOUS_COMPACT = new HashSet<>();
     private static int MAX_PHRASE_WORDS = 1;
+    private static int MAX_COMPACT_LENGTH = 1;
 
     static {
         add(new String[]{"mingalarpar", "mingalaba", "mingalar ba", "min ga lar par"}, "မင်္ဂလာပါ", "Hello.");
@@ -77,6 +78,7 @@ public final class MyanglishEngine {
             ROMAN_TO_ENTRY.put(key, entry);
             String compact = key.replace(" ", "");
             if (!compact.isEmpty() && !AMBIGUOUS_COMPACT.contains(compact)) {
+                if (compact.length() > MAX_COMPACT_LENGTH) MAX_COMPACT_LENGTH = compact.length();
                 Entry previous = COMPACT_TO_ENTRY.get(compact);
                 if (previous == null || (previous.myanmar.equals(entry.myanmar)
                         && previous.english.equals(entry.english))) {
@@ -122,6 +124,15 @@ public final class MyanglishEngine {
                 englishParts.add(exact.english);
                 continue;
             }
+            if (normalized.indexOf(' ') < 0) {
+                List<Entry> compactParts = segmentCompact(normalized);
+                if (compactParts == null) return Result.unsupported(original);
+                for (Entry part : compactParts) {
+                    myanmarParts.add(part.myanmar);
+                    englishParts.add(part.english);
+                }
+                continue;
+            }
             String[] words = normalized.split(" ");
             int index = 0;
             while (index < words.length) {
@@ -145,6 +156,34 @@ public final class MyanglishEngine {
         }
         if (myanmarParts.isEmpty()) return Result.unsupported(original);
         return new Result(original, joinList(myanmarParts, " "), joinList(englishParts, " "), null, true);
+    }
+
+    /**
+     * Splits a fully concatenated Myanglish string only when every character
+     * belongs to an unambiguous known phrase. Longest match wins; unknown or
+     * ambiguous fragments are rejected instead of guessed.
+     */
+    private static List<Entry> segmentCompact(String value) {
+        List<Entry> parts = new ArrayList<>();
+        int index = 0;
+        while (index < value.length()) {
+            Entry match = null;
+            int matchedLength = 0;
+            int max = Math.min(MAX_COMPACT_LENGTH, value.length() - index);
+            for (int length = max; length >= 1; length--) {
+                String candidate = value.substring(index, index + length);
+                Entry found = COMPACT_TO_ENTRY.get(candidate);
+                if (found != null) {
+                    match = found;
+                    matchedLength = length;
+                    break;
+                }
+            }
+            if (match == null || matchedLength == 0) return null;
+            parts.add(match);
+            index += matchedLength;
+        }
+        return parts.isEmpty() ? null : parts;
     }
 
     private static String join(String[] words, int start, int count) {
