@@ -287,6 +287,16 @@ public class MayMiImeService extends InputMethodService {
                         }
                     }catch(Exception ignored){}
                 }
+                // Add Kanaung word list derived from the 2003 Myanmar Spelling Book.
+                // Supplemental suggestions only; this is not the latest official edition.
+                try(BufferedReader wordReader=new BufferedReader(new InputStreamReader(
+                        getAssets().open("kanaung_wordlists.list"), StandardCharsets.UTF_8), 65536)){
+                    String word;
+                    while((word=wordReader.readLine())!=null){
+                        word=word.replace("\uFEFF","").trim();
+                        if(!word.isEmpty())loaded.add(word);
+                    }
+                }catch(Exception ignored){}
                 // Remove duplicates before binary-search prefix suggestions.
                 java.util.Set<String> unique=new java.util.TreeSet<>(loaded);
                 loaded.clear(); loaded.addAll(unique);
