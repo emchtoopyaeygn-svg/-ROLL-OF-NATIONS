@@ -51,8 +51,6 @@ public final class MyanmarUnicodeOrder {
             }
 
             StringBuilder cluster = new StringBuilder();
-            cluster.append(pendingE);
-            pendingE.setLength(0);
 
             // Kinzi is the fixed prefix NGA + ASAT + VIRAMA before the base.
             if (i + 3 < cps.length && cps[i] == 0x1004
@@ -72,6 +70,10 @@ public final class MyanmarUnicodeOrder {
             }
 
             java.util.ArrayList<Integer> marks = new java.util.ArrayList<>();
+            while (pendingE.length() > 0) {
+                marks.add(0x1031);
+                pendingE.setLength(0);
+            }
             while (i < cps.length && isCombiningMark(cps[i])) {
                 marks.add(cps[i++]);
             }
