@@ -18,7 +18,7 @@ import java.util.concurrent.ExecutorService;
 /** Indexed offline importer for Pali/Myanmar, Myanmar spelling and Myanglish assets. */
 public final class DictionaryDatabaseHelper extends SQLiteOpenHelper {
     private static final String DB_NAME = "maymi_assets.db";
-    private static final int DB_VERSION = 1;
+    private static final int DB_VERSION = 2;
     private final Context appContext;
 
     public DictionaryDatabaseHelper(Context context) {
@@ -30,6 +30,8 @@ public final class DictionaryDatabaseHelper extends SQLiteOpenHelper {
     @Override public void onCreate(SQLiteDatabase db) {
         db.execSQL("CREATE TABLE pali_words (id INTEGER PRIMARY KEY, word TEXT NOT NULL, normalized TEXT NOT NULL UNIQUE, kind TEXT NOT NULL)");
         db.execSQL("CREATE INDEX pali_words_prefix_idx ON pali_words(normalized)");
+        db.execSQL("CREATE TABLE pali_continuations (id INTEGER PRIMARY KEY, context_key TEXT NOT NULL, next_word TEXT NOT NULL, UNIQUE(context_key,next_word))");
+        db.execSQL("CREATE INDEX pali_continuations_context_idx ON pali_continuations(context_key)");
         db.execSQL("CREATE TABLE spellcheck (id INTEGER PRIMARY KEY, misspelled TEXT NOT NULL UNIQUE, corrected TEXT NOT NULL, normalized TEXT NOT NULL)");
         db.execSQL("CREATE INDEX spellcheck_misspelled_idx ON spellcheck(normalized)");
         db.execSQL("CREATE INDEX spellcheck_corrected_idx ON spellcheck(corrected)");
@@ -38,7 +40,12 @@ public final class DictionaryDatabaseHelper extends SQLiteOpenHelper {
         db.execSQL("CREATE TABLE import_state (asset TEXT PRIMARY KEY, imported_at INTEGER NOT NULL, row_count INTEGER NOT NULL)");
     }
 
-    @Override public void onUpgrade(SQLiteDatabase db, int oldVersion, int newVersion) { }
+    @Override public void onUpgrade(SQLiteDatabase db, int oldVersion, int newVersion) {
+        if (oldVersion < 2) {
+            db.execSQL("CREATE TABLE IF NOT EXISTS pali_continuations (id INTEGER PRIMARY KEY, context_key TEXT NOT NULL, next_word TEXT NOT NULL, UNIQUE(context_key,next_word))");
+            db.execSQL("CREATE INDEX IF NOT EXISTS pali_continuations_context_idx ON pali_continuations(context_key)");
+        }
+    }
 
     /** Imports all text assets once on the supplied background executor. */
     public void importAssetsAsync(ExecutorService executor, Runnable onComplete) {
@@ -46,14 +53,14 @@ public final class DictionaryDatabaseHelper extends SQLiteOpenHelper {
         executor.execute(() -> {
             try {
                 SQLiteDatabase db = getWritableDatabase();
-                if (!isImported(db, "all_assets_v1")) {
+                if (!isImported(db, "all_assets_v2")) {
                     db.beginTransaction();
                     try {
                         int count = importPali(db);
                         count += importPairs(db, "myanmar_spellcheck.txt", "spellcheck");
                         count += importPairs(db, "myanglish_dict.txt", "myanglish");
                         ContentValues state = new ContentValues();
-                        state.put("asset", "all_assets_v1");
+                        state.put("asset", "all_assets_v2");
                         state.put("imported_at", System.currentTimeMillis());
                         state.put("row_count", count);
                         db.insertWithOnConflict("import_state", null, state, SQLiteDatabase.CONFLICT_REPLACE);
@@ -85,8 +92,22 @@ public final class DictionaryDatabaseHelper extends SQLiteOpenHelper {
                 String word = Normalizer.normalize(line.trim(), Normalizer.Form.NFC);
                 if (word.isEmpty()) continue;
                 count += insertPali(db, word, "phrase");
-                for (String token : word.split("\\s+")) {
+                String[] tokens = word.split("\\s+");
+                for (String token : tokens) {
                     if (!token.isEmpty()) count += insertPali(db, token, "word");
+                }
+                for (int end = 1; end < tokens.length; end++) {
+                    for (int begin = 0; begin < end; begin++) {
+                        StringBuilder context = new StringBuilder();
+                        for (int k = begin; k < end; k++) {
+                            if (context.length() > 0) context.append(' ');
+                            context.append(tokens[k]);
+                        }
+                        ContentValues continuation = new ContentValues();
+                        continuation.put("context_key", normalize(context.toString()));
+                        continuation.put("next_word", tokens[end]);
+                        db.insertWithOnConflict("pali_continuations", null, continuation, SQLiteDatabase.CONFLICT_IGNORE);
+                    }
                 }
             }
         }
@@ -145,6 +166,30 @@ public final class DictionaryDatabaseHelper extends SQLiteOpenHelper {
     }
 
     private static String upperBound(String prefix) { return prefix + Character.MAX_VALUE; }
+
+    public List<String> nextPaliWords(CharSequence beforeCursor, int limit) {
+        List<String> result = new ArrayList<>();
+        if (beforeCursor == null || limit < 1) return result;
+        String[] words = normalize(beforeCursor.toString()).split(" ");
+        if (words.length == 0) return result;
+        SQLiteDatabase db = getReadableDatabase();
+        for (int overlap = words.length; overlap >= 1 && result.size() < limit; overlap--) {
+            StringBuilder key = new StringBuilder();
+            for (int i = words.length - overlap; i < words.length; i++) {
+                if (key.length() > 0) key.append(' ');
+                key.append(words[i]);
+            }
+            try (Cursor c = db.query("pali_continuations", new String[]{"next_word"},
+                    "context_key=?", new String[]{key.toString()}, null, null, "next_word ASC",
+                    String.valueOf(Math.min(limit - result.size(), 10)))) {
+                while (c.moveToNext()) {
+                    String value = c.getString(0);
+                    if (value != null && !result.contains(value)) result.add(value);
+                }
+            }
+        }
+        return result;
+    }
 
     public String findCorrection(String misspelled) {
         String key = normalize(misspelled);
