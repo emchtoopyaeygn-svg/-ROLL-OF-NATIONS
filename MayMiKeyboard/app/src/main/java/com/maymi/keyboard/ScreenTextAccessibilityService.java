@@ -19,7 +19,7 @@ public final class ScreenTextAccessibilityService extends AccessibilityService {
     private static final String PREFS="maymi_screen_reader";
     private static final int MAX_CHARS=8000;
 
-    @Override protected void onServiceConnected(){
+    @Override public void onServiceConnected(){
         super.onServiceConnected();
         AccessibilityServiceInfo info=new AccessibilityServiceInfo();
         info.eventTypes=AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED
