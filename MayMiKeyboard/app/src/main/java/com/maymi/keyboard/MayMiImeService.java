@@ -152,7 +152,7 @@ public class MayMiImeService extends InputMethodService {
         brand.setTextSize(15); brand.setTypeface(Typeface.DEFAULT_BOLD); brand.setPadding(dp(9),0,0,0);
         top.addView(brand,new LinearLayout.LayoutParams(0,dp(30),1));
         addFunction(top,symbols?"ABC":"123",()->{symbols=!symbols;shift=false;rebuild();},.65f);
-        addIconFunction(top,android.R.drawable.ic_menu_manage,"ဆက်တင်",()->{
+        addIconFunction(top,R.drawable.ic_gboard_settings,"ဆက်တင်",()->{
             try{startActivity(new android.content.Intent(this,MainActivity.class).addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK));}
             catch(Exception ignored){}
         },.65f);
@@ -190,10 +190,10 @@ public class MayMiImeService extends InputMethodService {
         tab.setOrientation(LinearLayout.HORIZONTAL);
         tab.setBackground(round(functionBg,dp(9)));
         ImageView pen=new ImageView(this);
-        pen.setImageResource(android.R.drawable.ic_menu_edit);
+        pen.setImageResource(R.drawable.ic_gboard_handwriting);
         pen.setColorFilter(ink);
         pen.setScaleType(ImageView.ScaleType.FIT_CENTER);
-        LinearLayout.LayoutParams ip=new LinearLayout.LayoutParams(dp(19),dp(19));
+        LinearLayout.LayoutParams ip=new LinearLayout.LayoutParams(dp(20),dp(20));
         ip.setMargins(0,0,dp(5),0);
         tab.addView(pen,ip);
         TextView label=new TextView(this);
@@ -210,7 +210,7 @@ public class MayMiImeService extends InputMethodService {
     }
     private void addVoiceFunction(LinearLayout row){
         ImageView mic=new ImageView(this);
-        mic.setImageResource(android.R.drawable.ic_btn_speak_now);
+        mic.setImageResource(R.drawable.ic_gboard_mic);
         mic.setColorFilter(ink);
         mic.setScaleType(ImageView.ScaleType.CENTER_INSIDE);
         mic.setPadding(dp(9),dp(4),dp(9),dp(4));
@@ -255,7 +255,7 @@ public class MayMiImeService extends InputMethodService {
         icon.setImageResource(iconResource);
         icon.setColorFilter(ink);
         icon.setScaleType(ImageView.ScaleType.CENTER_INSIDE);
-        icon.setPadding(dp(8),dp(4),dp(8),dp(4));
+        icon.setPadding(dp(5),dp(3),dp(5),dp(3));
         icon.setBackground(round(functionBg,dp(9)));
         icon.setContentDescription(description);
         LinearLayout.LayoutParams p=new LinearLayout.LayoutParams(0,dp(29),weight);
