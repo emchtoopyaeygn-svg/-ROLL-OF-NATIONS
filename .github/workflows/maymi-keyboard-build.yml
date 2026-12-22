@@ -50,6 +50,9 @@ jobs:
               total += len(data)
           print(f"Validated {len(files)} Myanmar word-list files, {total} entries")
           PY
+      - name: Run unit tests
+        working-directory: MayMiKeyboard
+        run: gradle --no-daemon testDebugUnitTest
       - name: Build debug APK
         working-directory: MayMiKeyboard
         run: gradle --no-daemon assembleDebug
