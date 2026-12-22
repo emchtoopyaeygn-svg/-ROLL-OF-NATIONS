@@ -82,9 +82,13 @@ public final class OfflineDictionaryDb extends SQLiteOpenHelper {
             {"my","kaung tal","ကောင်းတယ်","Good."},
             {"my","ma kaung bu","မကောင်းဘူး","Not good."},
             {"pi","buddham saranam gacchami","ဗုဒ္ဓံ သရဏံ ဂစ္ဆာမိ","I go to the Buddha for refuge."},
+            {"pi","buddhaṃ saraṇaṃ gacchāmi","ဗုဒ္ဓံ သရဏံ ဂစ္ဆာမိ","I go to the Buddha for refuge."},
             {"pi","dhammam saranam gacchami","ဓမ္မံ သရဏံ ဂစ္ဆာမိ","I go to the Dhamma for refuge."},
+            {"pi","dhammaṃ saraṇaṃ gacchāmi","ဓမ္မံ သရဏံ ဂစ္ဆာမိ","I go to the Dhamma for refuge."},
             {"pi","sangham saranam gacchami","သံဃံ သရဏံ ဂစ္ဆာမိ","I go to the Sangha for refuge."},
-            {"pi","namo tassa bhagavato arahato samma sambuddhassa","နမော တဿ ဘဂဝတော အရဟတော သမ္မာသမ္ဗုဒ္ဓဿ","Homage to the Blessed One, the Worthy One, the Perfectly Enlightened Buddha."}
+            {"pi","saṅghaṃ saraṇaṃ gacchāmi","သံဃံ သရဏံ ဂစ္ဆာမိ","I go to the Sangha for refuge."},
+            {"pi","namo tassa bhagavato arahato samma sambuddhassa","နမော တဿ ဘဂဝတော အရဟတော သမ္မာသမ္ဗုဒ္ဓဿ","Homage to the Blessed One, the Worthy One, the Perfectly Enlightened Buddha."},
+            {"pi","namo tassa bhagavato arahato sammāsambuddhassa","နမော တဿ ဘဂဝတော အရဟတော သမ္မာသမ္ဗုဒ္ဓဿ","Homage to the Blessed One, the Worthy One, the Perfectly Enlightened Buddha."}
         };
         db.beginTransaction();
         try {
