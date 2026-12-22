@@ -169,6 +169,11 @@ public final class OfflineDictionaryDb extends SQLiteOpenHelper {
         return value.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_");
     }
 
+    /** Maps the keyboard candidate mode to its dictionary language partition. */
+    static String suggestionLanguageForMode(String mode) {
+        return "pali".equals(mode) ? "pi" : "my";
+    }
+
     /** Accepts only supported language identifiers; null/blank means search both languages. */
     static String normalizeLanguageCode(String language) {
         if (language == null || language.trim().isEmpty()) return "";
