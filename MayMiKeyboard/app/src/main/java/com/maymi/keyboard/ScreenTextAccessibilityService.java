@@ -283,8 +283,8 @@ public final class ScreenTextAccessibilityService extends AccessibilityService {
         if (raw == null) return;
         String value = raw.toString().trim();
         if (value.length() < 2 || value.length() > 120
-                || !value.matches("(?s).*\\\\p{IsLatin}.*")) return;
-        String key = value.toLowerCase(Locale.ROOT).replaceAll("\\\\s+", " ").trim();
+                || !value.matches("(?s).*\\p{IsLatin}.*")) return;
+        String key = value.toLowerCase(Locale.ROOT).replaceAll("\\s+", " ").trim();
         if (key.equals("on") || key.equals("off") || !seenLines.add(key)) return;
         while (seenLines.size() > MAX_SEEN_LINES) {
             String first = seenLines.iterator().next();
