@@ -383,9 +383,6 @@ public class MayMiImeService extends InputMethodService {
     private void finishMyanglishWord(){
         InputConnection ic=getCurrentInputConnection();if(ic==null)return;
         playKeySound(AudioManager.FX_KEYPRESS_SPACEBAR);
-
-        // Do not finalize a short prefix (for example "nay") when a longer
-        // phrase such as "nay kaung lar" is still being entered.
         if(myanglishDictionary!=null&&myanglishDictionary.hasLongerAliasPrefix(typedBuffer)){
             if(!typedBuffer.endsWith(" ")){
                 typedBuffer+=" ";
@@ -394,9 +391,13 @@ public class MayMiImeService extends InputMethodService {
             refreshCandidates();
             return;
         }
-
         String selected=myanglishDictionary==null?null:myanglishDictionary.exact(typedBuffer);
+        if(selected==null&&myanglishDictionary!=null){
+            List<String> closest=myanglishDictionary.suggestions(typedBuffer,1);
+            if(!closest.isEmpty())selected=closest.get(0);
+        }
         if(selected==null)selected=MyanglishDictionary.transliterate(typedBuffer);
+        // commitText replaces the active composing span; it does not append beside it.
         ic.commitText(selected==null||selected.isEmpty()?typedBuffer:selected,1);
         ic.commitText(" ",1);
         typedBuffer="";refreshCandidates();
@@ -1458,9 +1459,16 @@ public class MayMiImeService extends InputMethodService {
     private void renderCandidateWords(List<String> words){
         if(candidates==null)return;
         candidates.removeAllViews();
-        for(int i=0;i<words.size();i++){
-            String word=words.get(i);
-            boolean primary=i==words.size()/2;
+        List<String> display=words;
+        if(myanglishMode&&!words.isEmpty()){
+            display=new ArrayList<>();
+            if(words.size()>1)display.add(words.get(1));
+            display.add(words.get(0));
+            if(words.size()>2)display.add(words.get(2));
+        }
+        for(int i=0;i<display.size();i++){
+            String word=display.get(i);
+            boolean primary=myanglishMode?i==(display.size()==1?0:1):i==display.size()/2;
             TextView t=new TextView(this);t.setText(word);t.setTextSize(13);
             t.setTextColor(primary?Color.WHITE:ink);
             t.setGravity(Gravity.CENTER);t.setSingleLine(true);t.setEllipsize(android.text.TextUtils.TruncateAt.END);
