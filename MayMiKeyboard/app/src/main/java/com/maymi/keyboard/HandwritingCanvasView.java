@@ -19,6 +19,7 @@ public final class HandwritingCanvasView extends View {
     private final Paint guidePaint=new Paint(Paint.ANTI_ALIAS_FLAG);
     private final List<Ink.Stroke> strokes=new ArrayList<>();
     private final List<Path> paths=new ArrayList<>();
+    private Ink.Builder inkBuilder=Ink.builder();
     private Ink.Stroke.Builder activeStroke;
     private Path activePath;
     private Runnable onStrokeStarted;
@@ -89,7 +90,9 @@ public final class HandwritingCanvasView extends View {
                 if(activeStroke!=null){
                     addPoint(x,y,time);
                     activePath.lineTo(x,y);
-                    strokes.add(activeStroke.build());
+                    Ink.Stroke completedStroke=activeStroke.build();
+                    strokes.add(completedStroke);
+                    inkBuilder.addStroke(completedStroke);
                     paths.add(new Path(activePath));
                     activeStroke=null;activePath=null;
                     invalidate();
@@ -107,16 +110,17 @@ public final class HandwritingCanvasView extends View {
         return true;
     }
     @Override public boolean performClick(){super.performClick();return true;}
-    public Ink getInk(){
-        Ink.Builder builder=Ink.builder();
-        for(Ink.Stroke stroke:strokes)builder.addStroke(stroke);
-        return builder.build();
-    }
+    public Ink getInk(){return inkBuilder.build();}
     public int getStrokeCount(){return strokes.size();}
-    public void clear(){strokes.clear();paths.clear();activeStroke=null;activePath=null;invalidate();}
+    public void clear(){strokes.clear();paths.clear();activeStroke=null;activePath=null;inkBuilder=Ink.builder();invalidate();}
     public void undo(){
         if(activeStroke!=null){activeStroke=null;activePath=null;}
-        else if(!strokes.isEmpty()){strokes.remove(strokes.size()-1);paths.remove(paths.size()-1);}
+        else if(!strokes.isEmpty()){
+            strokes.remove(strokes.size()-1);paths.remove(paths.size()-1);
+            List<Ink.Stroke> remaining=new ArrayList<>(strokes);
+            clear();
+            for(Ink.Stroke stroke:remaining){strokes.add(stroke);inkBuilder.addStroke(stroke);}
+        }
         invalidate();
     }
 }
