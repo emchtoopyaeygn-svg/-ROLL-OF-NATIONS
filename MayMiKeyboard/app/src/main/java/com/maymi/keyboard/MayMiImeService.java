@@ -110,6 +110,7 @@ public class MayMiImeService extends InputMethodService {
     private TextView handwritingStatus;
     private android.widget.ProgressBar handwritingProgress;
     private boolean voiceListening=false;
+    private int voiceSessionId=0;
     private int bg=Color.rgb(22,22,24), keyBg=Color.rgb(44,44,46),
         functionBg=Color.rgb(58,58,62), ink=Color.WHITE, muted=Color.rgb(198,205,218),
         accent=Color.rgb(171,181,255);
@@ -1218,34 +1219,46 @@ public class MayMiImeService extends InputMethodService {
                 &&checkSelfPermission(android.Manifest.permission.RECORD_AUDIO)!=PackageManager.PERMISSION_GRANTED){
             openVoiceSetup();return;
         }
-        if(!SpeechRecognizer.isRecognitionAvailable(this)){
-            showVoiceStatus("ဒီဖုန်းမှာ အသံမှတ်မိစနစ် မရနိုင်သေးပါ။");return;
-        }
         stopVoiceTyping();
+        final int session=++voiceSessionId;
+        final String nativeLanguage=(english||myanglishMode)?"en-US":"my-MM";
+        if(!SpeechRecognizer.isRecognitionAvailable(this)){
+            startOfflineVoiceTyping(session);
+            return;
+        }
         try{
             speechRecognizer=SpeechRecognizer.createSpeechRecognizer(this);
             speechRecognizer.setRecognitionListener(new RecognitionListener(){
-                @Override public void onReadyForSpeech(Bundle params){voiceListening=true;showVoiceStatus("နားထောင်နေပါတယ်…");}
-                @Override public void onBeginningOfSpeech(){voiceListening=true;}
+                @Override public void onReadyForSpeech(Bundle params){
+                    if(session!=voiceSessionId)return;
+                    voiceListening=true;showVoiceStatus("စကားပြောပါ...");
+                }
+                @Override public void onBeginningOfSpeech(){if(session==voiceSessionId)voiceListening=true;}
                 @Override public void onRmsChanged(float rmsdB){}
                 @Override public void onBufferReceived(byte[] buffer){}
-                @Override public void onEndOfSpeech(){showVoiceStatus("ပြောထားတဲ့အသံကို စာသားပြောင်းနေပါတယ်…");}
+                @Override public void onEndOfSpeech(){
+                    if(session==voiceSessionId)showVoiceStatus("ပြောထားတဲ့အသံကို စာသားပြောင်းနေပါတယ်…");
+                }
                 @Override public void onError(int error){
+                    if(session!=voiceSessionId)return;
                     voiceListening=false;
-                    String message;
-                    switch(error){
-                        case SpeechRecognizer.ERROR_NO_MATCH:
-                        case SpeechRecognizer.ERROR_SPEECH_TIMEOUT: message="အသံမကြားရပါ။ မိုက်နားမှာ ထပ်ပြောကြည့်ပါ။";break;
-                        case SpeechRecognizer.ERROR_NETWORK:
-                        case SpeechRecognizer.ERROR_NETWORK_TIMEOUT: message="အသံဝန်ဆောင်မှုအတွက် အင်တာနက်လိုင်း စစ်ဆေးပါ။";break;
-                        case SpeechRecognizer.ERROR_INSUFFICIENT_PERMISSIONS: message="မိုက်ခွင့်ပြုချက် မရသေးပါ။";break;
-                        case SpeechRecognizer.ERROR_RECOGNIZER_BUSY: message="အသံစနစ် အလုပ်များနေပါတယ်။ ခဏနေ ထပ်စမ်းပါ။";break;
-                        default: message="အသံဖတ်မရပါ။ ထပ်ပြောကြည့်ပါ။";break;
-                    }
-                    showVoiceStatus(message);
                     destroySpeechRecognizer();
+                    if(error==SpeechRecognizer.ERROR_CLIENT || error==SpeechRecognizer.ERROR_SERVER){
+                        startOfflineVoiceTyping(session);
+                        return;
+                    }
+                    if(error==SpeechRecognizer.ERROR_NO_MATCH || error==SpeechRecognizer.ERROR_SPEECH_TIMEOUT){
+                        showVoiceStatus("အသံမကြားရပါ၊ ထပ်မံပြောဆိုပါ");
+                    }else if(error==SpeechRecognizer.ERROR_INSUFFICIENT_PERMISSIONS){
+                        showVoiceStatus("မိုက်ခွင့်ပြုချက် မရသေးပါ။");
+                    }else if(error==SpeechRecognizer.ERROR_NETWORK || error==SpeechRecognizer.ERROR_NETWORK_TIMEOUT){
+                        showVoiceStatus("အသံဝန်ဆောင်မှုအတွက် အင်တာနက်လိုင်း စစ်ဆေးပါ။");
+                    }else{
+                        showVoiceStatus("အသံဖတ်မရပါ။ ထပ်ပြောကြည့်ပါ။");
+                    }
                 }
                 @Override public void onResults(Bundle results){
+                    if(session!=voiceSessionId)return;
                     voiceListening=false;
                     ArrayList<String> values=results==null?null:
                             results.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION);
@@ -1253,7 +1266,7 @@ public class MayMiImeService extends InputMethodService {
                     destroySpeechRecognizer();
                 }
                 @Override public void onPartialResults(Bundle partialResults){
-                    if(partialResults==null)return;
+                    if(session!=voiceSessionId||partialResults==null)return;
                     ArrayList<String> partial=partialResults.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION);
                     if(partial!=null&&!partial.isEmpty())showVoiceStatus("ကြားရတာ — "+partial.get(0));
                 }
@@ -1261,19 +1274,50 @@ public class MayMiImeService extends InputMethodService {
             });
             Intent intent=new Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH);
             intent.putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL,RecognizerIntent.LANGUAGE_MODEL_FREE_FORM);
-            intent.putExtra(RecognizerIntent.EXTRA_LANGUAGE,"my-MM");
-            intent.putExtra(RecognizerIntent.EXTRA_LANGUAGE_PREFERENCE,"my-MM");
+            intent.putExtra(RecognizerIntent.EXTRA_LANGUAGE,nativeLanguage);
+            intent.putExtra(RecognizerIntent.EXTRA_LANGUAGE_PREFERENCE,nativeLanguage);
             intent.putExtra(RecognizerIntent.EXTRA_ONLY_RETURN_LANGUAGE_PREFERENCE,false);
             intent.putExtra(RecognizerIntent.EXTRA_PREFER_OFFLINE,true);
+            intent.putExtra(RecognizerIntent.EXTRA_PARTIAL_RESULTS,true);
+            intent.putExtra(RecognizerIntent.EXTRA_SPEECH_INPUT_COMPLETE_SILENCE_LENGTH_MILLIS,2000L);
+            intent.putExtra(RecognizerIntent.EXTRA_SPEECH_INPUT_POSSIBLY_COMPLETE_SILENCE_LENGTH_MILLIS,2000L);
             intent.putExtra(RecognizerIntent.EXTRA_MAX_RESULTS,4);
             speechRecognizer.startListening(intent);
             voiceListening=true;
-            showVoiceStatus("မြန်မာအသံကို နားထောင်နေပါတယ်…");
+            showVoiceStatus("စကားပြောပါ...");
         }catch(Exception error){
-            voiceListening=false;
-            destroySpeechRecognizer();
-            showVoiceStatus("အသံစနစ် စတင်မရပါ။ ဖုန်းရဲ့ Speech Services ကို စစ်ဆေးပါ။");
+            if(session==voiceSessionId){
+                destroySpeechRecognizer();
+                startOfflineVoiceTyping(session);
+            }
         }
+    }
+    private void startOfflineVoiceTyping(final int session){
+        if(session!=voiceSessionId)return;
+        destroySpeechRecognizer();
+        voiceListening=true;
+        showVoiceStatus("စကားပြောပါ...");
+        final String whisperLanguage=(english||myanglishMode)?"en":"my";
+        MayMiOfflineVoice.start(this,whisperLanguage,new MayMiOfflineVoice.Listener(){
+            @Override public void onStatus(String message){
+                if(session==voiceSessionId)showVoiceStatus(message);
+            }
+            @Override public void onCandidates(List<String> values){
+                if(session!=voiceSessionId)return;
+                voiceListening=false;
+                showVoiceCandidates(values);
+            }
+            @Override public void onError(String message){
+                if(session!=voiceSessionId)return;
+                voiceListening=false;
+                if(message!=null&&(message.contains("အသံမကြား")||message.contains("စကားသံကို စာသားမပြောင်း"))){
+                    showVoiceStatus("အသံမကြားရပါ၊ ထပ်မံပြောဆိုပါ");
+                }else{
+                    showVoiceStatus(message==null||message.trim().isEmpty()
+                            ?"အသံမကြားရပါ၊ ထပ်မံပြောဆိုပါ":message);
+                }
+            }
+        });
     }
     private void openVoiceSetup(){
         try{
@@ -1330,7 +1374,9 @@ public class MayMiImeService extends InputMethodService {
     }
     private void stopVoiceTyping(){
         voiceListening=false;
+        voiceSessionId++;
         destroySpeechRecognizer();
+        MayMiOfflineVoice.stop();
     }
     @Override public void onDestroy(){
         handwritingHandler.removeCallbacksAndMessages(null);
