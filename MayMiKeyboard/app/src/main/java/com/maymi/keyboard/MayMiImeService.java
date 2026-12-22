@@ -482,15 +482,7 @@ public class MayMiImeService extends InputMethodService {
             });
     }
     private int paliCandidateScore(String candidate){
-        if(!paliLoaded)return 0;
-        int score=0;
-        String[] words=candidate.trim().split("[\\s၊။]+");
-        synchronized(paliWords){
-            for(String word:words){
-                if(!word.isEmpty() && Collections.binarySearch(paliWords,word)>=0)score++;
-            }
-        }
-        return score;
+        return PaliCandidateRanker.score(candidate,paliWords,paliLoaded);
     }
     private boolean handwritingLanguageModelMatches(){
         return handwritingRecognizer!=null
@@ -814,7 +806,11 @@ public class MayMiImeService extends InputMethodService {
                     }
                 }catch(Exception ignored){}
                 // Keep the Pali lexicon separate from the Myanmar word lists.
-                java.util.Set<String> uniquePali=new java.util.TreeSet<>(loadedPali);
+                java.util.Set<String> uniquePali=new java.util.TreeSet<>();
+                for(String word:loadedPali){
+                    String normalized=OfflineDictionaryDb.normalizeMyanmarLookupKey(word);
+                    if(!normalized.isEmpty())uniquePali.add(normalized);
+                }
                 java.util.Set<String> uniqueMyanmar=new java.util.TreeSet<>(loadedMyanmar);
                 synchronized(paliWords){paliWords.clear();paliWords.addAll(uniquePali);}
                 synchronized(myanmarWords){myanmarWords.clear();myanmarWords.addAll(uniqueMyanmar);}
