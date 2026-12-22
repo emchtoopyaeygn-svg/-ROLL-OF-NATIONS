@@ -47,6 +47,8 @@ public final class OfflineDictionaryDb extends SQLiteOpenHelper {
         db.execSQL("CREATE INDEX lexicon_english_idx ON " + TABLE
                 + "(english_meaning)");
         db.execSQL("CREATE VIRTUAL TABLE lexicon_fts USING fts4(language, roman_key, script_text, english_meaning, tokenize=unicode61)");
+        db.execSQL("CREATE TABLE translation_cache (source_text TEXT NOT NULL, source_lang TEXT NOT NULL, target_lang TEXT NOT NULL, translated_text TEXT NOT NULL, created_at INTEGER NOT NULL, PRIMARY KEY(source_text, source_lang, target_lang))");
+        db.execSQL("CREATE INDEX translation_cache_recent_idx ON translation_cache(created_at)");
         seed(db);
     }
 
@@ -58,7 +60,12 @@ public final class OfflineDictionaryDb extends SQLiteOpenHelper {
                     normalizeKey("sangham saranam gacchami"), normalizeKey("namo tassa bhagavato arahato samma sambuddhassa")});
         }
         if (oldVersion < 3) db.execSQL("CREATE INDEX IF NOT EXISTS lexicon_english_idx ON " + TABLE + "(english_meaning)");
-        if (oldVersion < 4) {\n            db.execSQL("CREATE VIRTUAL TABLE IF NOT EXISTS lexicon_fts USING fts4(language, roman_key, script_text, english_meaning, tokenize=unicode61)");\n            db.execSQL("CREATE TABLE IF NOT EXISTS translation_cache (source_text TEXT NOT NULL, source_lang TEXT NOT NULL, target_lang TEXT NOT NULL, translated_text TEXT NOT NULL, created_at INTEGER NOT NULL, PRIMARY KEY(source_text, source_lang, target_lang))");\n            db.execSQL("CREATE INDEX IF NOT EXISTS translation_cache_recent_idx ON translation_cache(created_at)");\n            db.execSQL("INSERT INTO lexicon_fts(language,roman_key,script_text,english_meaning) SELECT language,roman_key,script_text,english_meaning FROM " + TABLE);\n        }
+        if (oldVersion < 4) {
+            db.execSQL("CREATE VIRTUAL TABLE IF NOT EXISTS lexicon_fts USING fts4(language, roman_key, script_text, english_meaning, tokenize=unicode61)");
+            db.execSQL("CREATE TABLE IF NOT EXISTS translation_cache (source_text TEXT NOT NULL, source_lang TEXT NOT NULL, target_lang TEXT NOT NULL, translated_text TEXT NOT NULL, created_at INTEGER NOT NULL, PRIMARY KEY(source_text, source_lang, target_lang))");
+            db.execSQL("CREATE INDEX IF NOT EXISTS translation_cache_recent_idx ON translation_cache(created_at)");
+            db.execSQL("INSERT INTO lexicon_fts(language,roman_key,script_text,english_meaning) SELECT language,roman_key,script_text,english_meaning FROM " + TABLE);
+        }
         seed(db);
     }
 
