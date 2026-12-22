@@ -170,3 +170,9 @@ A Hugging Face-hosted dataset is an online source, not a guaranteed low-latency 
 - Dataset viewer previews are not a verified full snapshot. No row is to be imported from preview snippets alone.
 - For any import, capture exact immutable dataset revision, file paths, byte size, SHA-256, row count, schema, license text, attribution, upstream source lineage and QA report. Store the batch separately until review passes.
 - Do not use the myX-Mega-Corpus or other large scraped corpora as an automatic spelling-correction authority. They may contribute frequency ranking only after cleaning and must never silently override a vetted canonical spelling.
+
+### Additional license consistency check (2026-12-22)
+- The myX Myanglish dataset card itself declares **CC BY-SA 4.0** and describes 2,121 rows as predominantly one author's typing style. This dataset-specific declaration is the one to follow for that dataset; do not replace it with a broader organization-level default license statement.
+- DatarrX's general terms page describes CC BY 4.0 as the default for many datasets but explicitly says project-specific datasets may carry different terms and instructs users to check each repository's README/LICENSE. Therefore the general terms page does not override this corpus's CC BY-SA 4.0 declaration.
+- Before shipping any derivative database/model, preserve attribution and review ShareAlike compatibility for the app's distribution model. Until that review is complete, keep the corpus as a research/evaluation source and do not bundle its rows into the app.
+- The corpus card states 2,121 rows and 477 kB at the time checked; this is metadata only, not evidence that a complete immutable snapshot has been downloaded, hashed, schema-validated, or tested locally.
