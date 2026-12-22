@@ -157,7 +157,17 @@ public class MayMiImeService extends InputMethodService {
         super.onCreate();
         activeInstance=this;
         dictionaryDb=new OfflineDictionaryDb(this);
-        myanglishDictionary=new MyanglishDictionary(this,()->handler.post(()->{if(!serviceDestroyed)refreshCandidates();}));\n        myanmarSpellChecker=new MyanmarSpellChecker(this,()->handler.post(()->{\n            if(serviceDestroyed)return;\n            for(String word:myanmarSpellChecker.getOfficialWords())if(!myanmarWords.contains(word))myanmarWords.add(0,word);\n            refreshCandidates();\n        }));
+        myanglishDictionary=new MyanglishDictionary(this,()->handler.post(()->{if(!serviceDestroyed)refreshCandidates();}));\n        myanmarSpellChecker=new MyanmarSpellChecker(this,()->handler.post(()->{
+            if(serviceDestroyed)return;
+            synchronized(myanmarWords){
+                List<String> combined=new ArrayList<>(myanmarWords);
+                combined.addAll(myanmarSpellChecker.getOfficialWords());
+                myanmarWords.clear();
+                myanmarWords.addAll(MyanmarLexiconNormalizer.normalizeAndSort(combined));
+                myanmarLoaded=!myanmarWords.isEmpty();
+            }
+            refreshCandidates();
+        }));
         paliPhrasePredictor=new PaliPhrasePredictor(this);
         keyboardPrefs=getSharedPreferences("maymi_keyboard_settings",MODE_PRIVATE);
         applyKeyboardPreferences();
@@ -1221,6 +1231,8 @@ public class MayMiImeService extends InputMethodService {
             applyMyanmarAutoCorrection(ic,value);
         }
         if(!english&&!myanglishMode&&!value.trim().isEmpty()){
+            if(!typedBuffer.isEmpty()
+                    &&MyanmarSpellChecker.normalizeAndValidate(typedBuffer+value).isEmpty())return;
             String safe=MyanmarSpellChecker.normalizeAndValidate(value);
             if(safe.isEmpty())return;
             value=safe;
@@ -1403,6 +1415,8 @@ public class MayMiImeService extends InputMethodService {
                 String normalized=OfflineDictionaryDb.normalizeMyanmarLookupKey(word);
                 if(!normalized.isEmpty())uniquePali.add(normalized);
             }
+            if(myanmarSpellChecker!=null&&myanmarSpellChecker.isLoaded())
+                loadedMyanmar.addAll(myanmarSpellChecker.getOfficialWords());
             List<String> uniqueMyanmar=MyanmarLexiconNormalizer.normalizeAndSort(loadedMyanmar);
             synchronized(paliWords){paliWords.clear();paliWords.addAll(uniquePali);}
             synchronized(myanmarWords){myanmarWords.clear();myanmarWords.addAll(uniqueMyanmar);}
