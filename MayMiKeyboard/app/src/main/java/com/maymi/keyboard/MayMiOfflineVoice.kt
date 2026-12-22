@@ -1,6 +1,8 @@
 package com.maymi.keyboard
 
 import android.content.Context
+import android.Manifest
+import android.content.pm.PackageManager
 import android.media.AudioFormat
 import android.media.AudioRecord
 import android.media.MediaRecorder
@@ -60,6 +62,8 @@ object MayMiOfflineVoice {
                 }
                 if(stopFlag.get()) return@execute
                 post{listener.onStatus("နားထောင်နေပါတယ်… ပြောပြီးရင် မိုက်ခရိုဖုန်းကို ထပ်နှိပ်ပါ။")}
+                if(context.checkSelfPermission(Manifest.permission.RECORD_AUDIO)!=PackageManager.PERMISSION_GRANTED)
+                    throw SecurityException("မိုက်ခရိုဖုန်းအသုံးပြုခွင့် မရသေးပါ။")
                 val min=AudioRecord.getMinBufferSize(RATE,AudioFormat.CHANNEL_IN_MONO,AudioFormat.ENCODING_PCM_16BIT)
                 if(min<=0) throw Exception("မိုက်ခရိုဖုန်း စတင်မရပါ။")
                 val rec=AudioRecord(MediaRecorder.AudioSource.VOICE_RECOGNITION,RATE,AudioFormat.CHANNEL_IN_MONO,AudioFormat.ENCODING_PCM_16BIT,maxOf(min,8192))
