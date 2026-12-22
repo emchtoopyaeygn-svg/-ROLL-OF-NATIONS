@@ -1,0 +1,49 @@
+name: MayMi Keyboard APK Build
+
+on:
+  push:
+    branches:
+      - feature/maymi-screen-translator
+    paths:
+      - "MayMiKeyboard/**"
+      - ".github/workflows/maymi-apk-build.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  test-and-build:
+    name: Test then assemble MayMi Keyboard APK
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - name: Check out source
+        uses: actions/checkout@v4
+
+      - name: Set up Java 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - name: Set up Gradle 8.9
+        uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: "8.9"
+
+      - name: Run unit tests
+        working-directory: MayMiKeyboard
+        run: gradle --no-daemon :app:testDebugUnitTest
+
+      - name: Assemble debug APK only after tests pass
+        working-directory: MayMiKeyboard
+        run: gradle --no-daemon :app:assembleDebug
+
+      - name: Upload APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: MayMi-Keyboard-debug
+          path: MayMiKeyboard/app/build/outputs/apk/debug/app-debug.apk
+          if-no-files-found: error
+          retention-days: 14
