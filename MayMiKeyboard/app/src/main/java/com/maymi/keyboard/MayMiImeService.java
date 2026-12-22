@@ -16,6 +16,9 @@ import android.graphics.Typeface;
 import android.graphics.drawable.GradientDrawable;
 import android.graphics.drawable.ColorDrawable;
 import android.os.Handler;
+import android.net.ConnectivityManager;
+import android.net.Network;
+import android.net.NetworkCapabilities;
 import android.os.Looper;
 import android.os.Bundle;
 import android.content.pm.PackageManager;
@@ -208,9 +211,10 @@ public class MayMiImeService extends InputMethodService {
         super.onStartInputView(info,restarting); typedBuffer=""; refreshCandidates();
     }
     @Override public void onFinishInputView(boolean finishingInput){
+        // Always detach the debounce callback before the IME view is dismissed.
+        cancelHandwritingAutoCommit();
         // Commit any recognized composing character before the keyboard is dismissed.
         if(handwriting)finishHandwritingInput();
-        else cancelHandwritingAutoCommit();
         handwritingRequestGate.invalidate();
         stopDeleteRepeat();
         stopVoiceTyping();
@@ -774,11 +778,47 @@ public class MayMiImeService extends InputMethodService {
     private void setHandwritingStatus(String message){
         if(handwritingStatus!=null)handwritingStatus.setText(message);
     }
+    private boolean hasValidatedInternetConnection(){
+        try{
+            ConnectivityManager manager=(ConnectivityManager)getSystemService(CONNECTIVITY_SERVICE);
+            if(manager==null)return false;
+            Network network=manager.getActiveNetwork();
+            if(network==null)return false;
+            NetworkCapabilities capabilities=manager.getNetworkCapabilities(network);
+            return capabilities!=null
+                    && capabilities.hasCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET)
+                    && capabilities.hasCapability(NetworkCapabilities.NET_CAPABILITY_VALIDATED);
+        }catch(SecurityException ignored){
+            return false;
+        }
+    }
+    private void activateHandwritingRecognizer(DigitalInkRecognitionModel model,String tag){
+        if(serviceDestroyed||!handwriting||!tag.equals(handwritingModelLanguage()))return;
+        try{
+            DigitalInkRecognizer next=DigitalInkRecognition.getClient(
+                    DigitalInkRecognizerOptions.builder(model).build());
+            DigitalInkRecognizer previous=handwritingRecognizer;
+            handwritingRecognizer=next;
+            handwritingRecognizerTag=tag;
+            if(previous!=null && previous!=next)previous.close();
+            setHandwritingStatus("လက်ရေးဖတ်ရန် အသင့်ဖြစ်ပါပြီ။");
+            if(handwritingCanvas!=null&&handwritingCanvas.getStrokeCount()>0){
+                recognizeHandwriting();
+                scheduleHandwritingAutoCommit();
+            }
+        }catch(Exception error){
+            if(handwritingRecognizer!=null && tag.equals(handwritingRecognizerTag)){
+                setHandwritingStatus("Model အသစ် မဖွင့်နိုင်ပါ။ ရှိပြီးသား Model နဲ့ ဆက်သုံးနေပါတယ်။");
+            }else{
+                setHandwritingStatus("လက်ရေးဖတ်စနစ် စတင်မရပါ။");
+            }
+        }
+    }
     private void ensureHandwritingRecognizer(){
-        if(!handwriting || panel==null)return;
+        if(!handwriting || panel==null || serviceDestroyed)return;
         final String tag=handwritingModelLanguage();
         if(tag.equals(handwritingDownloadTag)){
-            setHandwritingStatus("လက်ရေးမော်ဒယ် Update စစ်ဆေးနေပါတယ်…");
+            setHandwritingStatus("လက်ရေးမော်ဒယ် အခြေအနေ စစ်ဆေးနေပါတယ်…");
             return;
         }
         final DigitalInkRecognitionModel model;
@@ -786,58 +826,83 @@ public class MayMiImeService extends InputMethodService {
             DigitalInkRecognitionModelIdentifier identifier=
                     DigitalInkRecognitionModelIdentifier.fromLanguageTag(tag);
             if(identifier==null){
-                setHandwritingStatus("ဒီဘာသာစကားအတွက် မော်ဒယ်မတွေ့ပါ။");
+                setHandwritingStatus("ဒီဘာသာစကားအတွက် လက်ရေးမော်ဒယ် မတွေ့ပါ။");
                 return;
             }
             model=DigitalInkRecognitionModel.builder(identifier).build();
-        }catch(MlKitException e){
-            setHandwritingStatus("မော်ဒယ်ရွေးချယ်မှု မအောင်မြင်ပါ။");
+        }catch(MlKitException error){
+            setHandwritingStatus("လက်ရေးမော်ဒယ် ရွေးချယ်လို့ မရပါ။");
             return;
         }
 
-        // Calling download() even when the model is already installed lets
-        // RemoteModelManager fetch a newer upstream model when one is available.
-        // Keep the currently active recognizer alive until the update succeeds.
         handwritingModel=model;
         handwritingModelTag=tag;
         handwritingDownloadTag=tag;
-        boolean hasWorkingModel=tag.equals(handwritingRecognizerTag) && handwritingRecognizer!=null;
-        setHandwritingStatus(hasWorkingModel
-                ? "လက်ရေးဖတ်နိုင်ပါပြီ။ Model Update ကို နောက်ကွယ်မှာ စစ်ဆေးနေပါတယ်…"
-                : "လက်ရေးမော်ဒယ် စစ်ဆေး / ဒေါင်းလုဒ်လုပ်နေပါတယ်…");
+        final RemoteModelManager manager=RemoteModelManager.getInstance();
+        setHandwritingStatus("လက်ရေးမော်ဒယ် ရှိ/မရှိ စစ်ဆေးနေပါတယ်…");
 
-        RemoteModelManager.getInstance()
-            .download(model,new DownloadConditions.Builder().build())
-            .addOnSuccessListener(done->{
-                if(tag.equals(handwritingDownloadTag))handwritingDownloadTag="";
-                if(!handwriting || !tag.equals(handwritingModelLanguage()))return;
-                try{
-                    DigitalInkRecognizer next=DigitalInkRecognition.getClient(
-                            DigitalInkRecognizerOptions.builder(model).build());
-                    DigitalInkRecognizer previous=handwritingRecognizer;
-                    handwritingRecognizer=next;
-                    handwritingRecognizerTag=tag;
-                    if(previous!=null)previous.close();
-                    setHandwritingStatus("လက်ရေးဖတ်ရန် အသင့်ဖြစ်ပါပြီ။");
-                    if(handwritingCanvas!=null&&handwritingCanvas.getStrokeCount()>0){
-                        recognizeHandwriting();
-                        scheduleHandwritingAutoCommit();
+        // Check the local model first so an already-installed model remains usable offline.
+        manager.isModelDownloaded(model)
+            .addOnSuccessListener(downloaded->{
+                if(serviceDestroyed || !handwriting || !tag.equals(handwritingDownloadTag)
+                        || !tag.equals(handwritingModelLanguage()))return;
+                if(Boolean.TRUE.equals(downloaded)){
+                    activateHandwritingRecognizer(model,tag);
+                    if(!hasValidatedInternetConnection()){
+                        handwritingDownloadTag="";
+                        setHandwritingStatus("လက်ရေးမော်ဒယ် အသင့်ရှိပါတယ်။ အင်တာနက်မရှိလည်း ဆက်သုံးနိုင်ပါတယ်။");
+                        return;
                     }
-                }catch(Exception e){
-                    if(tag.equals(handwritingRecognizerTag) && handwritingRecognizer!=null)
-                        setHandwritingStatus("မော်ဒယ်အသစ် မဖွင့်နိုင်ပါ။ အရင် Model နဲ့ ဆက်သုံးနေပါတယ်။");
-                    else
-                        setHandwritingStatus("လက်ရေးဖတ်စနစ် စတင်မရပါ။");
+                    // Keep the working local recognizer active while checking for a model update.
+                    setHandwritingStatus("လက်ရေးဖတ်နိုင်ပါပြီ။ မော်ဒယ်အသစ် ရှိ/မရှိ စစ်ဆေးနေပါတယ်…");
+                    manager.download(model,new DownloadConditions.Builder().build())
+                        .addOnSuccessListener(done->{
+                            if(serviceDestroyed || !handwriting || !tag.equals(handwritingDownloadTag)
+                                    || !tag.equals(handwritingModelLanguage()))return;
+                            handwritingDownloadTag="";
+                            activateHandwritingRecognizer(model,tag);
+                        })
+                        .addOnFailureListener(error->{
+                            if(serviceDestroyed || !tag.equals(handwritingDownloadTag))return;
+                            handwritingDownloadTag="";
+                            if(tag.equals(handwritingRecognizerTag) && handwritingRecognizer!=null)
+                                setHandwritingStatus("Update မရသေးပါ။ ရှိပြီးသား Model နဲ့ ဆက်သုံးနိုင်ပါတယ်။");
+                            else
+                                setHandwritingStatus("Model update မရပါ။ အင်တာနက်ပြန်စစ်ပေးပါ။");
+                        });
+                    return;
                 }
+                if(!hasValidatedInternetConnection()){
+                    handwritingDownloadTag="";
+                    setHandwritingStatus("Offline model not downloaded yet—connect to internet once to download");
+                    return;
+                }
+                setHandwritingStatus("Downloading handwriting model...");
+                manager.download(model,new DownloadConditions.Builder().build())
+                    .addOnSuccessListener(done->{
+                        if(serviceDestroyed || !handwriting || !tag.equals(handwritingDownloadTag)
+                                || !tag.equals(handwritingModelLanguage()))return;
+                        handwritingDownloadTag="";
+                        activateHandwritingRecognizer(model,tag);
+                    })
+                    .addOnFailureListener(error->{
+                        if(serviceDestroyed || !tag.equals(handwritingDownloadTag))return;
+                        handwritingDownloadTag="";
+                        if(!hasValidatedInternetConnection())
+                            setHandwritingStatus("Offline model not downloaded yet—connect to internet once to download");
+                        else
+                            setHandwritingStatus("လက်ရေးမော်ဒယ် ဒေါင်းလုဒ် မအောင်မြင်ပါ။ ထပ်စမ်းကြည့်ပါ။");
+                    });
             })
             .addOnFailureListener(error->{
-                if(tag.equals(handwritingDownloadTag))handwritingDownloadTag="";
-                if(!handwriting || !tag.equals(handwritingModelLanguage()))return;
-                if(tag.equals(handwritingRecognizerTag) && handwritingRecognizer!=null){
-                    setHandwritingStatus("Update မရသေးပါ။ အရင် Model နဲ့ Offline ဆက်သုံးနိုင်ပါတယ်။");
-                }else{
-                    setHandwritingStatus("မော်ဒယ်ဒေါင်းလုဒ် မအောင်မြင်ပါ။ အင်တာနက်ချိတ်ပြီး ပြန်စမ်းပါ။");
-                }
+                if(serviceDestroyed || !tag.equals(handwritingDownloadTag))return;
+                handwritingDownloadTag="";
+                if(tag.equals(handwritingRecognizerTag) && handwritingRecognizer!=null)
+                    setHandwritingStatus("လက်ရှိ Model နဲ့ ဆက်သုံးနိုင်ပါတယ်။ Update စစ်ဆေးမှု မအောင်မြင်ပါ။");
+                else if(!hasValidatedInternetConnection())
+                    setHandwritingStatus("Offline model not downloaded yet—connect to internet once to download");
+                else
+                    setHandwritingStatus("လက်ရေးမော်ဒယ် အခြေအနေ စစ်ဆေးမရပါ။ အင်တာနက်ပြန်စစ်ပါ။");
             });
     }
     private int paliCandidateScore(String candidate){
@@ -1055,6 +1120,8 @@ public class MayMiImeService extends InputMethodService {
     }
     private void stopVoiceTyping(){voiceListening=false;MayMiOfflineVoice.stop();}
     @Override public void onDestroy(){
+        cancelHandwritingAutoCommit();
+        handwritingDownloadTag="";
         serviceDestroyed=true;
         if(activeInstance==this)activeInstance=null;
         if(keyboardPrefs!=null&&preferenceListener!=null)keyboardPrefs.unregisterOnSharedPreferenceChangeListener(preferenceListener);
