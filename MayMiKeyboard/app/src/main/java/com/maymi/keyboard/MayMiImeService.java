@@ -667,19 +667,6 @@ public class MayMiImeService extends InputMethodService {
         super.onDestroy();
     }
 
-    // Myanmar Unicode U+1031 (ေ) is stored before its base consonant.
-    // If users tap a consonant first and then the ေ key, move ေ to the
-    // correct logical position instead of committing malformed order.
-    private int lastMyanmarBaseIndex(String text){
-        for(int i=text.length();i>0;){
-            int cp=text.codePointBefore(i);
-            int start=i-Character.charCount(cp);
-            if((cp>=0x1000&&cp<=0x1021)||(cp>=0x1023&&cp<=0x102A)||
-               (cp>=0x1050&&cp<=0x1055)||(cp>=0x105A&&cp<=0x105D)) return start;
-            i=start;
-        }
-        return -1;
-    }
     // API 24 added deleteSurroundingTextInCodePoints. Keep API 23 support
     // by converting the requested code-point count to UTF-16 code units.
     @android.annotation.TargetApi(24)
@@ -710,14 +697,17 @@ public class MayMiImeService extends InputMethodService {
     private void typeText(String value){
         InputConnection ic=getCurrentInputConnection();if(ic==null)return;
         if(!english && "\u1031".equals(value) && !typedBuffer.isEmpty()){
-            int base=lastMyanmarBaseIndex(typedBuffer);
-            if(base>=0 && (base==0 || typedBuffer.codePointBefore(base)!=0x1031)){
-                String corrected=typedBuffer.substring(0,base)+"\u1031"+typedBuffer.substring(base);
+            String corrected=MyanmarTextComposer.insertPrebaseE(typedBuffer);
+            if(!corrected.equals(typedBuffer)){
                 int count=typedBuffer.codePointCount(0,typedBuffer.length());
                 deleteBeforeCodePoints(ic,count);
                 ic.commitText(corrected,1);
                 typedBuffer=corrected;
             }else{
+                ic.commitText(value,1);
+                typedBuffer+=value;
+            }
+        }else{
                 ic.commitText(value,1);
                 typedBuffer+=value;
             }
