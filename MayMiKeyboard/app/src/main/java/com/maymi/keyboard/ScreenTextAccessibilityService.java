@@ -121,7 +121,7 @@ public final class ScreenTextAccessibilityService extends AccessibilityService {
             }
             if(gameWindowId>=0){service.takeScreenshotOfWindow(gameWindowId,SCREENSHOT_EXECUTOR,screenshotCallback);return;}
         }
-        service.takeScreenshot(Display.DEFAULT_DISPLAY,SCREENSHOT_EXECUTOR,callback);
+        service.takeScreenshot(Display.DEFAULT_DISPLAY,SCREENSHOT_EXECUTOR,screenshotCallback);
     }
 
     @Override public void onServiceConnected(){
