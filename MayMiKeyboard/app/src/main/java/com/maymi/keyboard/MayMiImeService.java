@@ -870,7 +870,8 @@ public class MayMiImeService extends InputMethodService {
         dictionaryExecutor.execute(()->{
             List<OfflineDictionaryDb.Entry> entries;
             try{
-                entries=dictionaryDb.findMyanmarPrefix(prefix,"my",3);
+                String language="pali".equals(handwritingLanguage)?"pi":"my";
+                entries=dictionaryDb.findMyanmarPrefix(prefix,language,3);
             }catch(Exception ignored){
                 entries=new ArrayList<>();
             }
