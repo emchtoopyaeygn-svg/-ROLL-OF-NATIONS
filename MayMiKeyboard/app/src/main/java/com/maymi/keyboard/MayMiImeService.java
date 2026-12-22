@@ -52,7 +52,9 @@ public class MayMiImeService extends InputMethodService {
     private boolean deletePressed=false;
     private Runnable deleteRepeatTask;
     private final List<String> paliWords=new ArrayList<>();
+    private final List<String> myanmarWords=new ArrayList<>();
     private volatile boolean paliLoaded=false;
+    private volatile boolean myanmarLoaded=false;
     private OfflineDictionaryDb dictionaryDb;
     private final ExecutorService dictionaryExecutor=Executors.newSingleThreadExecutor();
     private final AtomicInteger dictionaryRequestSequence=new AtomicInteger();
@@ -775,14 +777,15 @@ public class MayMiImeService extends InputMethodService {
     private void loadPaliDictionaryAsync(){
         if(paliLoaded)return;
         new Thread(()->{
-            List<String> loaded=new ArrayList<>();
+            List<String> loadedPali=new ArrayList<>();
+            List<String> loadedMyanmar=new ArrayList<>();
             try(BufferedReader reader=new BufferedReader(new InputStreamReader(
                     getAssets().open("pali_words.jsonl"), StandardCharsets.UTF_8), 65536)){
                 String line;
                 while((line=reader.readLine())!=null){
                     try{
                         String word=new JSONObject(line).optString("pali_word","");
-                        if(!word.isEmpty())loaded.add(word);
+                        if(!word.isEmpty())loadedPali.add(word);
                     }catch(Exception ignored){}
                 }
                 // Add the MIT-licensed Myanmar word lists (nouns, verbs, adjectives, etc.).
@@ -796,7 +799,7 @@ public class MayMiImeService extends InputMethodService {
                         org.json.JSONArray words=new org.json.JSONArray(json.toString());
                         for(int i=0;i<words.length();i++){
                             String word=words.optString(i,"");
-                            if(!word.isEmpty())loaded.add(word);
+                            if(!word.isEmpty())loadedMyanmar.add(word);
                         }
                     }catch(Exception ignored){}
                 }
@@ -807,19 +810,34 @@ public class MayMiImeService extends InputMethodService {
                     String word;
                     while((word=wordReader.readLine())!=null){
                         word=word.replace("\uFEFF","").trim();
-                        if(!word.isEmpty())loaded.add(word);
+                        if(!word.isEmpty())loadedMyanmar.add(word);
                     }
                 }catch(Exception ignored){}
-                // Remove duplicates before binary-search prefix suggestions.
-                java.util.Set<String> unique=new java.util.TreeSet<>(loaded);
-                loaded.clear(); loaded.addAll(unique);
-                synchronized(paliWords){paliWords.clear();paliWords.addAll(loaded);}
-                paliLoaded=true;
+                // Keep the Pali lexicon separate from the Myanmar word lists.
+                java.util.Set<String> uniquePali=new java.util.TreeSet<>(loadedPali);
+                java.util.Set<String> uniqueMyanmar=new java.util.TreeSet<>(loadedMyanmar);
+                synchronized(paliWords){paliWords.clear();paliWords.addAll(uniquePali);}
+                synchronized(myanmarWords){myanmarWords.clear();myanmarWords.addAll(uniqueMyanmar);}
+                paliLoaded=!uniquePali.isEmpty();
+                myanmarLoaded=!uniqueMyanmar.isEmpty();
                 handler.post(this::refreshCandidates);
             }catch(Exception ignored){
                 // Keep the built-in starter Pali terms available if the optional asset is missing.
             }
         },"MayMi-Pali-Lexicon").start();
+    }
+
+    private void addPrefixMatches(List<String> lexicon,boolean loaded,String prefix,List<String> output,int limit){
+        if(!loaded||prefix==null||prefix.isEmpty())return;
+        synchronized(lexicon){
+            int index=Collections.binarySearch(lexicon,prefix);
+            if(index<0)index=-index-1;
+            while(index<lexicon.size()&&output.size()<limit){
+                String word=lexicon.get(index++);
+                if(!word.startsWith(prefix))break;
+                if(!word.equals(prefix)&&!output.contains(word))output.add(word);
+            }
+        }
     }
 
     private void refreshCandidates(){
@@ -829,21 +847,16 @@ public class MayMiImeService extends InputMethodService {
         List<String> found=new ArrayList<>();
         if(typedBuffer.isEmpty())found.addAll(Arrays.asList(COMMON));
         else{
-            // Prefix lookup in the sorted lexicon; no full scan per keystroke.
-            if(paliLoaded){
-                synchronized(paliWords){
-                    int index=Collections.binarySearch(paliWords,typedBuffer);
-                    if(index<0)index=-index-1;
-                    while(index<paliWords.size()&&found.size()<3){
-                        String word=paliWords.get(index++);
-                        if(!word.startsWith(typedBuffer))break;
-                        if(!word.equals(typedBuffer)&&!found.contains(word))found.add(word);
-                    }
+            // Search only the selected lexicon: Pali handwriting mode uses Pali;
+            // the normal Myanmar keyboard uses Myanmar words and phrases.
+            if("pali".equals(handwritingLanguage)){
+                addPrefixMatches(paliWords,paliLoaded,typedBuffer,found,3);
+            }else{
+                addPrefixMatches(myanmarWords,myanmarLoaded,typedBuffer,found,3);
+                for(String word:WORDS){
+                    if(found.size()>=3)break;
+                    if(!word.equals(typedBuffer)&&(word.startsWith(typedBuffer)||word.contains(typedBuffer))&&!found.contains(word))found.add(word);
                 }
-            }
-            for(String word:WORDS){
-                if(found.size()>=3)break;
-                if(!word.equals(typedBuffer)&&(word.startsWith(typedBuffer)||word.contains(typedBuffer))&&!found.contains(word))found.add(word);
             }
             if(found.isEmpty())found.add(typedBuffer);
         }
