@@ -55,6 +55,8 @@ public class MayMiImeService extends InputMethodService {
     private final List<String> myanmarWords=new ArrayList<>();
     private volatile boolean paliLoaded=false;
     private volatile boolean myanmarLoaded=false;
+    private volatile boolean lexiconLoadStarted=false;
+    private volatile boolean serviceDestroyed=false;
     private OfflineDictionaryDb dictionaryDb;
     private final ExecutorService dictionaryExecutor=Executors.newSingleThreadExecutor();
     private final AtomicInteger dictionaryRequestSequence=new AtomicInteger();
@@ -698,6 +700,7 @@ public class MayMiImeService extends InputMethodService {
         }
     }
     @Override public void onDestroy(){
+        serviceDestroyed=true;
         handwritingRequestGate.invalidate();
         stopDeleteRepeat();
         stopVoiceTyping();
@@ -809,60 +812,78 @@ public class MayMiImeService extends InputMethodService {
         ic.commitText(word,1);typedBuffer="";refreshCandidates();
     }
     private void loadPaliDictionaryAsync(){
-        if(paliLoaded)return;
+        synchronized(this){
+            if(lexiconLoadStarted||serviceDestroyed)return;
+            lexiconLoadStarted=true;
+        }
         new Thread(()->{
             List<String> loadedPali=new ArrayList<>();
             List<String> loadedMyanmar=new ArrayList<>();
+
+            // Load Pali independently: a missing or malformed Pali asset must
+            // never prevent the Myanmar lexicon from loading (or vice versa).
             try(BufferedReader reader=new BufferedReader(new InputStreamReader(
                     getAssets().open("pali_words.jsonl"), StandardCharsets.UTF_8), 65536)){
                 String line;
                 while((line=reader.readLine())!=null){
                     try{
-                        String word=new JSONObject(line).optString("pali_word","");
+                        String word=new JSONObject(line).optString("pali_word","").trim();
                         if(!word.isEmpty())loadedPali.add(word);
-                    }catch(Exception ignored){}
+                    }catch(Exception ignored){
+                        // Ignore an invalid record, not the other lexicon sources.
+                    }
                 }
-                // Add the MIT-licensed Myanmar word lists (nouns, verbs, adjectives, etc.).
-                String[] files={"adjectives.json","adverbs.json","conjunctions.json","nouns.json",
-                        "particles.json","postpositions.json","pronouns.json","verbs.json"};
-                for(String file:files){
-                    try(BufferedReader wordReader=new BufferedReader(new InputStreamReader(
-                            getAssets().open("myanmar_words/"+file), StandardCharsets.UTF_8))){
-                        StringBuilder json=new StringBuilder(); String part;
-                        while((part=wordReader.readLine())!=null)json.append(part);
-                        org.json.JSONArray words=new org.json.JSONArray(json.toString());
-                        for(int i=0;i<words.length();i++){
-                            String word=words.optString(i,"");
-                            if(!word.isEmpty())loadedMyanmar.add(word);
-                        }
-                    }catch(Exception ignored){}
-                }
-                // Add Kanaung word list derived from the 2003 Myanmar Spelling Book.
-                // Supplemental suggestions only; this is not the latest official edition.
+            }catch(Exception ignored){
+                // Keep the built-in Pali terms available when this optional asset is unavailable.
+            }
+
+            // Each supplemental Myanmar source is isolated so one unavailable
+            // file cannot discard valid words loaded from the other sources.
+            String[] files={"adjectives.json","adverbs.json","conjunctions.json","nouns.json",
+                    "particles.json","postpositions.json","pronouns.json","verbs.json"};
+            for(String file:files){
                 try(BufferedReader wordReader=new BufferedReader(new InputStreamReader(
-                        getAssets().open("kanaung_wordlists.list"), StandardCharsets.UTF_8), 65536)){
-                    String word;
-                    while((word=wordReader.readLine())!=null){
-                        word=word.replace("\uFEFF","").trim();
+                        getAssets().open("myanmar_words/"+file), StandardCharsets.UTF_8))){
+                    StringBuilder json=new StringBuilder(); String part;
+                    while((part=wordReader.readLine())!=null)json.append(part);
+                    org.json.JSONArray words=new org.json.JSONArray(json.toString());
+                    for(int i=0;i<words.length();i++){
+                        String word=words.optString(i,"");
                         if(!word.isEmpty())loadedMyanmar.add(word);
                     }
-                }catch(Exception ignored){}
-                // Keep the Pali lexicon separate from the Myanmar word lists.
-                java.util.Set<String> uniquePali=new java.util.TreeSet<>();
-                for(String word:loadedPali){
-                    String normalized=OfflineDictionaryDb.normalizeMyanmarLookupKey(word);
-                    if(!normalized.isEmpty())uniquePali.add(normalized);
+                }catch(Exception ignored){
+                    // Continue loading the remaining word-list files.
                 }
-                List<String> uniqueMyanmar=MyanmarLexiconNormalizer.normalizeAndSort(loadedMyanmar);
-                synchronized(paliWords){paliWords.clear();paliWords.addAll(uniquePali);}
-                synchronized(myanmarWords){myanmarWords.clear();myanmarWords.addAll(uniqueMyanmar);}
-                paliLoaded=!uniquePali.isEmpty();
-                myanmarLoaded=!uniqueMyanmar.isEmpty();
-                handler.post(this::refreshCandidates);
-            }catch(Exception ignored){
-                // Keep the built-in starter Pali terms available if the optional asset is missing.
             }
-        },"MayMi-Pali-Lexicon").start();
+
+            // Kanaung is a supplementary legacy list, not an official current
+            // spelling authority; it remains optional and separately loaded.
+            try(BufferedReader wordReader=new BufferedReader(new InputStreamReader(
+                    getAssets().open("kanaung_wordlists.list"), StandardCharsets.UTF_8), 65536)){
+                String word;
+                while((word=wordReader.readLine())!=null){
+                    word=word.replace("\\uFEFF","").trim();
+                    if(!word.isEmpty())loadedMyanmar.add(word);
+                }
+            }catch(Exception ignored){
+                // Continue with the MIT word lists already loaded.
+            }
+
+            java.util.Set<String> uniquePali=new java.util.TreeSet<>();
+            for(String word:loadedPali){
+                String normalized=OfflineDictionaryDb.normalizeMyanmarLookupKey(word);
+                if(!normalized.isEmpty())uniquePali.add(normalized);
+            }
+            List<String> uniqueMyanmar=MyanmarLexiconNormalizer.normalizeAndSort(loadedMyanmar);
+            synchronized(paliWords){paliWords.clear();paliWords.addAll(uniquePali);}
+            synchronized(myanmarWords){myanmarWords.clear();myanmarWords.addAll(uniqueMyanmar);}
+            paliLoaded=!uniquePali.isEmpty();
+            myanmarLoaded=!uniqueMyanmar.isEmpty();
+
+            if(!serviceDestroyed)handler.post(()->{
+                if(!serviceDestroyed)refreshCandidates();
+            });
+        },"MayMi-Lexicon-Loader").start();
     }
 
     private void addPrefixMatches(List<String> lexicon,boolean loaded,String prefix,List<String> output,int limit){
