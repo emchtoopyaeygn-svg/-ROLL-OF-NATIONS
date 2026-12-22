@@ -1,9 +1,5 @@
 package com.maymi.keyboard;
 
-import android.content.Context;
-import java.io.BufferedReader;
-import java.io.InputStreamReader;
-import java.nio.charset.StandardCharsets;
 import java.text.Normalizer;
 import java.util.ArrayList;
 import java.util.LinkedHashSet;
@@ -11,30 +7,20 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Set;
 
-/** Phrase continuation and virama-tolerant Pali prefix lookup. */
+/** Small in-memory fallback; the full phrase corpus is queried from indexed SQLite. */
 public final class PaliPhrasePredictor {
-    private final List<String[]> phrases=new ArrayList<>();
-    private final Set<String> vocabulary=new LinkedHashSet<>();
+    private final List<String[]> phrases = new ArrayList<>();
+    private final Set<String> vocabulary = new LinkedHashSet<>();
 
-    public PaliPhrasePredictor(Context context){
-        try(BufferedReader reader=new BufferedReader(new InputStreamReader(
-                context.getAssets().open("myanmar_words.txt"), StandardCharsets.UTF_8))){
-            String line;
-            while((line=reader.readLine())!=null){
-                String normalized=clean(line);
-                if(normalized.isEmpty())continue;
-                String[] words=normalized.split(" ");
-                for(String word:words)vocabulary.add(word);
-                if(words.length>=2)phrases.add(words);
-            }
-        }catch(Exception ignored){
-            // Optional phrase data must never prevent the keyboard from opening.
-        }
+    public PaliPhrasePredictor(android.content.Context ignored) {
+        phrases.add(new String[]{"ဗုဒ္ဓံ","သရဏံ","ဂစ္ဆာမိ"});
+        phrases.add(new String[]{"ဓမ္မံ","သရဏံ","ဂစ္ဆာမိ"});
+        phrases.add(new String[]{"သံဃံ","သရဏံ","ဂစ္ဆာမိ"});
         String[] starter={"ဗုဒ္ဓံ","ဓမ္မံ","သံဃံ","နမော","တဿ","ဘဂဝတော","အရဟတော","သမ္မာသမ္ဗုဒ္ဓဿ"};
         for(String word:starter)vocabulary.add(word);
     }
 
-    public List<String> nextWords(CharSequence beforeCursor,int limit){
+    public List<String> nextWords(CharSequence beforeCursor,int limit) {
         List<String> result=new ArrayList<>();
         if(beforeCursor==null||limit<1)return result;
         String text=clean(beforeCursor.toString());
@@ -45,8 +31,7 @@ public final class PaliPhrasePredictor {
             for(int overlap=max;overlap>=1;overlap--){
                 boolean match=true;
                 for(int i=0;i<overlap;i++){
-                    String actual=context[context.length-overlap+i];
-                    if(!actual.equals(phrase[i])){match=false;break;}
+                    if(!context[context.length-overlap+i].equals(phrase[i])){match=false;break;}
                 }
                 if(match){
                     String next=phrase[overlap];
@@ -59,30 +44,26 @@ public final class PaliPhrasePredictor {
         return result;
     }
 
-    public List<String> prefixSuggestions(String prefix,int limit){
+    public List<String> prefixSuggestions(String prefix,int limit) {
         List<String> result=new ArrayList<>();
         String query=clean(prefix);
         if(query.isEmpty()||limit<1)return result;
         String unstacked=withoutVirama(query);
         for(String word:vocabulary){
             String candidate=clean(word);
-            if(candidate.startsWith(query)||withoutVirama(candidate).startsWith(unstacked)){
-                if(!candidate.equals(query)&&!result.contains(candidate))result.add(candidate);
+            if((candidate.startsWith(query)||withoutVirama(candidate).startsWith(unstacked))
+                    &&!candidate.equals(query)&&!result.contains(candidate)){
+                result.add(candidate);
                 if(result.size()>=limit)break;
             }
         }
         return result;
     }
 
-    private static String withoutVirama(String value){
-        return value.replace("\u1039","");
-    }
+    private static String withoutVirama(String value){return value.replace("\u1039","");}
     private static String clean(String value){
         if(value==null)return "";
-        String normalized=Normalizer.normalize(value,Normalizer.Form.NFC).trim();
-        normalized=normalized.toLowerCase(Locale.ROOT)
-                .replaceAll("[၊။,;:!?]+"," ")
-                .replaceAll("\\s+"," ");
-        return normalized;
+        return Normalizer.normalize(value,Normalizer.Form.NFC).trim().toLowerCase(Locale.ROOT)
+                .replaceAll("[၊။,;:!?]+"," ").replaceAll("\\s+"," ");
     }
 }
