@@ -418,7 +418,7 @@ public class MayMiImeService extends InputMethodService {
     private int paliCandidateScore(String candidate){
         if(!paliLoaded)return 0;
         int score=0;
-        String[] words=candidate.trim().split("[\\\\s၊။]+");
+        String[] words=candidate.trim().split("[\\s၊။]+");
         synchronized(paliWords){
             for(String word:words){
                 if(!word.isEmpty() && Collections.binarySearch(paliWords,word)>=0)score++;
