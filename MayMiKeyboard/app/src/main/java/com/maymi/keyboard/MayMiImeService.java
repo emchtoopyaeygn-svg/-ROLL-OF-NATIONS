@@ -41,7 +41,7 @@ public class MayMiImeService extends InputMethodService {
     private static final String[][] MM = {
         {"ဆ","တ","န","မ","အ","၌","က","င","သ","စ"},
         {"ေ","်","ိ","္","ါ","့","ဲ","ု","ူ"},
-        {"ဖ","ထ","ခ","လ","ဗ","ည","ျ","ရ","ယ"}
+        {"ဖ","ထ","ခ","လ","ဗ","ဘ","ည","ျ","ရ","ယ"}
     };
     private static final String[][] MM_SHIFT = {
         {"ဉ","ည","ဋ","ဌ","ဍ","ဎ","ဏ","ဠ","ဿ","ဪ"},
