@@ -113,13 +113,15 @@ public final class OfflineDictionaryDb extends SQLiteOpenHelper {
 
     /** Searches only the requested language code ("my" or "pi") when supplied. */
     public Entry findRoman(String text, String language) {
+        String normalizedLanguage = normalizeLanguageCode(language);
+        if (language != null && normalizedLanguage.isEmpty()) return null;
         String normalized = normalizeKey(text);
         if (normalized.isEmpty()) return null;
-        Entry exact = queryOne("roman_key=?", new String[]{normalized}, language);
+        Entry exact = queryOne("roman_key=?", new String[]{normalized}, normalizedLanguage.isEmpty() ? null : normalizedLanguage);
         if (exact != null) return exact;
         String compact = compactKey(normalized);
         return compact.isEmpty() ? null
-                : queryOne("compact_key=?", new String[]{compact}, language);
+                : queryOne("compact_key=?", new String[]{compact}, normalizedLanguage.isEmpty() ? null : normalizedLanguage);
     }
 
     /** Searches both Myanmar and Pali starter entries for backward compatibility. */
@@ -129,9 +131,18 @@ public final class OfflineDictionaryDb extends SQLiteOpenHelper {
 
     /** Searches only the requested language code ("my" or "pi") when supplied. */
     public Entry findMyanmar(String text, String language) {
+        String normalizedLanguage = normalizeLanguageCode(language);
+        if (language != null && normalizedLanguage.isEmpty()) return null;
         String normalized = normalizeMyanmarLookupKey(text);
         if (normalized.isEmpty()) return null;
-        return queryOne("script_text=?", new String[]{normalized}, language);
+        return queryOne("script_text=?", new String[]{normalized}, normalizedLanguage.isEmpty() ? null : normalizedLanguage);
+    }
+
+    /** Accepts only supported language identifiers; null/blank means search both languages. */
+    static String normalizeLanguageCode(String language) {
+        if (language == null || language.trim().isEmpty()) return "";
+        String normalized = language.trim().toLowerCase(Locale.ROOT);
+        return ("my".equals(normalized) || "pi".equals(normalized)) ? normalized : "";
     }
 
     /** Normalizes only outer spacing and trailing sentence punctuation for exact script lookup. */
