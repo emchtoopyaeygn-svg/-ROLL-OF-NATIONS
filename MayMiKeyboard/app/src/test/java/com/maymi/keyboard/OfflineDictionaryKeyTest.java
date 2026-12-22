@@ -56,6 +56,12 @@ public class OfflineDictionaryKeyTest {
     }
 
     @Test
+    public void escapesSqlLikeMetacharactersForLiteralPrefixSearch() {
+        assertEquals("က\\%\\_\\\\", OfflineDictionaryDb.escapeLikePrefix("က%_\\"));
+        assertEquals("", OfflineDictionaryDb.escapeLikePrefix(null));
+    }
+
+    @Test
     public void nullInputProducesEmptyKey() {
         assertEquals("", OfflineDictionaryDb.normalizeKey(null));
         assertEquals("", OfflineDictionaryDb.compactKey(null));
