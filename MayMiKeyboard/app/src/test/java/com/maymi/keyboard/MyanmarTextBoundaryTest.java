@@ -12,11 +12,13 @@ public class MyanmarTextBoundaryTest {
     @Test public void deletesStackedConsonantsAsOneCluster() {
         assertEquals(3, MyanmarTextBoundary.codePointsInLastCluster("ဗုဒ္ဓ"));
         assertEquals(3, MyanmarTextBoundary.codePointsInLastCluster("ကမ္မ"));
+        assertEquals(5, MyanmarTextBoundary.codePointsInLastCluster("က္က္က"));
     }
 
     @Test public void includesPrebaseEAndKinzi() {
         assertEquals(2, MyanmarTextBoundary.codePointsInLastCluster("ေက"));
         assertEquals(4, MyanmarTextBoundary.codePointsInLastCluster("င်္က"));
+        assertEquals(6, MyanmarTextBoundary.codePointsInLastCluster("င်္က္က"));
     }
 
     @Test public void includesExtendedMyanmarMedialsAndMarks() {
@@ -28,6 +30,11 @@ public class MyanmarTextBoundaryTest {
         assertEquals(1, MyanmarTextBoundary.codePointsInLastCluster("hello"));
         assertEquals(1, MyanmarTextBoundary.codePointsInLastCluster("A😀"));
         assertEquals(1, MyanmarTextBoundary.codePointsInLastCluster("က!"));
+    }
+
+    @Test public void handlesTrailingMarksAndMarkOnlyInput() {
+        assertEquals(2, MyanmarTextBoundary.codePointsInLastCluster("က္"));
+        assertEquals(2, MyanmarTextBoundary.codePointsInLastCluster("်္"));
     }
 
     @Test public void handlesNullAndEmptyInput() {
