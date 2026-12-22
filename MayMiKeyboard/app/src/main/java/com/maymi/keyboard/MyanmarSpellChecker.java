@@ -33,8 +33,8 @@ public final class MyanmarSpellChecker {
                 while((line=reader.readLine())!=null){
                     int split=line.indexOf('=');
                     if(split<=0||split==line.length()-1)continue;
-                    String wrong=normalizeWord(line.substring(0,split));
-                    String right=normalizeWord(line.substring(split+1));
+                    String wrong=normalizeAndValidate(line.substring(0,split));
+                    String right=normalizeAndValidate(line.substring(split+1));
                     if(!wrong.isEmpty()&&!right.isEmpty())map.put(wrong,right);
                 }
             }catch(Exception ignored){}
@@ -51,7 +51,8 @@ public final class MyanmarSpellChecker {
     public boolean isLoaded(){return loaded;}
     public String correct(String word){
         if(word==null)return null;
-        String normalized=normalizeWord(word);
+        String normalized=normalizeAndValidate(word);
+        if(normalized.isEmpty())return null;
         String value=corrections.get(normalized);
         return normalized.equals(value)?null:value;
     }
