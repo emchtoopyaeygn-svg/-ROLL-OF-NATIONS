@@ -46,6 +46,7 @@ import com.google.mlkit.vision.digitalink.recognition.Ink;
 public class MayMiImeService extends InputMethodService {
     private boolean english=false, symbols=false, shift=false, paliMode=false, myanglishMode=false;
     private MyanglishDictionary myanglishDictionary;
+    private PaliPhrasePredictor paliPhrasePredictor;
     private SharedPreferences keyboardPrefs;
     private SharedPreferences.OnSharedPreferenceChangeListener preferenceListener;
     private boolean soundEnabled=true, vibrationEnabled=true, popupEnabled=true, suggestionsEnabled=true;
@@ -138,6 +139,7 @@ public class MayMiImeService extends InputMethodService {
         super.onCreate();
         dictionaryDb=new OfflineDictionaryDb(this);
         myanglishDictionary=new MyanglishDictionary(this);
+        paliPhrasePredictor=new PaliPhrasePredictor(this);
         keyboardPrefs=getSharedPreferences("maymi_keyboard_settings",MODE_PRIVATE);
         applyKeyboardPreferences();
         preferenceListener=(prefs,key)->{
@@ -1031,8 +1033,16 @@ public class MayMiImeService extends InputMethodService {
         int requestId=dictionaryRequestSequence.incrementAndGet();
         candidates.removeAllViews();
         List<String> found=new ArrayList<>();
-        // Suggestions are user-configurable and remain hidden while idle.
-        if(!suggestionsEnabled || typedBuffer.isEmpty())return;
+        // Suggestions are user-configurable. When the composing buffer is empty,
+        // continue a known Pali/Buddhist phrase from the text immediately before the cursor.
+        if(!suggestionsEnabled)return;
+        if(typedBuffer.isEmpty()){
+            InputConnection ic=getCurrentInputConnection();
+            CharSequence before=ic==null?null:ic.getTextBeforeCursor(256,0);
+            List<String> next=paliPhrasePredictor==null?new ArrayList<>():paliPhrasePredictor.nextWords(before,3);
+            if(!next.isEmpty())renderCandidateWords(next);
+            return;
+        }
         if(myanglishMode){
             List<String> phonetic=myanglishDictionary==null?new ArrayList<>():myanglishDictionary.suggestions(typedBuffer,3);
             if(phonetic.isEmpty()){
@@ -1047,6 +1057,10 @@ public class MayMiImeService extends InputMethodService {
         // Pali mode belongs to the handwriting panel and must not leak
         // into Myanmar keyboard suggestions after returning from handwriting.
         addPrefixMatches(myanmarWords,myanmarLoaded,typedBuffer,found,3);
+        if(found.size()<3&&paliPhrasePredictor!=null){
+            for(String word:paliPhrasePredictor.prefixSuggestions(typedBuffer,3-found.size()))
+                if(!found.contains(word))found.add(word);
+        }
         for(String word:WORDS){
             if(found.size()>=3)break;
             if(!word.equals(typedBuffer)&&(word.startsWith(typedBuffer)||word.contains(typedBuffer))&&!found.contains(word))found.add(word);
