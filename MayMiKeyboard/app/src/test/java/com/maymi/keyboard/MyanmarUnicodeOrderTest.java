@@ -25,7 +25,7 @@ public class MyanmarUnicodeOrderTest {
     }
 
     @Test public void preservesKinziAndStackedConsonantPrefix() {
-        String value = "င်္က္ခ";
+        String value = "သင်္က္ခ";
         assertEquals(value, MyanmarUnicodeOrder.canonicalize(value));
     }
 
