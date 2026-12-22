@@ -408,7 +408,7 @@ public class MayMiImeService extends InputMethodService {
             label.setSpan(new android.text.style.SuperscriptSpan(),start,end,android.text.Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
             v.setText(label);
             LinearLayout.LayoutParams p=new LinearLayout.LayoutParams(0,keyDp(45),1f);
-            p.setMargins(dp(1),dp(2),dp(1),dp(2));row.addView(v,p);
+            p.setMargins(dp(1),keyDp(2),dp(1),keyDp(2));row.addView(v,p);
             final String value=values[i],alternate=longPressNumbers[i];
             v.setOnClickListener(w->typeText(value));
             v.setOnLongClickListener(w->{typeText(alternate);return true;});
@@ -420,7 +420,7 @@ public class MayMiImeService extends InputMethodService {
         for(String value:MM_SHIFT[0]){
             TextView v=key(value,false,18);
             LinearLayout.LayoutParams p=new LinearLayout.LayoutParams(0,dp(45),1f);
-            p.setMargins(dp(1),dp(2),dp(1),dp(2));row.addView(v,p);
+            p.setMargins(dp(1),keyDp(2),dp(1),keyDp(2));row.addView(v,p);
             v.setOnClickListener(w->typeText(value));
             v.setOnLongClickListener(w->{showAlternates(v,value);return true;});
         }
@@ -431,7 +431,7 @@ public class MayMiImeService extends InputMethodService {
         for(String value:values){
             TextView v=key(value,false,19);
             LinearLayout.LayoutParams p=new LinearLayout.LayoutParams(0,dp(45),1f);
-            p.setMargins(dp(1),dp(2),dp(1),dp(2));row.addView(v,p);
+            p.setMargins(dp(1),keyDp(2),dp(1),keyDp(2));row.addView(v,p);
             v.setOnClickListener(w->typeText(value));
             v.setOnLongClickListener(w->{showAlternates(v,value);return true;});
         }
@@ -443,7 +443,7 @@ public class MayMiImeService extends InputMethodService {
         for(String value:values){
             TextView v=key(value,false,value.length()>2?16:19);
             LinearLayout.LayoutParams p=new LinearLayout.LayoutParams(0,dp(45),1f);
-            p.setMargins(dp(2),dp(2),dp(2),dp(2));row.addView(v,p);
+            p.setMargins(dp(2),keyDp(2),dp(2),keyDp(2));row.addView(v,p);
             v.setOnClickListener(w->typeText(value));
             v.setOnLongClickListener(w->{showAlternates(v,value);return true;});
         }
@@ -455,7 +455,7 @@ public class MayMiImeService extends InputMethodService {
         for(String value:MM[3]){
             TextView v=key(value,false,19);
             LinearLayout.LayoutParams p=new LinearLayout.LayoutParams(0,dp(45),1f);
-            p.setMargins(dp(1),dp(2),dp(1),dp(2));row.addView(v,p);
+            p.setMargins(dp(1),keyDp(2),dp(1),keyDp(2));row.addView(v,p);
             v.setOnClickListener(w->typeText(value));
             v.setOnLongClickListener(w->{showAlternates(v,value);return true;});
         }
@@ -468,7 +468,7 @@ public class MayMiImeService extends InputMethodService {
         for(String value:MM_SHIFT[3]){
             TextView v=key(value,false,19);
             LinearLayout.LayoutParams p=new LinearLayout.LayoutParams(0,dp(45),1f);
-            p.setMargins(dp(1),dp(2),dp(1),dp(2));row.addView(v,p);
+            p.setMargins(dp(1),keyDp(2),dp(1),keyDp(2));row.addView(v,p);
             v.setOnClickListener(w->typeText(value));
             v.setOnLongClickListener(w->{showAlternates(v,value);return true;});
         }
@@ -479,7 +479,7 @@ public class MayMiImeService extends InputMethodService {
         ImageView v=new ImageView(this);v.setImageResource(icon);v.setColorFilter(ink);
         v.setScaleType(ImageView.ScaleType.CENTER_INSIDE);v.setBackground(round(functionBg,dp(7)));
         LinearLayout.LayoutParams p=new LinearLayout.LayoutParams(0,dp(45),weight);
-        p.setMargins(dp(1),dp(2),dp(1),dp(2));row.addView(v,p);v.setContentDescription(description);
+        p.setMargins(dp(1),keyDp(2),dp(1),keyDp(2));row.addView(v,p);v.setContentDescription(description);
         v.setOnClickListener(w->action.run());
         if("Backspace".equals(description)){
             v.setOnTouchListener((view,event)->{
@@ -639,7 +639,7 @@ public class MayMiImeService extends InputMethodService {
         for(String value:keys){
             TextView v=key(value,false,english?17:19);
             LinearLayout.LayoutParams p=new LinearLayout.LayoutParams(0,dp(45),1);
-            p.setMargins(dp(2),dp(3),dp(2),dp(3)); row.addView(v,p);
+            p.setMargins(dp(2),keyDp(3),dp(2),keyDp(3)); row.addView(v,p);
             v.setOnClickListener(w->{
                 String out=value;
                 if(english&&shift&&out.length()==1)out=out.toUpperCase();
@@ -832,7 +832,7 @@ public class MayMiImeService extends InputMethodService {
                 final String syllable=PALI[j];
                 TextView item=key(syllable,false,syllable.length()>3?13:17);
                 LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(0,dp(42),1);
-                lp.setMargins(dp(2),dp(2),dp(2),dp(2));
+                lp.setMargins(dp(2),keyDp(2),dp(2),keyDp(2));
                 row.addView(item,lp);
                 item.setOnClickListener(v->typeText(syllable));
             }
@@ -884,7 +884,7 @@ public class MayMiImeService extends InputMethodService {
         TextView pali=handwritingModeButton("ပါဠိ","pali".equals(current),()->setHandwritingLanguage("pali"));
         for(TextView v:new TextView[]{mm,en,pali}){
             LinearLayout.LayoutParams p=new LinearLayout.LayoutParams(0,dp(37),1);
-            p.setMargins(dp(3),dp(2),dp(3),dp(2));modes.addView(v,p);
+            p.setMargins(dp(3),keyDp(2),dp(3),keyDp(2));modes.addView(v,p);
         }
         panel.addView(modes,new LinearLayout.LayoutParams(-1,dp(42)));
 
@@ -924,7 +924,7 @@ public class MayMiImeService extends InputMethodService {
             scheduleHandwritingAutoCommit();
         });
         LinearLayout.LayoutParams canvasParams=new LinearLayout.LayoutParams(-1,0,1);
-        canvasParams.setMargins(dp(2),dp(3),dp(2),dp(3));
+        canvasParams.setMargins(dp(2),keyDp(3),dp(2),keyDp(3));
         panel.addView(handwritingCanvas,canvasParams);
 
         LinearLayout actions=new LinearLayout(this);
@@ -1863,7 +1863,7 @@ public class MayMiImeService extends InputMethodService {
             int surface=primary?(bg==Color.rgb(209,211,217)?Color.rgb(88,101,164):Color.rgb(68,74,105)):functionBg;
             t.setBackground(round(surface,dp(8)));
             LinearLayout.LayoutParams p=new LinearLayout.LayoutParams(0,dp(31),1);
-            p.setMargins(dp(2),dp(2),dp(2),dp(2));candidates.addView(t,p);
+            p.setMargins(dp(2),keyDp(2),dp(2),keyDp(2));candidates.addView(t,p);
             t.setOnClickListener(v->chooseCandidate(word));
         }
     }
