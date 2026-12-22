@@ -461,7 +461,7 @@ public class MayMiImeService extends InputMethodService {
                         words.add(value);
                 }
                 if("pali".equals(handwritingLanguage) && words.size()>1){
-                    words.sort((a,b)->Integer.compare(paliCandidateScore(b),paliCandidateScore(a)));
+                    java.util.Collections.sort(words,(a,b)->Integer.compare(paliCandidateScore(b),paliCandidateScore(a)));
                 }
                 showHandwritingCandidates(words);
             })
@@ -637,6 +637,29 @@ public class MayMiImeService extends InputMethodService {
         }
         return -1;
     }
+    // API 24 added deleteSurroundingTextInCodePoints. Keep API 23 support
+    // by converting the requested code-point count to UTF-16 code units.
+    private void deleteBeforeCodePoints(InputConnection ic,int codePointCount){
+        if(codePointCount<=0)return;
+        if(android.os.Build.VERSION.SDK_INT>=24){
+            ic.deleteSurroundingTextInCodePoints(codePointCount,0);
+            return;
+        }
+        CharSequence before=ic.getTextBeforeCursor(codePointCount*2,0);
+        int utf16Length=codePointCount;
+        if(before!=null){
+            int available=Character.codePointCount(before,0,before.length());
+            int take=Math.min(codePointCount,available);
+            utf16Length=0;
+            int index=before.length();
+            for(int i=0;i<take;i++){
+                int cp=Character.codePointBefore(before,index);
+                index-=Character.charCount(cp);
+            }
+            utf16Length=before.length()-index;
+        }
+        ic.deleteSurroundingText(utf16Length,0);
+    }
     private void typeText(String value){
         InputConnection ic=getCurrentInputConnection();if(ic==null)return;
         if(!english && "\u1031".equals(value) && !typedBuffer.isEmpty()){
@@ -644,7 +667,7 @@ public class MayMiImeService extends InputMethodService {
             if(base>=0 && (base==0 || typedBuffer.codePointBefore(base)!=0x1031)){
                 String corrected=typedBuffer.substring(0,base)+"\u1031"+typedBuffer.substring(base);
                 int count=typedBuffer.codePointCount(0,typedBuffer.length());
-                ic.deleteSurroundingTextInCodePoints(count,0);
+                deleteBeforeCodePoints(ic,count);
                 ic.commitText(corrected,1);
                 typedBuffer=corrected;
             }else{
@@ -662,7 +685,7 @@ public class MayMiImeService extends InputMethodService {
     private void finishWith(String value){typeText(value);}
     private void backspace(){
         InputConnection ic=getCurrentInputConnection();if(ic==null)return;
-        ic.deleteSurroundingTextInCodePoints(1,0);
+        deleteBeforeCodePoints(ic,1);
         if(!typedBuffer.isEmpty()){
             int end=typedBuffer.offsetByCodePoints(typedBuffer.length(),-1);
             typedBuffer=typedBuffer.substring(0,end);
