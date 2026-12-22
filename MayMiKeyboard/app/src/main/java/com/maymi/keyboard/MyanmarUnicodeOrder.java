@@ -114,7 +114,8 @@ public final class MyanmarUnicodeOrder {
 
     private static boolean isCombiningMark(int cp) {
         return (cp >= 0x102B && cp <= 0x1032)
-                || (cp >= 0x1036 && cp <= 0x103E);
+                || (cp >= 0x1036 && cp <= 0x1038)
+                || (cp >= 0x103A && cp <= 0x103E);
     }
 
     private static boolean isBase(int cp) {
