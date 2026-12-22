@@ -30,4 +30,8 @@ jobs:
           gradle-version: '8.9'
       - name: Compile Java/resources and run Android Lint only (no APK)
         working-directory: MayMiKeyboard
-        run: gradle --no-daemon :app:compileDebugJavaWithJavac :app:lintDebug
+        run: |
+          if ! gradle --no-daemon :app:compileDebugJavaWithJavac :app:lintDebug; then
+            cat app/build/intermediates/lint_intermediate_text_report/debug/lintReportDebug/lint-results-debug.txt || true
+            exit 1
+          fi
