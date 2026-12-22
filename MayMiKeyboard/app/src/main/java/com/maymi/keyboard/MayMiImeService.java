@@ -1415,6 +1415,8 @@ public class MayMiImeService extends InputMethodService {
         String original=MyanmarSpellChecker.normalizeWord(typedBuffer);
         String corrected=myanmarSpellChecker.correct(original);
         if(corrected==null||corrected.equals(original))return;
+        corrected=MyanmarSpellChecker.normalizeAndValidate(corrected);
+        if(corrected.isEmpty())return;
         CharSequence before=ic.getTextBeforeCursor(128,0);
         if(!MyanmarCandidateReplacement.matchesTypedSuffix(before,typedBuffer))return;
         deleteBeforeCodePoints(ic,typedBuffer.codePointCount(0,typedBuffer.length()));
@@ -1483,6 +1485,10 @@ public class MayMiImeService extends InputMethodService {
     }
     private void chooseCandidate(String word){
         InputConnection ic=getCurrentInputConnection();if(ic==null)return;
+        if(!english&&!myanglishMode){
+            word=MyanmarSpellChecker.normalizeAndValidate(word);
+            if(word.isEmpty())return;
+        }
         if(myanglishMode){ic.commitText(word,1);typedBuffer="";refreshCandidates();return;}
         if(!typedBuffer.isEmpty()){
             CharSequence before=ic.getTextBeforeCursor(96,0);
