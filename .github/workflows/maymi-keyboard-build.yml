@@ -4,6 +4,7 @@ on:
   push:
     branches:
       - feature/maymi-handwriting
+      - feature/maymi-screen-translator
     paths:
       - "MayMiKeyboard/**"
       - ".github/workflows/maymi-keyboard-build.yml"
