@@ -220,20 +220,45 @@ public class MayMiImeService extends InputMethodService {
         if(key.equals("မ"))return new String[]{"မ","ပ","ဖ","ဗ","ဘ"};
         return new String[]{key};
     }
+    private void addPaliSection(LinearLayout container,String heading,int from,int to){
+        TextView title=new TextView(this);
+        title.setText(heading);title.setTextColor(accent);title.setTextSize(12);
+        title.setTypeface(Typeface.DEFAULT_BOLD);title.setPadding(dp(5),dp(7),dp(5),dp(4));
+        container.addView(title,new LinearLayout.LayoutParams(-1,dp(27)));
+        int columns=4;
+        for(int i=from;i<to;i+=columns){
+            LinearLayout row=new LinearLayout(this);row.setGravity(Gravity.CENTER);
+            for(int j=i;j<Math.min(i+columns,to);j++){
+                final String syllable=PALI[j];
+                TextView key=key(syllable,false,18);
+                LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(0,dp(39),1);
+                lp.setMargins(dp(3),dp(3),dp(3),dp(3));row.addView(key,lp);
+                key.setOnClickListener(v->{
+                    typeText(syllable);
+                    if(alternatePopup!=null){alternatePopup.dismiss();alternatePopup=null;}
+                });
+            }
+            container.addView(row,new LinearLayout.LayoutParams(-1,dp(45)));
+        }
+    }
     private void showPaliPanel(){
         if(alternatePopup!=null)alternatePopup.dismiss();
-        LinearLayout choices=new LinearLayout(this);choices.setPadding(dp(5),dp(5),dp(5),dp(5));
-        choices.setBackground(round(functionBg,dp(12)));
-        for(String s:PALI){
-            TextView t=new TextView(this);t.setText(s);t.setTextSize(17);t.setTextColor(Color.WHITE);
-            t.setGravity(Gravity.CENTER);t.setPadding(dp(7),dp(7),dp(7),dp(7));choices.addView(t);
-            t.setOnClickListener(v->{typeText(s);alternatePopup.dismiss();alternatePopup=null;});
-        }
-        HorizontalScrollView scroll=new HorizontalScrollView(this);scroll.setHorizontalScrollBarEnabled(false);scroll.addView(choices);
-        alternatePopup=new PopupWindow(scroll,dp(310),dp(76),true);
+        LinearLayout content=new LinearLayout(this);content.setOrientation(LinearLayout.VERTICAL);
+        content.setPadding(dp(7),dp(5),dp(7),dp(7));
+        content.setBackground(round(bg,dp(14)));
+        TextView heading=new TextView(this);heading.setText("ပါဠ်ဆင့် စာလုံးများ");
+        heading.setTextColor(ink);heading.setTextSize(15);heading.setTypeface(Typeface.DEFAULT_BOLD);
+        heading.setGravity(Gravity.CENTER_VERTICAL);heading.setPadding(dp(5),dp(3),dp(5),dp(5));
+        content.addView(heading,new LinearLayout.LayoutParams(-1,dp(31)));
+        // Separate the virama starters from ready-made stacked consonants.
+        addPaliSection(content,"အဆင့်ဆင့် ရိုက်ရန် (္)",0,18);
+        addPaliSection(content,"အသင့်သုံး ပါဠ်ဆင့်တွဲများ",18,PALI.length);
+        android.widget.ScrollView scroll=new android.widget.ScrollView(this);
+        scroll.setFillViewport(false);scroll.setVerticalScrollBarEnabled(false);scroll.addView(content);
+        alternatePopup=new PopupWindow(scroll,dp(318),dp(250),true);
         alternatePopup.setBackgroundDrawable(new ColorDrawable(Color.TRANSPARENT));
-        alternatePopup.setElevation(dp(9));alternatePopup.setOutsideTouchable(true);
-        try{alternatePopup.showAtLocation(panel,Gravity.BOTTOM|Gravity.CENTER_HORIZONTAL,0,dp(90));}
+        alternatePopup.setElevation(dp(10));alternatePopup.setOutsideTouchable(true);
+        try{alternatePopup.showAtLocation(panel,Gravity.BOTTOM|Gravity.CENTER_HORIZONTAL,0,dp(86));}
         catch(Exception ignored){}
     }
     // Myanmar Unicode U+1031 (ေ) is stored before its base consonant.
