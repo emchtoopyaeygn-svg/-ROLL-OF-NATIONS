@@ -63,16 +63,21 @@ public class MayMiImeLayoutTest {
         float capRatio = widthDp > heightDp ? 0.48f : 0.36f;
         int allowedHeight = Math.round(heightLimit * capRatio) + Math.round(2 * density);
         android.content.res.Configuration config = RuntimeEnvironment.getApplication().getResources().getConfiguration();
+        // InputMethodService's FrameLayout host may occupy the full available IME viewport.
+        // The actual keyboard is the WRAP_CONTENT panel centered inside that host.
+        View keyboardPanel = root instanceof ViewGroup && ((ViewGroup) root).getChildCount() > 0
+                ? ((ViewGroup) root).getChildAt(0) : root;
         System.out.println("LAYOUT_DIAG screen=" + widthDp + "x" + heightDp + " density=" + density
                 + " config=" + config.screenWidthDp + "x" + config.screenHeightDp + " orientation=" + config.orientation
-                + " measured=" + root.getMeasuredWidth() + "x" + root.getMeasuredHeight()
+                + " host=" + root.getMeasuredWidth() + "x" + root.getMeasuredHeight()
+                + " panel=" + keyboardPanel.getMeasuredWidth() + "x" + keyboardPanel.getMeasuredHeight()
                 + " allowed=" + allowedHeight + "px");
-        assertTrue("keyboard height " + root.getMeasuredHeight() + "px exceeds cap " + allowedHeight
+        assertTrue("keyboard panel height " + keyboardPanel.getMeasuredHeight() + "px exceeds cap " + allowedHeight
                         + "px (screen=" + widthDp + "x" + heightDp + "dp, density=" + density
-                        + ", measured=" + root.getMeasuredWidth() + "x" + root.getMeasuredHeight() + "px)",
-                root.getMeasuredHeight() <= allowedHeight);
-        assertTreeHasUsableBounds(root);
-        assertNoSiblingOverlap(root);
+                        + ", panel=" + keyboardPanel.getMeasuredWidth() + "x" + keyboardPanel.getMeasuredHeight() + "px)",
+                keyboardPanel.getMeasuredHeight() <= allowedHeight);
+        assertTreeHasUsableBounds(keyboardPanel);
+        assertNoSiblingOverlap(keyboardPanel);
     }
 
     private void assertTreeHasUsableBounds(View view) {
