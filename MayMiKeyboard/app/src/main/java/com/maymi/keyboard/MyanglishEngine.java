@@ -159,31 +159,50 @@ public final class MyanglishEngine {
     }
 
     /**
-     * Splits a fully concatenated Myanglish string only when every character
-     * belongs to an unambiguous known phrase. Longest match wins; unknown or
-     * ambiguous fragments are rejected instead of guessed.
+     * Finds a complete segmentation of a concatenated input. Greedy longest-match
+     * can reject valid text when its first choice blocks a later phrase, so use
+     * bounded dynamic programming. Ambiguous complete readings are rejected.
      */
     private static List<Entry> segmentCompact(String value) {
-        List<Entry> parts = new ArrayList<>();
-        int index = 0;
-        while (index < value.length()) {
-            Entry match = null;
-            int matchedLength = 0;
+        @SuppressWarnings("unchecked")
+        List<List<Entry>>[] paths = new List[value.length() + 1];
+        for (int i = 0; i <= value.length(); i++) paths[i] = new ArrayList<>();
+        paths[value.length()].add(new ArrayList<Entry>());
+
+        for (int index = value.length() - 1; index >= 0; index--) {
             int max = Math.min(MAX_COMPACT_LENGTH, value.length() - index);
-            for (int length = max; length >= 1; length--) {
-                String candidate = value.substring(index, index + length);
-                Entry found = COMPACT_TO_ENTRY.get(candidate);
-                if (found != null) {
-                    match = found;
-                    matchedLength = length;
-                    break;
+            for (int length = 1; length <= max; length++) {
+                Entry found = COMPACT_TO_ENTRY.get(value.substring(index, index + length));
+                if (found == null || paths[index + length].isEmpty()) continue;
+                for (List<Entry> suffix : paths[index + length]) {
+                    List<Entry> candidate = new ArrayList<>();
+                    candidate.add(found);
+                    candidate.addAll(suffix);
+                    String signature = segmentationSignature(candidate);
+                    boolean duplicate = false;
+                    for (List<Entry> existing : paths[index]) {
+                        if (segmentationSignature(existing).equals(signature)) {
+                            duplicate = true;
+                            break;
+                        }
+                    }
+                    if (!duplicate) paths[index].add(candidate);
+                    if (paths[index].size() > 1) break;
                 }
+                if (paths[index].size() > 1) break;
             }
-            if (match == null || matchedLength == 0) return null;
-            parts.add(match);
-            index += matchedLength;
         }
-        return parts.isEmpty() ? null : parts;
+        return paths[0].size() == 1 && !paths[0].get(0).isEmpty()
+                ? paths[0].get(0) : null;
+    }
+
+    private static String segmentationSignature(List<Entry> entries) {
+        StringBuilder signature = new StringBuilder();
+        for (Entry entry : entries) {
+            signature.append(entry.myanmar).append('\u0001')
+                    .append(entry.english).append('\u0002');
+        }
+        return signature.toString();
     }
 
     private static String join(String[] words, int start, int count) {
