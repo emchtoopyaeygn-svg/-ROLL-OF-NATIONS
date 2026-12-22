@@ -17,7 +17,7 @@ import java.util.Locale;
  */
 public final class OfflineDictionaryDb extends SQLiteOpenHelper {
     private static final String DB_NAME = "maymi_lexicon.db";
-    private static final int DB_VERSION = 2;
+    private static final int DB_VERSION = 3;
     public static final String STARTER_LICENSE_STATUS = "PENDING_REVIEW_NOT_FOR_REDISTRIBUTION";
     private static final String TABLE = "lexicon";
 
@@ -54,11 +54,49 @@ public final class OfflineDictionaryDb extends SQLiteOpenHelper {
                     normalizeKey("buddham saranam gacchami"), normalizeKey("dhammam saranam gacchami"),
                     normalizeKey("sangham saranam gacchami"), normalizeKey("namo tassa bhagavato arahato samma sambuddhassa")});
         }
+        if (oldVersion < 3) db.execSQL("CREATE INDEX IF NOT EXISTS lexicon_english_idx ON " + TABLE + "(english_meaning)");
         seed(db);
     }
 
     private void seed(SQLiteDatabase db) {
         String[][] rows = {
+            {"en","hello","မင်္ဂလာပါ","မင်္ဂလာပါ"},
+            {"en","hi","မင်္ဂလာပါ","မင်္ဂလာပါ"},
+            {"en","good morning","မင်္ဂလာနံနက်ခင်းပါ","မင်္ဂလာနံနက်ခင်းပါ"},
+            {"en","good evening","မင်္ဂလာညနေခင်းပါ","မင်္ဂလာညနေခင်းပါ"},
+            {"en","good night","ကောင်းသောညပါ","ကောင်းသောညပါ"},
+            {"en","thank you","ကျေးဇူးတင်ပါတယ်","ကျေးဇူးတင်ပါတယ်"},
+            {"en","thanks","ကျေးဇူးပါ","ကျေးဇူးပါ"},
+            {"en","sorry","တောင်းပန်ပါတယ်","တောင်းပန်ပါတယ်"},
+            {"en","please","ကျေးဇူးပြု၍","ကျေးဇူးပြု၍"},
+            {"en","yes","ဟုတ်ကဲ့","ဟုတ်ကဲ့"},
+            {"en","no","မဟုတ်ဘူး","မဟုတ်ဘူး"},
+            {"en","how are you","နေကောင်းလား","နေကောင်းလား"},
+            {"en","i am fine","ကျွန်တော် နေကောင်းပါတယ်","ကျွန်တော် နေကောင်းပါတယ်"},
+            {"en","what are you doing","ဘာလုပ်နေလဲ","ဘာလုပ်နေလဲ"},
+            {"en","where are you","ဘယ်မှာလဲ","ဘယ်မှာလဲ"},
+            {"en","i don't know","မသိဘူး","မသိဘူး"},
+            {"en","i understand","နားလည်ပါတယ်","နားလည်ပါတယ်"},
+            {"en","i love you","ချစ်တယ်","ချစ်တယ်"},
+            {"en","wait","စောင့်ပါ","စောင့်ပါ"},
+            {"en","wait for me","ငါ့ကိုစောင့်ပါ","ငါ့ကိုစောင့်ပါ"},
+            {"en","let's go","သွားကြရအောင်","သွားကြရအောင်"},
+            {"en","help me","ကျွန်တော့်ကို ကူညီပါ","ကျွန်တော့်ကို ကူညီပါ"},
+            {"en","attack","တိုက်ခိုက်ပါ","တိုက်ခိုက်ပါ"},
+            {"en","stop","ရပ်ပါ","ရပ်ပါ"},
+            {"en","good","ကောင်းတယ်","ကောင်းတယ်"},
+            {"en","bad","မကောင်းဘူး","မကောင်းဘူး"},
+            {"en","love","ချစ်ခြင်း","ချစ်ခြင်း"},
+            {"en","family","မိသားစု","မိသားစု"},
+            {"en","friend","သူငယ်ချင်း","သူငယ်ချင်း"},
+            {"en","water","ရေ","ရေ"},
+            {"en","food","အစားအစာ","အစားအစာ"},
+            {"en","today","ဒီနေ့","ဒီနေ့"},
+            {"en","tomorrow","မနက်ဖြန်","မနက်ဖြန်"},
+            {"en","yesterday","မနေ့က","မနေ့က"},
+            {"en","buddha","ဗုဒ္ဓ","ဗုဒ္ဓ"},
+            {"en","dhamma","ဓမ္မ","ဓမ္မ"},
+            {"en","sangha","သံဃာ","သံဃာ"},
             {"my","mingalarpar","မင်္ဂလာပါ","Hello."},
             {"my","mingalaba","မင်္ဂလာပါ","Hello."},
             {"my","nay kaung lar","နေကောင်းလား","How are you?"},
@@ -128,6 +166,24 @@ public final class OfflineDictionaryDb extends SQLiteOpenHelper {
                 : queryOne("compact_key=?", new String[]{compact}, normalizedLanguage.isEmpty() ? null : normalizedLanguage);
     }
 
+    /** Looks up a built-in English phrase and returns its Myanmar script translation. */
+    public Entry findEnglish(String text) {
+        String normalized = normalizeKey(text);
+        if (normalized.isEmpty()) return null;
+        Entry exact = queryOne("roman_key=?", new String[]{normalized}, "en");
+        if (exact != null) return exact;
+        String compact = compactKey(normalized);
+        return compact.isEmpty() ? null
+                : queryOne("compact_key=?", new String[]{compact}, "en");
+    }
+
+    /** Looks up a Myanmar phrase and returns its built-in English meaning. */
+    public Entry findMyanmarTranslation(String text) {
+        String normalized = normalizeMyanmarLookupKey(text);
+        if (normalized.isEmpty()) return null;
+        return queryOne("script_text=?", new String[]{normalized}, "my");
+    }
+
     /** Searches both Myanmar and Pali starter entries for backward compatibility. */
     public Entry findMyanmar(String text) {
         return findMyanmar(text, null);
@@ -182,7 +238,7 @@ public final class OfflineDictionaryDb extends SQLiteOpenHelper {
     static String normalizeLanguageCode(String language) {
         if (language == null || language.trim().isEmpty()) return "";
         String normalized = language.trim().toLowerCase(Locale.ROOT);
-        return ("my".equals(normalized) || "pi".equals(normalized)) ? normalized : "";
+        return ("my".equals(normalized) || "pi".equals(normalized) || "en".equals(normalized)) ? normalized : "";
     }
 
     /** Normalizes only outer spacing and trailing sentence punctuation for exact script lookup. */
