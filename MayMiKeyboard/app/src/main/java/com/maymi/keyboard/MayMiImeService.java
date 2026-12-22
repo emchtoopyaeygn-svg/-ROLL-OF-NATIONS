@@ -157,7 +157,7 @@ public class MayMiImeService extends InputMethodService {
         super.onCreate();
         activeInstance=this;
         dictionaryDb=new OfflineDictionaryDb(this);
-        myanglishDictionary=new MyanglishDictionary(this);
+        myanglishDictionary=new MyanglishDictionary(this,()->handler.post(()->{if(!serviceDestroyed)refreshCandidates();}));
         paliPhrasePredictor=new PaliPhrasePredictor(this);
         keyboardPrefs=getSharedPreferences("maymi_keyboard_settings",MODE_PRIVATE);
         applyKeyboardPreferences();
