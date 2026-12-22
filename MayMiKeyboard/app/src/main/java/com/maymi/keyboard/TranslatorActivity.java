@@ -45,10 +45,11 @@ public class TranslatorActivity extends Activity {
     private Button direction;
     private boolean myanmarToEnglish = true;
     private boolean busy = false;
+    private boolean pendingQuickReplyInsert = false;
     private OfflineDictionaryDb translationDb;
     private static final OkHttpClient HTTP = new OkHttpClient.Builder()
             .connectTimeout(8, TimeUnit.SECONDS).readTimeout(12, TimeUnit.SECONDS)
-            .callTimeout(15, TimeUnit.SECONDS).build();\n    private static final OkHttpClient HTTP = new OkHttpClient.Builder()\n            .connectTimeout(8, TimeUnit.SECONDS).readTimeout(12, TimeUnit.SECONDS)\n            .callTimeout(15, TimeUnit.SECONDS).build();
+            .callTimeout(15, TimeUnit.SECONDS).build();
 
     private int dp(float value) {
         return Math.round(value * getResources().getDisplayMetrics().density);
@@ -139,6 +140,10 @@ public class TranslatorActivity extends Activity {
         LinearLayout.LayoutParams screenshotParams = new LinearLayout.LayoutParams(0,dp(48),1.25f);
         screenshotParams.leftMargin = dp(8);
         actions.addView(screenshot,screenshotParams);
+        Button scanGame=button("Scan Game Chat");
+        scanGame.setOnClickListener(v->scanGameChat());
+        LinearLayout.LayoutParams scanParams=new LinearLayout.LayoutParams(0,dp(48),1.15f);
+        scanParams.leftMargin=dp(8);actions.addView(scanGame,scanParams);
         Button readScreen=button("Read Screen Text");
         readScreen.setOnClickListener(v->readScreenText());
         LinearLayout.LayoutParams readerParams=new LinearLayout.LayoutParams(0,dp(48),1.15f);
@@ -184,6 +189,30 @@ public class TranslatorActivity extends Activity {
         outputParams.topMargin = dp(6);
         root.addView(output,outputParams);
 
+        TextView replyLabel=new TextView(this);
+        replyLabel.setText("Quick Reply  •  မြန်မာ → English");
+        replyLabel.setTextColor(Color.rgb(171,181,255));replyLabel.setTextSize(14);
+        LinearLayout.LayoutParams replyLabelParams=matchWrap();replyLabelParams.topMargin=dp(14);
+        root.addView(replyLabel,replyLabelParams);
+        EditText quickReply=new EditText(this);
+        quickReply.setTextColor(Color.WHITE);quickReply.setHintTextColor(Color.rgb(145,153,169));
+        quickReply.setHint("မြန်မာလို ပြန်စာရေးပါ…");quickReply.setMinLines(2);
+        quickReply.setGravity(Gravity.TOP|Gravity.START);quickReply.setPadding(dp(12),dp(10),dp(12),dp(10));
+        quickReply.setBackground(round(Color.rgb(43,48,59)));
+        LinearLayout.LayoutParams quickReplyParams=matchWrap();quickReplyParams.topMargin=dp(6);
+        root.addView(quickReply,quickReplyParams);
+        Button translateReply=button("Reply ကို English ပြန်ပြီး Insert လုပ်ရန်");
+        translateReply.setOnClickListener(v->{
+            String reply=quickReply.getText().toString().trim();
+            if(reply.isEmpty()){status.setText("ပြန်စာကို မြန်မာလို အရင်ရေးပါ။");return;}
+            String previous=input.getText().toString();boolean previousDirection=myanmarToEnglish;
+            input.setText(reply);myanmarToEnglish=true;translateText();
+            // The translated result is inserted after the async translation completes.
+            pendingQuickReplyInsert=true;
+        });
+        LinearLayout.LayoutParams translateReplyParams=matchWrap();translateReplyParams.topMargin=dp(6);
+        root.addView(translateReply,translateReplyParams);
+
         Button copy = button("ရလဒ်ကို ကူးယူရန်");
         copy.setOnClickListener(v -> {
             String value = output.getText().toString();
@@ -213,6 +242,40 @@ public class TranslatorActivity extends Activity {
         privacy.setPadding(0,dp(14),0,0);
         root.addView(privacy);
         setContentView(scroll);
+    }
+
+    private void scanGameChat(){
+        if(android.os.Build.VERSION.SDK_INT<30){status.setText("ဂိမ်းမျက်နှာပြင်ကို တိုက်ရိုက်ဖတ်ရန် Android 11 နှင့်အထက် လိုအပ်ပါတယ်။ Screenshot ရွေးပြီး OCR ဖတ်နိုင်ပါတယ်။");return;}
+        if(!ScreenTextAccessibilityService.isEnabled(this)){
+            status.setText("Game Chat ဖတ်ရန် MayMi Screen Reader Accessibility ကို ဖွင့်ပေးပါ။");
+            startActivity(new Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS));return;
+        }
+        status.setText("ဂိမ်းမျက်နှာပြင်ကို ဖမ်းယူပြီး စာသားရှာနေပါတယ်…");
+        ScreenTextAccessibilityService.captureScreen(new ScreenTextAccessibilityService.CaptureCallback(){
+            @Override public void onCaptured(android.graphics.Bitmap bitmap){runOnUiThread(()->runGameOcr(bitmap));}
+            @Override public void onError(int errorCode){runOnUiThread(()->status.setText("မျက်နှာပြင်ဖမ်းမရပါ။ ဂိမ်းကို ပြန်ဖွင့်ပြီး ထပ်စမ်းပါ။ (code "+errorCode+")"));}
+        });
+    }
+
+    private void runGameOcr(android.graphics.Bitmap bitmap){
+        if(bitmap==null){status.setText("Screenshot မရရှိပါ။");return;}
+        status.setText("ML Kit က ဂိမ်း Chat စာသားတွေကို ဖတ်နေပါတယ်…");
+        TextRecognizer recognizer=TextRecognition.getClient(TextRecognizerOptions.DEFAULT_OPTIONS);
+        recognizer.process(InputImage.fromBitmap(bitmap,0)).addOnSuccessListener(result->{
+            StringBuilder lines=new StringBuilder();
+            for(com.google.mlkit.vision.text.Text.TextBlock block:result.getTextBlocks()){
+                for(com.google.mlkit.vision.text.Text.Line line:block.getLines()){
+                    String value=line.getText().trim();
+                    if(value.matches("(?s).*\\p{IsLatin}.*") && value.length()>1){
+                        if(lines.length()>0)lines.append("\\n");lines.append(value);
+                    }
+                }
+            }
+            if(lines.length()==0){status.setText("ဂိမ်းထဲမှာ ဖတ်လို့ရတဲ့ English စာ မတွေ့ပါ။ Chat ကို ဖွင့်ပြီး စာတွေမြင်ရချိန် Scan ထပ်လုပ်ပါ။");return;}
+            String captured=lines.toString();input.setText(captured);setDirectionForText(captured);
+            status.setText("Game Chat စာ "+result.getTextBlocks().size()+" block ဖတ်ပြီး ဘာသာပြန်နေပါတယ်…");
+            translateText();
+        }).addOnFailureListener(error->status.setText("ML Kit OCR မအောင်မြင်ပါ။")).addOnCompleteListener(task->{recognizer.close();bitmap.recycle();});
     }
 
     private void readScreenText(){
@@ -351,7 +414,7 @@ public class TranslatorActivity extends Activity {
             status.setText("တစ်ကြိမ်လျှင် စာလုံး ၄၅၀ အထိသာ ပို့နိုင်ပါတယ်။");
             return;
         }
-        final String from = myanmarToEnglish ? "my" : "en";\n        final String to = myanmarToEnglish ? "en" : "my";\n        String cached = translationDb.getCachedTranslation(source, from, to);\n        if(cached != null && !cached.trim().isEmpty()) {\n            output.setText(cached); status.setText("SQLite Cache မှ ချက်ချင်းပြန်ပြထားပါတယ်။ Offline အသုံးပြုနိုင်ပါတယ်။"); return;\n        }\n        final String from = myanmarToEnglish ? "my" : "en";
+        final String from = myanmarToEnglish ? "my" : "en";
         final String to = myanmarToEnglish ? "en" : "my";
         String cached = translationDb.getCachedTranslation(source, from, to);
         if(cached != null && !cached.trim().isEmpty()) {
@@ -381,6 +444,7 @@ public class TranslatorActivity extends Activity {
                 } else {
                     output.setText(result);
                     status.setText(translated == null ? "Offline အခြေခံစကားစုမှ ပြန်ဆိုထားပါတယ်။" : "Online ဘာသာပြန်ပြီးပါပြီ။");
+                    if(pendingQuickReplyInsert){pendingQuickReplyInsert=false;boolean inserted=MayMiImeService.insertTextIntoCurrentEditor(result);Toast.makeText(this,inserted?"English ပြန်စာကို ထည့်ပြီးပါပြီ။":"ဂိမ်း chat ထဲက စာရိုက်ကွက်ကို အရင်ဖွင့်ပါ။",Toast.LENGTH_LONG).show();}
                 }
             });
         }).start();
