@@ -169,11 +169,15 @@ public class MayMiImeService extends InputMethodService {
         TextView bubble=new TextView(this);bubble.setText(value);bubble.setTextSize(27);
         bubble.setTextColor(Color.rgb(30,31,36));bubble.setGravity(Gravity.CENTER);
         bubble.setBackground(round(Color.WHITE,dp(12)));
-        previewPopup=new PopupWindow(bubble,dp(58),dp(62),false);
+        int popupWidth=dp(58), popupHeight=dp(62);
+        previewPopup=new PopupWindow(bubble,popupWidth,popupHeight,false);
         previewPopup.setBackgroundDrawable(new ColorDrawable(Color.TRANSPARENT));previewPopup.setElevation(dp(8));
-        int[] pos=new int[2];anchor.getLocationOnScreen(pos);
-        try{previewPopup.showAtLocation(panel,Gravity.NO_GRAVITY,pos[0]+anchor.getWidth()/2-dp(29),Math.max(dp(2),pos[1]-dp(66)));}
-        catch(Exception ignored){}
+        // Anchor the preview to the exact key being pressed. Center it over that
+        // key and place it immediately above the key, not at a fixed keyboard position.
+        try{
+            previewPopup.showAsDropDown(anchor,(anchor.getWidth()-popupWidth)/2,
+                    -anchor.getHeight()-popupHeight);
+        }catch(Exception ignored){}
     }
     private void hidePreview(){if(previewPopup!=null){try{previewPopup.dismiss();}catch(Exception ignored){}previewPopup=null;}}
     private void showAlternates(View anchor,String base){
