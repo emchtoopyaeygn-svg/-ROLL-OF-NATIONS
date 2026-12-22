@@ -1140,10 +1140,15 @@ public class MayMiImeService extends InputMethodService {
     private void renderCandidateWords(List<String> words){
         if(candidates==null)return;
         candidates.removeAllViews();
-        for(String word:words){
-            TextView t=new TextView(this);t.setText(word);t.setTextSize(13);t.setTextColor(ink);
+        for(int i=0;i<words.size();i++){
+            String word=words.get(i);
+            boolean primary=i==words.size()/2;
+            TextView t=new TextView(this);t.setText(word);t.setTextSize(13);
+            t.setTextColor(primary?Color.WHITE:ink);
             t.setGravity(Gravity.CENTER);t.setSingleLine(true);t.setEllipsize(android.text.TextUtils.TruncateAt.END);
-            t.setPadding(dp(6),0,dp(6),0);t.setBackground(round(functionBg,dp(8)));
+            t.setPadding(dp(6),0,dp(6),0);
+            int surface=primary?(bg==Color.rgb(209,211,217)?Color.rgb(88,101,164):Color.rgb(68,74,105)):functionBg;
+            t.setBackground(round(surface,dp(8)));
             LinearLayout.LayoutParams p=new LinearLayout.LayoutParams(0,dp(31),1);
             p.setMargins(dp(2),dp(2),dp(2),dp(2));candidates.addView(t,p);
             t.setOnClickListener(v->chooseCandidate(word));
