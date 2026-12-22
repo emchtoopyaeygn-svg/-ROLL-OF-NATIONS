@@ -171,16 +171,18 @@ public class MayMiImeService extends InputMethodService {
         panel.addView(candidates,new LinearLayout.LayoutParams(-1,dp(37))); refreshCandidates();
 
         String[][] rows=symbols?SYM:(english?EN:(shift?MM_SHIFT:MM));
-        for(String[] row:rows)addKeyRow(row);
+        for(int i=0;i<rows.length;i++)addKeyRow(rows[i],i,rows.length);
 
+        // Gboard-inspired bottom action row: language, shift, emoji, wide space,
+        // delete and enter remain in their original functional positions.
         LinearLayout bottom=new LinearLayout(this); bottom.setGravity(Gravity.CENTER);
-        addBottom(bottom,english?"မြန်မာ":"ABC",1.05f,()->{english=!english;symbols=false;shift=false;typedBuffer="";rebuild();});
+        addBottom(bottom,english?"မြန်မာ":"ABC",1.12f,()->{english=!english;symbols=false;shift=false;typedBuffer="";rebuild();});
         addBottom(bottom,"⇧",.72f,()->{shift=!shift;rebuild();});
-        addBottom(bottom,"☺",.72f,()->finishWith("😊"));
-        addBottom(bottom,"space",2.25f,()->finishWith(" "));
-        addBottom(bottom,"⌫",.85f,this::backspace);
-        addBottom(bottom,"↵",.85f,this::enterAction);
-        panel.addView(bottom,new LinearLayout.LayoutParams(-1,dp(43)));
+        addBottom(bottom,"☺",.68f,()->finishWith("😊"));
+        addBottom(bottom,"space",2.55f,()->finishWith(" "));
+        addBottom(bottom,"⌫",.78f,this::backspace);
+        addBottom(bottom,"↵",.88f,this::enterAction);
+        panel.addView(bottom,new LinearLayout.LayoutParams(-1,dp(45)));
     }
     private void addHandwritingFunction(LinearLayout row){
         LinearLayout tab=new LinearLayout(this);
@@ -265,11 +267,19 @@ public class MayMiImeService extends InputMethodService {
         TextView v=key(label,true,label.length()>3?11:15); LinearLayout.LayoutParams p=new LinearLayout.LayoutParams(0,dp(29),weight);
         p.setMargins(dp(2),0,dp(2),0); row.addView(v,p); v.setOnClickListener(w->action.run());
     }
-    private void addKeyRow(String[] keys){
+    private void addKeyRow(String[] keys,int rowIndex,int rowCount){
         LinearLayout row=new LinearLayout(this); row.setGravity(Gravity.CENTER);
+        // Gboard-style staggered rows: home row and lower row are progressively inset.
+        int inset;
+        if(english){
+            inset=rowIndex==0?0:(rowIndex==1?dp(7):dp(17));
+        }else{
+            inset=rowIndex==0?0:(rowIndex==1?dp(4):(rowIndex==2?dp(8):dp(12)));
+        }
+        row.setPadding(inset,0,inset,0);
         for(String value:keys){
             TextView v=key(value,false,english?17:19);
-            LinearLayout.LayoutParams p=new LinearLayout.LayoutParams(0,dp(47),1);
+            LinearLayout.LayoutParams p=new LinearLayout.LayoutParams(0,dp(45),1);
             p.setMargins(dp(2),dp(3),dp(2),dp(3)); row.addView(v,p);
             v.setOnClickListener(w->{
                 String out=value;
@@ -279,7 +289,7 @@ public class MayMiImeService extends InputMethodService {
             });
             v.setOnLongClickListener(w->{showAlternates(v,value);return true;});
         }
-        panel.addView(row,new LinearLayout.LayoutParams(-1,dp(53)));
+        panel.addView(row,new LinearLayout.LayoutParams(-1,dp(51)));
     }
     private void addBottom(LinearLayout row,String label,float weight,Runnable action){
         TextView v=key(label,true,label.length()>4?12:15);
@@ -328,8 +338,8 @@ public class MayMiImeService extends InputMethodService {
     private TextView key(String label,boolean function,int size){
         TextView v=new TextView(this); v.setText(label); v.setTextSize(size); v.setTextColor(ink);
         v.setGravity(Gravity.CENTER); v.setSingleLine(true); v.setTypeface(Typeface.DEFAULT);
-        v.setIncludeFontPadding(false); v.setBackground(round(function?functionBg:keyBg,dp(7)));
-        v.setElevation(dp(function?0:2));
+        v.setIncludeFontPadding(false); v.setBackground(round(function?functionBg:keyBg,dp(function?8:5)));
+        v.setElevation(dp(function?0:1));
         v.setOnTouchListener((view,event)->{
             if(event.getAction()==MotionEvent.ACTION_DOWN){
                 view.performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP);
