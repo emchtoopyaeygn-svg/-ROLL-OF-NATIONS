@@ -23,6 +23,21 @@ jobs:
           mkdir -p app/src/main/assets
           curl -L --fail --retry 3 "https://huggingface.co/datasets/freococo/pali-words-myanmar-script/resolve/main/pali-words-myanmar-script.jsonl" -o app/src/main/assets/pali_words.jsonl
           echo "e80909eb8f8c1322ea2efc7335dbb03d3e74644d6df372b87c58f7428a6eccf9  app/src/main/assets/pali_words.jsonl" | sha256sum -c -
+          mkdir -p app/src/main/assets/myanmar_words
+          for name in adjectives adverbs conjunctions nouns particles postpositions pronouns verbs; do
+            curl -L --fail --retry 3 "https://raw.githubusercontent.com/myanmartools/myanmar-words/master/json-files/${name}.json" -o "app/src/main/assets/myanmar_words/${name}.json"
+          done
+          python - <<'PY'
+          import json, pathlib
+          files = list(pathlib.Path("app/src/main/assets/myanmar_words").glob("*.json"))
+          assert len(files) == 8, f"Expected 8 Myanmar word-list files, got {len(files)}"
+          total = 0
+          for path in files:
+              data = json.loads(path.read_text(encoding="utf-8"))
+              assert isinstance(data, list) and all(isinstance(x, str) for x in data), path
+              total += len(data)
+          print(f"Validated {len(files)} Myanmar word-list files, {total} entries")
+          PY
       - name: Build debug APK
         working-directory: MayMiKeyboard
         run: gradle --no-daemon assembleDebug
