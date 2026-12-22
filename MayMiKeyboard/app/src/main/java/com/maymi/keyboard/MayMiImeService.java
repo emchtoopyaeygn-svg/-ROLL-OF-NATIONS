@@ -564,6 +564,7 @@ public class MayMiImeService extends InputMethodService {
             case SpeechRecognizer.ERROR_AUDIO:return "မိုက်ခရိုဖုန်း အသံဖမ်းမရပါ။";
             case SpeechRecognizer.ERROR_CLIENT:return "အသံမှတ်သားမှု ရပ်သွားပါတယ်။ ထပ်စမ်းပါ။";
             case SpeechRecognizer.ERROR_INSUFFICIENT_PERMISSIONS:return "မိုက်ခရိုဖုန်းခွင့်ပြုချက် မရှိပါ။";
+            case SpeechRecognizer.ERROR_LANGUAGE_NOT_SUPPORTED:return "ဒီဘာသာစကားကို ဖုန်းရဲ့ အသံမော်ဒယ်က မပံ့ပိုးသေးပါ။";
             case SpeechRecognizer.ERROR_NETWORK:
             case SpeechRecognizer.ERROR_NETWORK_TIMEOUT:return "အင်တာနက်ချိတ်ဆက်မှု မကောင်းပါ။";
             case SpeechRecognizer.ERROR_NO_MATCH:return "စကားသံကို မသိနိုင်သေးပါ။ ဖြည်းဖြည်းနဲ့ ထပ်ပြောကြည့်ပါ။";
