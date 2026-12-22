@@ -268,7 +268,7 @@ public class MayMiImeService extends InputMethodService {
             }
             refreshCandidates();
         }));
-        paliPhrasePredictor=new PaliPhrasePredictor(this);
+        paliPhrasePredictor=new PaliPhrasePredictor(assetDictionaryDb,dictionaryExecutor);
         keyboardPrefs=getSharedPreferences("maymi_keyboard_settings",MODE_PRIVATE);
         applyKeyboardPreferences();
         preferenceListener=(prefs,key)->{
@@ -1601,9 +1601,12 @@ public class MayMiImeService extends InputMethodService {
         if(typedBuffer.isEmpty()){
             InputConnection ic=getCurrentInputConnection();
             CharSequence before=ic==null?null:ic.getTextBeforeCursor(256,0);
-            List<String> next=paliPhrasePredictor==null?new ArrayList<>():paliPhrasePredictor.nextWords(before,3);
-            if(!next.isEmpty())renderCandidateWords(next);
-            requestPaliContinuations(before,next,requestId);
+            if(paliPhrasePredictor!=null){
+                paliPhrasePredictor.nextWordsAsync(before, next -> {
+                    if(requestId!=dictionaryRequestSequence.get()||candidates==null||!typedBuffer.isEmpty())return;
+                    if(!next.isEmpty())renderCandidateWords(next);
+                });
+            }
             return;
         }
         if(myanglishMode){
@@ -1629,10 +1632,6 @@ public class MayMiImeService extends InputMethodService {
         if(found.size()<3){
             addPrefixMatches(paliWords,paliLoaded,typedBuffer,found,3);
         }
-        if(found.size()<3&&paliPhrasePredictor!=null){
-            for(String word:paliPhrasePredictor.prefixSuggestions(typedBuffer,3-found.size()))
-                if(!found.contains(word))found.add(word);
-        }
         for(String word:WORDS){
             if(found.size()>=3)break;
             if(!word.equals(typedBuffer)&&(word.startsWith(typedBuffer)||word.contains(typedBuffer))&&!found.contains(word))found.add(word);
@@ -1640,6 +1639,7 @@ public class MayMiImeService extends InputMethodService {
         if(found.isEmpty())found.add(typedBuffer);
         renderCandidateWords(found);
         requestMyanmarDictionarySuggestions(typedBuffer,found,requestId);
+        requestPaliPrefixSuggestions(typedBuffer,found,requestId);
     }
 
     private void requestMyanmarDictionarySuggestions(String prefix,List<String> fallback,int requestId){
@@ -1682,6 +1682,19 @@ public class MayMiImeService extends InputMethodService {
         }catch(java.util.concurrent.RejectedExecutionException ignored){
             // The IME may be shutting down; keep the already-rendered local suggestions.
         }
+    }
+
+    private void requestPaliPrefixSuggestions(String prefix,List<String> fallback,int requestId){
+        if(prefix==null||prefix.isEmpty()||paliPhrasePredictor==null)return;
+        final List<String> fallbackCopy=new ArrayList<>(fallback);
+        paliPhrasePredictor.suggestAsync(prefix, results -> {
+            if(requestId!=dictionaryRequestSequence.get()||candidates==null
+                    ||!prefix.equals(typedBuffer)||english||myanglishMode)return;
+            List<String> merged=new ArrayList<>();
+            for(String value:results)if(!merged.contains(value))merged.add(value);
+            for(String value:fallbackCopy)if(!merged.contains(value))merged.add(value);
+            if(!merged.isEmpty())renderCandidateWords(merged.subList(0,Math.min(3,merged.size())));
+        });
     }
 
     private void requestPaliContinuations(CharSequence before,List<String> fallback,int requestId){
