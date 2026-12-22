@@ -7,7 +7,7 @@ android {
     compileSdk 35
     defaultConfig {
         applicationId 'com.maymi.keyboard'
-        minSdk 23
+        minSdk 24
         targetSdk 35
         versionCode 12
         versionName '0.11.0'
