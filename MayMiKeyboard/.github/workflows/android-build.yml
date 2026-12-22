@@ -1,9 +1,7 @@
-name: Build MayMi Keyboard APK
+name: Manual MayMi Keyboard APK Build
 on:
+  # APK creation is intentionally manual and requires the user's explicit approval.
   workflow_dispatch:
-  push:
-    paths:
-      - 'MayMiKeyboard/**'
 jobs:
   build:
     runs-on: ubuntu-latest
