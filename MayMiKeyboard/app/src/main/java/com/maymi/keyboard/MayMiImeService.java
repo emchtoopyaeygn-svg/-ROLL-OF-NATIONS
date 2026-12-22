@@ -132,7 +132,11 @@ public class MayMiImeService extends InputMethodService {
         b.setOnClickListener(v -> action.run());
     }
 
-    private int dp(float value) {\n        return Math.round(value * getResources().getDisplayMetrics().density);\n    }\n\n    private Button makeButton(String label, boolean special) {
+    private int dp(float value) {
+        return Math.round(value * getResources().getDisplayMetrics().density);
+    }
+
+    private Button makeButton(String label, boolean special) {
         Button b = new Button(this);
         b.setText(label);
         b.setAllCaps(false);
