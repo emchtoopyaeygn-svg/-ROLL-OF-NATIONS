@@ -264,6 +264,7 @@ public class MayMiImeService extends InputMethodService {
 
     private void finishMyanglishWord(){
         InputConnection ic=getCurrentInputConnection();if(ic==null)return;
+        playKeySound(AudioManager.FX_KEYPRESS_SPACEBAR);
         String selected=myanglishDictionary==null?null:myanglishDictionary.exact(typedBuffer);
         if(selected==null&&myanglishDictionary!=null){
             List<String> choices=myanglishDictionary.suggestions(typedBuffer,3);
