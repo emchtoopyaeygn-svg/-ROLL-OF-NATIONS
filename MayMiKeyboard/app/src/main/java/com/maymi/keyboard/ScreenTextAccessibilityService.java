@@ -7,6 +7,20 @@ import android.content.Context;
 import android.graphics.Bitmap;
 import android.hardware.HardwareBuffer;
 import android.view.Display;
+import android.view.WindowManager;
+import android.graphics.PixelFormat;
+import android.graphics.Color;
+import android.graphics.Typeface;
+import android.graphics.drawable.GradientDrawable;
+import android.view.Gravity;
+import android.view.View;
+import android.widget.LinearLayout;
+import android.widget.TextView;
+import android.content.Intent;
+import com.google.mlkit.vision.common.InputImage;
+import com.google.mlkit.vision.text.TextRecognition;
+import com.google.mlkit.vision.text.TextRecognizer;
+import com.google.mlkit.vision.text.latin.TextRecognizerOptions;
 import android.os.Build;
 import java.util.concurrent.Executor;
 import java.util.concurrent.Executors;
@@ -27,11 +41,54 @@ public final class ScreenTextAccessibilityService extends AccessibilityService {
     private static final int MAX_CHARS=8000;
     private static volatile WeakReference<ScreenTextAccessibilityService> activeService=new WeakReference<>(null);
     private static final Executor SCREENSHOT_EXECUTOR=Executors.newSingleThreadExecutor();
+    private WindowManager windowManager;
+    private View gameOverlay;
+    private boolean overlayEnabled=false;
 
     public interface CaptureCallback { void onCaptured(Bitmap bitmap); void onError(int errorCode); }
 
-    @Override public void onCreate(){super.onCreate();activeService=new WeakReference<>(this);}
-    @Override public void onDestroy(){if(activeService.get()==this)activeService=new WeakReference<>(null);super.onDestroy();}
+    @Override public void onCreate(){super.onCreate();activeService=new WeakReference<>(this);windowManager=(WindowManager)getSystemService(WINDOW_SERVICE);}
+
+    public static boolean startGameOverlay(){ScreenTextAccessibilityService service=activeService.get();if(service==null)return false;service.showGameOverlay();return true;}
+    public static void stopGameOverlay(){ScreenTextAccessibilityService service=activeService.get();if(service!=null)service.removeGameOverlay();}
+
+    private void showGameOverlay(){
+        if(overlayEnabled||windowManager==null)return;
+        LinearLayout bar=new LinearLayout(this);bar.setOrientation(LinearLayout.HORIZONTAL);bar.setGravity(Gravity.CENTER_VERTICAL);bar.setPadding(8,4,8,4);
+        GradientDrawable bg=new GradientDrawable();bg.setColor(Color.rgb(27,30,39));bg.setCornerRadius(28);bg.setStroke(1,Color.rgb(110,120,150));bar.setBackground(bg);
+        TextView scan=overlayButton("MayMi • SCAN");scan.setOnClickListener(v->captureAndRecognizeGameChat());bar.addView(scan,new LinearLayout.LayoutParams(-2,48));
+        TextView close=overlayButton("×");close.setTextSize(22);close.setOnClickListener(v->removeGameOverlay());LinearLayout.LayoutParams cp=new LinearLayout.LayoutParams(48,48);cp.leftMargin=5;bar.addView(close,cp);
+        WindowManager.LayoutParams params=new WindowManager.LayoutParams(WindowManager.LayoutParams.WRAP_CONTENT,WindowManager.LayoutParams.WRAP_CONTENT,WindowManager.LayoutParams.TYPE_ACCESSIBILITY_OVERLAY,WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE|WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN,PixelFormat.TRANSLUCENT);
+        params.gravity=Gravity.TOP|Gravity.END;params.x=dp(12);params.y=dp(100);
+        try{windowManager.addView(bar,params);gameOverlay=bar;overlayEnabled=true;}catch(Exception ignored){gameOverlay=null;overlayEnabled=false;}
+    }
+    private TextView overlayButton(String label){TextView t=new TextView(this);t.setText(label);t.setTextColor(Color.WHITE);t.setTextSize(14);t.setTypeface(null,Typeface.BOLD);t.setGravity(Gravity.CENTER);t.setPadding(12,0,12,0);return t;}
+    private int dp(float v){return Math.round(v*getResources().getDisplayMetrics().density);}
+    private void removeGameOverlay(){if(gameOverlay!=null){try{windowManager.removeView(gameOverlay);}catch(Exception ignored){}gameOverlay=null;}overlayEnabled=false;}
+    private void captureAndRecognizeGameChat(){
+        if(Build.VERSION.SDK_INT<30)return;
+        captureScreen(new CaptureCallback(){
+            @Override public void onCaptured(Bitmap bitmap){
+                TextRecognizer recognizer=TextRecognition.getClient(TextRecognizerOptions.DEFAULT_OPTIONS);
+                recognizer.process(InputImage.fromBitmap(bitmap,0)).addOnSuccessListener(result->{
+                    StringBuilder lines=new StringBuilder();
+                    for(com.google.mlkit.vision.text.Text.TextBlock block:result.getTextBlocks())for(com.google.mlkit.vision.text.Text.Line line:block.getLines()){
+                        String value=line.getText().trim();
+                        if(value.length()>1&&value.matches("(?s).*\\\\p{IsLatin}.*")&&!value.equalsIgnoreCase("MayMi • SCAN")){
+                            if(lines.length()>0)lines.append('\\n');lines.append(value);
+                        }
+                    }
+                    if(lines.length()==0)return;
+                    Intent intent=new Intent(ScreenTextAccessibilityService.this,TranslatorActivity.class);
+                    intent.putExtra("source_text",lines.toString());intent.putExtra("game_scan",true);
+                    intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK|Intent.FLAG_ACTIVITY_CLEAR_TOP);
+                    startActivity(intent);
+                }).addOnCompleteListener(task->{recognizer.close();bitmap.recycle();});
+            }
+            @Override public void onError(int code){}
+        });
+    }
+    @Override public void onDestroy(){removeGameOverlay();if(activeService.get()==this)activeService=new WeakReference<>(null);super.onDestroy();}
 
     /** Captures the current display for user-initiated OCR scans on Android 11+. */
     public static void captureScreen(CaptureCallback callback){
