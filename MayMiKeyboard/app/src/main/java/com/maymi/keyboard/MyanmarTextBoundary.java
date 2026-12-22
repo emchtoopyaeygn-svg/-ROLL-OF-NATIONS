@@ -39,6 +39,12 @@ final class MyanmarTextBoundary {
                     break;
                 }
                 int preceding = Character.codePointBefore(text, viramaStart);
+                // Do not mistake the virama at the end of a kinzi sequence
+                // (NGA + ASAT + VIRAMA) for a stacked-consonant joiner.
+                if (preceding == 0x103A && viramaStart >= 2
+                        && Character.codePointBefore(text, viramaStart - 1) == 0x1004) {
+                    break;
+                }
                 if (!isMyanmarBase(preceding)) {
                     index = viramaStart;
                     break;
