@@ -84,7 +84,6 @@ public class MayMiImeService extends InputMethodService {
     private String handwritingModelTag="";
     private String handwritingRecognizerTag="";
     private String handwritingDownloadTag="";
-    private final java.util.Set<String> handwritingDownloadAttempted=new java.util.HashSet<>();
     private boolean handwritingModelDownloaded=false;
     private DigitalInkRecognitionModel handwritingModel;
     private DigitalInkRecognizer handwritingRecognizer;
@@ -901,12 +900,6 @@ public class MayMiImeService extends InputMethodService {
                     setHandwritingStatus("Offline model not downloaded yet—connect to internet once to download");
                     return;
                 }
-                if(handwritingDownloadAttempted.contains(tag)){
-                    handwritingDownloadTag="";
-                    setHandwritingStatus("မော်ဒယ်ဒေါင်းလုဒ်ကို ထပ်လုပ်ရန် အင်တာနက်ပြန်ချိတ်ပြီး keyboard ကို ပြန်ဖွင့်ပါ။");
-                    return;
-                }
-                handwritingDownloadAttempted.add(tag);
                 setHandwritingStatus("Downloading handwriting model...");
                 manager.download(model,new DownloadConditions.Builder().build())
                     .addOnSuccessListener(done->{
