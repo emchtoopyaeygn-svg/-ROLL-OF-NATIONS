@@ -7,6 +7,9 @@ import android.view.HapticFeedbackConstants;
 import android.view.inputmethod.InputConnection;
 import android.widget.LinearLayout;
 import android.widget.TextView;
+import android.widget.PopupWindow;
+import android.os.Handler;
+import android.os.Looper;
 import android.graphics.Color;
 import android.graphics.Typeface;
 import android.graphics.drawable.GradientDrawable;
@@ -18,6 +21,8 @@ public class MayMiImeService extends InputMethodService {
     private boolean english=false, symbols=false, shift=false;
     private LinearLayout panel, candidates;
     private String composing="";
+    private PopupWindow keyPreview;
+    private final Handler uiHandler = new Handler(Looper.getMainLooper());
     private final int bg=Color.rgb(244,246,251), white=Color.WHITE, pale=Color.rgb(226,231,243), ink=Color.rgb(35,39,53), accent=Color.rgb(85,93,150);
 
     // Complete 33 basic Myanmar consonants, arranged across four rows.
@@ -84,7 +89,10 @@ public class MayMiImeService extends InputMethodService {
 
         LinearLayout bottom=new LinearLayout(this); bottom.setGravity(Gravity.CENTER);
         addBottom(bottom,english?"မြန်မာ":"EN",1.12f,()->{english=!english;symbols=false;composing="";rebuild();},true);
-        addBottom(bottom,"⇧",.68f,()->{shift=!shift;rebuild();},true);
+        addBottom(bottom,english?"⇧":"၁၂၃",.68f,()->{
+            if(english){shift=!shift;}else{symbols=!symbols;}
+            rebuild();
+        },true);
         addBottom(bottom,"☺",.72f,()->finishWith("😊"),true);
         addBottom(bottom,"space",2.35f,()->finishWith(" "),false);
         addBottom(bottom,"⌫",.88f,this::backspace,true);
@@ -106,12 +114,43 @@ public class MayMiImeService extends InputMethodService {
     private TextView key(String label,boolean special,int size){
         TextView v=new TextView(this);v.setText(label);v.setTextSize(size);v.setTextColor(ink);v.setGravity(Gravity.CENTER);v.setSingleLine(true);v.setTypeface(Typeface.DEFAULT);v.setIncludeFontPadding(false);
         GradientDrawable d=new GradientDrawable();d.setColor(special?pale:white);d.setCornerRadius(dp(7));v.setBackground(d);v.setElevation(dp(special?0:1.5f));
-        v.setOnTouchListener((view,event)->{if(event.getAction()==0){view.performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP);view.setScaleX(.96f);view.setScaleY(.96f);}else if(event.getAction()==1||event.getAction()==3){view.setScaleX(1);view.setScaleY(1);}return false;});
+        v.setOnTouchListener((view,event)->{
+            if(event.getAction()==android.view.MotionEvent.ACTION_DOWN){
+                view.performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP);
+                view.setScaleX(.96f);view.setScaleY(.96f);showKeyPreview(view,label);
+            }else if(event.getAction()==android.view.MotionEvent.ACTION_UP||event.getAction()==android.view.MotionEvent.ACTION_CANCEL){
+                view.setScaleX(1f);view.setScaleY(1f);hideKeyPreview();
+            }
+            return false;
+        });
         return v;
     }
     private int dp(float n){return Math.round(n*getResources().getDisplayMetrics().density);}
-    private void typeText(String value){composing+=value;InputConnection ic=getCurrentInputConnection();if(ic!=null)ic.setComposingText(composing,1);refreshCandidates();}
-    private void finishWith(String value){InputConnection ic=getCurrentInputConnection();if(ic!=null){if(!composing.isEmpty())ic.commitText(composing,1);ic.commitText(value,1);}composing="";refreshCandidates();}
+    private void showKeyPreview(View anchor,String label){
+        hideKeyPreview();
+        TextView bubble=new TextView(this);
+        bubble.setText(label.equals("quote")?"\\"":label);
+        bubble.setTextSize(25);bubble.setTextColor(ink);bubble.setGravity(Gravity.CENTER);
+        bubble.setBackground(roundPopup());
+        keyPreview=new PopupWindow(bubble,dp(54),dp(58),false);
+        keyPreview.setBackgroundDrawable(new android.graphics.drawable.ColorDrawable(Color.TRANSPARENT));
+        keyPreview.setElevation(dp(5));
+        int[] pos=new int[2];anchor.getLocationOnScreen(pos);
+        keyPreview.showAtLocation(panel,Gravity.NO_GRAVITY,pos[0]+anchor.getWidth()/2-dp(27),Math.max(dp(4),pos[1]-dp(62)));
+    }
+    private android.graphics.drawable.Drawable roundPopup(){
+        GradientDrawable d=new GradientDrawable();d.setColor(Color.WHITE);d.setCornerRadius(dp(12));d.setStroke(dp(1),Color.rgb(205,210,225));return d;
+    }
+    private void hideKeyPreview(){if(keyPreview!=null){try{keyPreview.dismiss();}catch(Exception ignored){}keyPreview=null;}}
+    // Commit each Unicode code point immediately. This avoids replacing a live composing
+    // region while Myanmar medial/vowel signs are being reordered by the renderer.
+    private void typeText(String value){
+        InputConnection ic=getCurrentInputConnection();
+        if(ic!=null)ic.commitText(value,1);
+        composing+=value;
+        refreshCandidates();
+    }
+    private void finishWith(String value){InputConnection ic=getCurrentInputConnection();if(ic!=null)ic.commitText(value,1);composing="";refreshCandidates();}
     private void enterAction(){
         InputConnection ic=getCurrentInputConnection();
         if(ic!=null){int action=getCurrentInputEditorInfo()==null?0:getCurrentInputEditorInfo().imeOptions&0xff;
@@ -120,11 +159,11 @@ public class MayMiImeService extends InputMethodService {
         }composing="";refreshCandidates();
     }
     private void backspace(){
-        if(!composing.isEmpty()){int end=composing.offsetByCodePoints(composing.length(),-1);composing=composing.substring(0,end);InputConnection ic=getCurrentInputConnection();if(ic!=null)ic.setComposingText(composing,1);refreshCandidates();}
+        if(!composing.isEmpty()){int end=composing.offsetByCodePoints(composing.length(),-1);composing=composing.substring(0,end);InputConnection ic=getCurrentInputConnection();if(ic!=null)ic.deleteSurroundingTextInCodePoints(1,0);refreshCandidates();}
         else{InputConnection ic=getCurrentInputConnection();if(ic!=null)ic.deleteSurroundingTextInCodePoints(1,0);}
     }
     private void chooseCandidate(String word){
-        InputConnection ic=getCurrentInputConnection();if(ic!=null){ic.setComposingText(word,1);ic.commitText("",1);}composing="";refreshCandidates();
+        InputConnection ic=getCurrentInputConnection();if(ic!=null){int count=composing.codePointCount(0,composing.length());if(count>0)ic.deleteSurroundingTextInCodePoints(count,0);ic.commitText(word,1);}composing="";refreshCandidates();
     }
     private void refreshCandidates(){
         if(candidates==null)return;candidates.removeAllViews();List<String> found=new ArrayList<>();
