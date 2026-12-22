@@ -455,11 +455,11 @@ public class MayMiImeService extends InputMethodService {
         handwritingRecognizer.recognize(ink)
             .addOnSuccessListener(result->{
                 List<String> words=new ArrayList<>();
-                result.getCandidates().forEach(candidate->{
-                    String value=candidate.getText();
+                for(int candidateIndex=0;candidateIndex<result.getCandidates().size();candidateIndex++){
+                    String value=result.getCandidates().get(candidateIndex).getText();
                     if(value!=null && !value.trim().isEmpty() && !words.contains(value))
                         words.add(value);
-                });
+                }
                 if("pali".equals(handwritingLanguage) && words.size()>1){
                     words.sort((a,b)->Integer.compare(paliCandidateScore(b),paliCandidateScore(a)));
                 }
