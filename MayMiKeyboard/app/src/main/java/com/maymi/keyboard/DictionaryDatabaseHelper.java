@@ -18,7 +18,7 @@ import java.util.concurrent.ExecutorService;
 /** Indexed offline importer for Pali/Myanmar, Myanmar spelling and Myanglish assets. */
 public final class DictionaryDatabaseHelper extends SQLiteOpenHelper {
     private static final String DB_NAME = "maymi_assets.db";
-    private static final int DB_VERSION = 2;
+    private static final int DB_VERSION = 3;
     private final Context appContext;
 
     public DictionaryDatabaseHelper(Context context) {
@@ -29,6 +29,9 @@ public final class DictionaryDatabaseHelper extends SQLiteOpenHelper {
 
     @Override public void onCreate(SQLiteDatabase db) {
         db.execSQL("CREATE TABLE pali_words (id INTEGER PRIMARY KEY, word TEXT NOT NULL, normalized TEXT NOT NULL UNIQUE, kind TEXT NOT NULL)");
+        db.execSQL("CREATE TABLE myanmar_words (id INTEGER PRIMARY KEY AUTOINCREMENT, word TEXT UNIQUE, unstacked_key TEXT, frequency INTEGER DEFAULT 1)");
+        db.execSQL("CREATE INDEX idx_word ON myanmar_words(word COLLATE NOCASE)");
+        db.execSQL("CREATE INDEX idx_unstacked ON myanmar_words(unstacked_key)");
         db.execSQL("CREATE INDEX pali_words_prefix_idx ON pali_words(normalized)");
         db.execSQL("CREATE TABLE pali_continuations (id INTEGER PRIMARY KEY, context_key TEXT NOT NULL, next_word TEXT NOT NULL, UNIQUE(context_key,next_word))");
         db.execSQL("CREATE INDEX pali_continuations_context_idx ON pali_continuations(context_key)");
@@ -45,6 +48,11 @@ public final class DictionaryDatabaseHelper extends SQLiteOpenHelper {
             db.execSQL("CREATE TABLE IF NOT EXISTS pali_continuations (id INTEGER PRIMARY KEY, context_key TEXT NOT NULL, next_word TEXT NOT NULL, UNIQUE(context_key,next_word))");
             db.execSQL("CREATE INDEX IF NOT EXISTS pali_continuations_context_idx ON pali_continuations(context_key)");
         }
+        if (oldVersion < 3) {
+            db.execSQL("CREATE TABLE IF NOT EXISTS myanmar_words (id INTEGER PRIMARY KEY AUTOINCREMENT, word TEXT UNIQUE, unstacked_key TEXT, frequency INTEGER DEFAULT 1)");
+            db.execSQL("CREATE INDEX IF NOT EXISTS idx_word ON myanmar_words(word COLLATE NOCASE)");
+            db.execSQL("CREATE INDEX IF NOT EXISTS idx_unstacked ON myanmar_words(unstacked_key)");
+        }
     }
 
     /** Imports all text assets once on the supplied background executor. */
@@ -53,10 +61,11 @@ public final class DictionaryDatabaseHelper extends SQLiteOpenHelper {
         executor.execute(() -> {
             try {
                 SQLiteDatabase db = getWritableDatabase();
-                if (!isImported(db, "all_assets_v2")) {
+                if (!isImported(db, "all_assets_v3")) {
                     db.beginTransaction();
                     try {
                         int count = importPali(db);
+                        count += importMyanmarWords(db);
                         count += importPairs(db, "myanmar_spellcheck.txt", "spellcheck");
                         count += importPairs(db, "myanglish_dict.txt", "myanglish");
                         ContentValues state = new ContentValues();
@@ -112,6 +121,40 @@ public final class DictionaryDatabaseHelper extends SQLiteOpenHelper {
             }
         }
         return count;
+    }
+
+
+    private int importMyanmarWords(SQLiteDatabase db) throws Exception {
+        int count = 0;
+        try (BufferedReader reader = new BufferedReader(new InputStreamReader(
+                appContext.getAssets().open("myanmar_words.txt"), StandardCharsets.UTF_8), 32768)) {
+            String line;
+            while ((line = reader.readLine()) != null) {
+                String phrase = Normalizer.normalize(line.trim(), Normalizer.Form.NFC);
+                if (phrase.isEmpty()) continue;
+                count += insertMyanmarWord(db, phrase);
+                for (String token : phrase.split("\\s+")) {
+                    if (!token.isEmpty()) count += insertMyanmarWord(db, token);
+                }
+            }
+        }
+        return count;
+    }
+
+    private int insertMyanmarWord(SQLiteDatabase db, String word) {
+        ContentValues values = new ContentValues();
+        values.put("word", word);
+        values.put("unstacked_key", unstackedKey(word));
+        values.put("frequency", 1);
+        long id = db.insertWithOnConflict("myanmar_words", null, values, SQLiteDatabase.CONFLICT_IGNORE);
+        if (id != -1) return 1;
+        db.execSQL("UPDATE myanmar_words SET frequency=frequency+1 WHERE word=?", new Object[]{word});
+        return 0;
+    }
+
+    private static String unstackedKey(String word) {
+        String value = word == null ? "" : word.replace("\\u1039", "");
+        return Normalizer.normalize(value, Normalizer.Form.NFC).toLowerCase(Locale.ROOT);
     }
 
     private int insertPali(SQLiteDatabase db, String word, String kind) {
@@ -186,6 +229,24 @@ public final class DictionaryDatabaseHelper extends SQLiteOpenHelper {
                     String value = c.getString(0);
                     if (value != null && !result.contains(value)) result.add(value);
                 }
+            }
+        }
+        return result;
+    }
+
+
+    /** Run from the dictionary ExecutorService, never the UI thread. */
+    public List<String> searchMyanmarWords(String prefix) {
+        List<String> result = new ArrayList<>();
+        if (prefix == null || prefix.trim().isEmpty()) return result;
+        String value = Normalizer.normalize(prefix.trim(), Normalizer.Form.NFC);
+        String pattern = value + "%";
+        try (Cursor c = getReadableDatabase().rawQuery(
+                "SELECT word FROM myanmar_words WHERE word LIKE ? OR unstacked_key LIKE ? ORDER BY frequency DESC LIMIT 3",
+                new String[]{pattern, unstackedKey(value) + "%"})) {
+            while (c.moveToNext()) {
+                String word = c.getString(0);
+                if (word != null && !result.contains(word)) result.add(word);
             }
         }
         return result;
