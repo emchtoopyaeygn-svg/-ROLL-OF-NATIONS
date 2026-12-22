@@ -144,4 +144,15 @@ public class MyanglishEngineTest {
         assertNull(result.myanmar);
         assertNull(result.englishMeaning);
     }
+    @Test
+    public void recognizesPhrasesSeparatedByUnicodeLineBreaks() {
+        MyanglishEngine.Result lineSeparator = MyanglishEngine.interpretIncoming("nay kaung lar\u2028mingalarpar");
+        assertTrue(lineSeparator.supported);
+        assertEquals("နေကောင်းလား မင်္ဂလာပါ", lineSeparator.myanmar);
+
+        MyanglishEngine.Result paragraphSeparator = MyanglishEngine.interpretIncoming("nay kaung lar\u2029mingalarpar");
+        assertTrue(paragraphSeparator.supported);
+        assertEquals("နေကောင်းလား မင်္ဂလာပါ", paragraphSeparator.myanmar);
+    }
+
 }
