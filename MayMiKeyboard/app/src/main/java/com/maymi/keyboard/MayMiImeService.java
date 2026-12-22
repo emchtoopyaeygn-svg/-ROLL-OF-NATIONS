@@ -393,7 +393,7 @@ public class MayMiImeService extends InputMethodService {
                 if(actionType==MotionEvent.ACTION_DOWN){
                     stopDeleteRepeat();
                     if(vibrationEnabled)view.performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP);
-                    view.setScaleX(.96f);view.setScaleY(.96f);if(popupEnabled)showPreview(view,label);
+                    view.setScaleX(.96f);view.setScaleY(.96f);
                     deletePressed=true;
                     backspace();
                     deleteRepeatTask=new Runnable(){
@@ -415,6 +415,17 @@ public class MayMiImeService extends InputMethodService {
                 return true;
             });
         }else{
+            // Modifier/action keys deliberately do not show character preview bubbles.
+            v.setOnTouchListener((view,event)->{
+                if(event.getActionMasked()==MotionEvent.ACTION_DOWN){
+                    if(vibrationEnabled)view.performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP);
+                    view.setScaleX(.96f);view.setScaleY(.96f);
+                }else if(event.getActionMasked()==MotionEvent.ACTION_UP
+                        ||event.getActionMasked()==MotionEvent.ACTION_CANCEL){
+                    view.setScaleX(1f);view.setScaleY(1f);
+                }
+                return false;
+            });
             v.setOnClickListener(w->action.run());
         }
     }
