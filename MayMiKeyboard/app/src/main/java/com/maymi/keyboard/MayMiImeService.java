@@ -53,7 +53,7 @@ public class MayMiImeService extends InputMethodService {
     @Override public View onCreateInputView() {
         panel = new LinearLayout(this);
         panel.setOrientation(LinearLayout.VERTICAL);
-        panel.setPadding(4,5,4,5);
+        panel.setPadding(dp(4),dp(5),dp(4),dp(5));
         panel.setBackgroundColor(bg);
         rebuild();
         return panel;
@@ -75,7 +75,7 @@ public class MayMiImeService extends InputMethodService {
         modeLabel.setTextColor(ink);
         modeLabel.setTextSize(15);
         modeLabel.setTypeface(Typeface.DEFAULT_BOLD);
-        top.addView(modeLabel, new LinearLayout.LayoutParams(0,42,1));
+        top.addView(modeLabel, new LinearLayout.LayoutParams(0,dp(42),1));
         addTool(top, "ပါဠ်", "ပါဠ်ဆင့်", 1f);
         addTool(top, "ဓမ္မ", "ဓမ္မ", 1f);
         addTool(top, "ဗုဒ္ဓ", "ဗုဒ္ဓ", 1f);
@@ -84,7 +84,7 @@ public class MayMiImeService extends InputMethodService {
         candidates = new LinearLayout(this);
         candidates.setGravity(Gravity.CENTER_VERTICAL);
         candidates.setPadding(2,0,2,0);
-        panel.addView(candidates, new LinearLayout.LayoutParams(-1,40));
+        panel.addView(candidates, new LinearLayout.LayoutParams(-1,dp(38)));
         refreshCandidates();
 
         String[][] rows = english ? EN : MY;
@@ -110,16 +110,16 @@ public class MayMiImeService extends InputMethodService {
 
     private void addTool(LinearLayout row, String label, String value, float weight) {
         Button b = makeButton(label, true);
-        LinearLayout.LayoutParams p = new LinearLayout.LayoutParams(0,38,weight);
-        p.setMargins(2,1,2,1);
+        LinearLayout.LayoutParams p = new LinearLayout.LayoutParams(0,dp(38),weight);
+        p.setMargins(dp(3),dp(2),dp(3),dp(2));
         row.addView(b,p);
         b.setOnClickListener(v -> finishWith(value));
     }
 
     private void addKey(LinearLayout row, String label, float weight) {
         Button b = makeButton(label, false);
-        LinearLayout.LayoutParams p = new LinearLayout.LayoutParams(0,46,weight);
-        p.setMargins(2,2,2,2);
+        LinearLayout.LayoutParams p = new LinearLayout.LayoutParams(0,dp(48),weight);
+        p.setMargins(dp(3),dp(3),dp(3),dp(3));
         row.addView(b,p);
         b.setOnClickListener(v -> typeText(label));
     }
@@ -132,14 +132,14 @@ public class MayMiImeService extends InputMethodService {
         b.setOnClickListener(v -> action.run());
     }
 
-    private Button makeButton(String label, boolean special) {
+    private int dp(float value) {\n        return Math.round(value * getResources().getDisplayMetrics().density);\n    }\n\n    private Button makeButton(String label, boolean special) {
         Button b = new Button(this);
         b.setText(label);
         b.setAllCaps(false);
         b.setTextSize(label.length() > 4 ? 12 : 16);
         b.setTextColor(ink);
         b.setTypeface(Typeface.DEFAULT);
-        b.setPadding(0,0,0,0);
+        b.setPadding(dp(2),dp(2),dp(2),dp(2));
         b.setMinHeight(0);
         b.setMinimumHeight(0);
         b.setBackgroundTintList(ColorStateList.valueOf(special ? Color.rgb(225,229,239) : keyBg));
