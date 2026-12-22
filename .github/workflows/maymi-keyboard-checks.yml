@@ -6,6 +6,7 @@ on:
       - feature/maymi-handwriting
     paths:
       - "MayMiKeyboard/**"
+      - "MayMiKeyboard/app/src/test/**"
       - ".github/workflows/maymi-keyboard-checks.yml"
   pull_request:
     paths:
