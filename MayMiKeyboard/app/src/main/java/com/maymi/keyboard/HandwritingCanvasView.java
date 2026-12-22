@@ -22,9 +22,13 @@ public final class HandwritingCanvasView extends View {
     private Ink.Stroke.Builder activeStroke;
     private Path activePath;
     private Runnable onStrokeStarted;
+    private Runnable onStrokeEnded;
 
     public void setOnStrokeStartedListener(Runnable listener){
         onStrokeStarted=listener;
+    }
+    public void setOnStrokeEndedListener(Runnable listener){
+        onStrokeEnded=listener;
     }
 
     public HandwritingCanvasView(Context context){
@@ -89,6 +93,7 @@ public final class HandwritingCanvasView extends View {
                     paths.add(new Path(activePath));
                     activeStroke=null;activePath=null;
                     invalidate();
+                    if(onStrokeEnded!=null)onStrokeEnded.run();
                 }
                 performClick();
                 return true;
