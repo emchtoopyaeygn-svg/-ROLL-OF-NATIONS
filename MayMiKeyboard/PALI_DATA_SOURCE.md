@@ -23,3 +23,12 @@ MayMi Keyboard also packages the JSON word lists from:
 - Use in MayMi: offline candidate suggestions and vocabulary lookup only. These word lists are not an official spelling dictionary and are not treated as authoritative correction rules.
 
 The separate URL https://github.com/emadshanab/WordLists-20111129 is a general web directory/file-name wordlist collection, not a Myanmar spelling resource, so it is not included.
+
+# Kanaung Burmese word list (supplemental)
+
+- Repository: https://github.com/kanaung/wordlists
+- File: wordlists.list
+- Source stated by its README: extracted and manually cleaned from the 2003 second-printing Myanmar Spelling Book.
+- Repository license: WTFPL v2.
+- Known limitations stated by the maintainers: the project was under construction; ordering errors and duplicate words may occur, and some characters required manual restoration.
+- Use in MayMi: supplemental offline candidate vocabulary only. It is not represented as the latest official spelling edition and must not be used as the sole authority for automatic spelling correction.
