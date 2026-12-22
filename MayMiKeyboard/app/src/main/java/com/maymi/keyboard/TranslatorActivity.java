@@ -48,6 +48,7 @@ public class TranslatorActivity extends Activity {
     private Button direction;
     private boolean myanmarToEnglish = true;
     private boolean busy = false;
+    private OfflineDictionaryDb translationDb;
 
     private int dp(float value) {
         return Math.round(value * getResources().getDisplayMetrics().density);
@@ -55,6 +56,7 @@ public class TranslatorActivity extends Activity {
 
     @Override public void onCreate(Bundle state) {
         super.onCreate(state);
+        translationDb = new OfflineDictionaryDb(this);
         buildUi();
         handleIncomingIntent(getIntent());
     }
@@ -144,6 +146,15 @@ public class TranslatorActivity extends Activity {
         LinearLayout.LayoutParams actionsParams = matchWrap();
         actionsParams.topMargin = dp(10);
         root.addView(actions,actionsParams);
+
+        Button downloadPack=button("Download Offline Pack");
+        downloadPack.setOnClickListener(v->{
+            status.setText("အခြေခံ Offline Dictionary ကို အခုချက်ချင်း သုံးနိုင်ပါတယ်။ AI Model Pack ကို ၇၀–၁၂၀ MB အတွင်း၊ မြန်မာစာအရည်အသွေးနဲ့ အသုံးပြုခွင့်လိုင်စင် စစ်ဆေးပြီးမှ ဒေါင်းလုဒ်ဖွင့်ပေးမယ်။");
+            Toast.makeText(this,"AI Offline Pack ကို အတည်ပြုနေဆဲပါ။ Dictionary ကတော့ Offline အလုပ်လုပ်ပါတယ်။",Toast.LENGTH_LONG).show();
+        });
+        LinearLayout.LayoutParams packParams=matchWrap();
+        packParams.topMargin=dp(8);
+        root.addView(downloadPack,packParams);
 
         status = new TextView(this);
         status.setText("Gallery မှ Screenshot ရွေးနိုင်သလို အခြား App မှ ပုံအဖြစ် Share လုပ်နိုင်ပါတယ်။");
@@ -328,9 +339,14 @@ public class TranslatorActivity extends Activity {
             status.setText("တစ်ကြိမ်လျှင် စာလုံး ၄၅၀ အထိသာ ပို့နိုင်ပါတယ်။");
             return;
         }
-        String offline = offlineTranslation(source,myanmarToEnglish);
+        String offline = offlineDictionaryTranslation(source,myanmarToEnglish);
+        if(offline!=null&&!offline.trim().isEmpty()){
+            output.setText(offline);
+            status.setText("စက်တွင်း SQLite Dictionary မှ ပြန်ဆိုထားပါတယ်။ အင်တာနက်မလိုပါ။");
+            return;
+        }
         busy = true;
-        status.setText("Online ဘာသာပြန်နေပါတယ်…");
+        status.setText("Dictionary မှာ မတွေ့ပါ။ Online ဘာသာပြန်နေပါတယ်…");
         final String from = myanmarToEnglish ? "my" : "en";
         final String to = myanmarToEnglish ? "en" : "my";
         new Thread(() -> {
@@ -379,25 +395,38 @@ public class TranslatorActivity extends Activity {
         }
     }
 
-    private String offlineTranslation(String text,boolean myToEn) {
-        Map<String,String> map = new HashMap<>();
-        if(myToEn) {
-            map.put("မင်္ဂလာပါ","Hello.");
-            map.put("ကျေးဇူးတင်ပါတယ်","Thank you.");
-            map.put("ငါ့ကိုစောင့်ပါ။ အခုမတိုက်ခိုက်သေးနဲ့။","Wait for me. Don't attack yet!");
-            map.put("Lord ကို အရင်ယူကြမယ်။","Let's take the Lord first.");
-            map.put("စောင့်ပါ","Wait.");
-            map.put("တိုက်ခိုက်ပါ","Attack.");
-        } else {
-            map.put("hello","မင်္ဂလာပါ။");
-            map.put("thank you","ကျေးဇူးတင်ပါတယ်။");
-            map.put("wait for me. don't attack yet!","ငါ့ကိုစောင့်ပါ။ အခုမတိုက်ခိုက်သေးနဲ့။");
-            map.put("let's take the lord first.","Lord ကို အရင်ယူကြမယ်။");
-            map.put("wait","စောင့်ပါ။");
-            map.put("attack","တိုက်ခိုက်ပါ။");
+    private String offlineDictionaryTranslation(String text,boolean myToEn) {
+        if(translationDb==null)return null;
+        String clean=text.trim();
+        OfflineDictionaryDb.Entry exact=myToEn
+                ?translationDb.findMyanmarTranslation(clean)
+                :translationDb.findEnglish(clean);
+        if(exact!=null){
+            if(myToEn&&exact.englishMeaning!=null&&!exact.englishMeaning.trim().isEmpty())
+                return exact.englishMeaning;
+            return exact.script;
         }
-        String exact = map.get(text);
-        if(exact != null) return exact;
-        return map.get(text.toLowerCase(Locale.ROOT));
+        // Small phrase dictionary fallback: translate known English words or Myanmar phrases
+        // without sending text to the network. Unknown tokens are preserved rather than guessed.
+        String[] tokens=clean.split("\\s+");
+        if(tokens.length>1&&tokens.length<=12){
+            StringBuilder translated=new StringBuilder();
+            int hits=0;
+            for(String token:tokens){
+                OfflineDictionaryDb.Entry entry=myToEn
+                        ?translationDb.findMyanmarTranslation(token)
+                        :translationDb.findEnglish(token.replaceAll("^[^\\p{L}]+|[^\\p{L}']+$",""));
+                String value=null;
+                if(entry!=null){
+                    value=myToEn?entry.englishMeaning:entry.script;
+                }
+                if(value==null||value.trim().isEmpty())value=token;
+                else hits++;
+                if(translated.length()>0)translated.append(' ');
+                translated.append(value);
+            }
+            if(hits>0)return translated.toString();
+        }
+        return null;
     }
 }
