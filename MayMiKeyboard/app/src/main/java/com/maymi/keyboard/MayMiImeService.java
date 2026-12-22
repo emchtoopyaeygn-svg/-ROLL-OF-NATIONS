@@ -439,7 +439,7 @@ public class MayMiImeService extends InputMethodService {
         p.setMargins(dp(2),dp(1),dp(2),dp(1));
         row.addView(tab,p);
         tab.setContentDescription("လက်ရေးထည့်သွင်းမှု");
-        tab.setOnClickListener(v->{handwriting=true;rebuild();});
+        tab.setOnClickListener(v->{stopVoiceTyping();handwriting=true;rebuild();});
     }
     private void addVoiceFunction(LinearLayout row){
         ImageView mic=new ImageView(this);
@@ -477,6 +477,7 @@ public class MayMiImeService extends InputMethodService {
         row.addView(tab,p);
         tab.setContentDescription("စာသားနှင့် Screenshot ဘာသာပြန်ရန်");
         tab.setOnClickListener(v->{
+            stopVoiceTyping();
             try{
                 String sourceText="";
                 InputConnection connection=getCurrentInputConnection();
@@ -666,6 +667,7 @@ public class MayMiImeService extends InputMethodService {
         return new String[]{key};
     }
     private void showPaliPanel(){
+        stopVoiceTyping();
         handwritingRequestGate.invalidate();
         handwriting=false;
         paliMode=!paliMode;
