@@ -152,7 +152,7 @@ public class MayMiImeService extends InputMethodService {
         brand.setTextSize(15); brand.setTypeface(Typeface.DEFAULT_BOLD); brand.setPadding(dp(9),0,0,0);
         top.addView(brand,new LinearLayout.LayoutParams(0,dp(30),1));
         addFunction(top,symbols?"ABC":"123",()->{symbols=!symbols;shift=false;rebuild();},.65f);
-        addFunction(top,"⚙",()->{
+        addIconFunction(top,android.R.drawable.ic_menu_manage,"ဆက်တင်",()->{
             try{startActivity(new android.content.Intent(this,MainActivity.class).addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK));}
             catch(Exception ignored){}
         },.65f);
@@ -247,6 +247,19 @@ public class MayMiImeService extends InputMethodService {
                         .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
             }catch(Exception ignored){}
         });
+    }
+    private void addIconFunction(LinearLayout row,int iconResource,String description,Runnable action,float weight){
+        ImageView icon=new ImageView(this);
+        icon.setImageResource(iconResource);
+        icon.setColorFilter(ink);
+        icon.setScaleType(ImageView.ScaleType.CENTER_INSIDE);
+        icon.setPadding(dp(8),dp(4),dp(8),dp(4));
+        icon.setBackground(round(functionBg,dp(9)));
+        icon.setContentDescription(description);
+        LinearLayout.LayoutParams p=new LinearLayout.LayoutParams(0,dp(29),weight);
+        p.setMargins(dp(2),0,dp(2),0);
+        row.addView(icon,p);
+        icon.setOnClickListener(v->action.run());
     }
     private void addFunction(LinearLayout row,String label,Runnable action,float weight){
         TextView v=key(label,true,label.length()>3?11:15); LinearLayout.LayoutParams p=new LinearLayout.LayoutParams(0,dp(29),weight);
