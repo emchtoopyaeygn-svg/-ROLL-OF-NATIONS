@@ -61,7 +61,7 @@ object MayMiOfflineVoice {
                     model=runBlocking { Whisper.loadModel(context,file.absolutePath) }
                 }
                 if(stopFlag.get()) return@execute
-                post{listener.onStatus("နားထောင်နေပါတယ်… ပြောပြီးရင် မိုက်ခရိုဖုန်းကို ထပ်နှိပ်ပါ။")}
+                post{listener.onStatus("စကားပြောပါ...")}
                 if(context.checkSelfPermission(Manifest.permission.RECORD_AUDIO)!=PackageManager.PERMISSION_GRANTED)
                     throw SecurityException("မိုက်ခရိုဖုန်းအသုံးပြုခွင့် မရသေးပါ။")
                 val min=AudioRecord.getMinBufferSize(RATE,AudioFormat.CHANNEL_IN_MONO,AudioFormat.ENCODING_PCM_16BIT)
@@ -72,14 +72,35 @@ object MayMiOfflineVoice {
                 rec.startRecording()
                 val pcm=File(context.cacheDir,"maymi-voice.wav")
                 FileOutputStream(pcm).use { out ->
-                    val head=ByteArray(44)
                     val buffer=ByteArray(8192)
                     var total=0
+                    var speechStarted=false
+                    var silenceMs=0L
                     while(!stopFlag.get() && total<RATE*2*20) {
                         val n=rec.read(buffer,0,buffer.size)
-                        if(n>0){out.write(buffer,0,n);total+=n}
+                        if(n>0){
+                            out.write(buffer,0,n)
+                            total+=n
+                            var sumSquares=0.0
+                            val samples=n/2
+                            var p=0
+                            while(p+1<n){
+                                val sample=((buffer[p].toInt() and 0xff) or (buffer[p+1].toInt() shl 8)).toShort().toInt()
+                                sumSquares+=sample.toDouble()*sample.toDouble()
+                                p+=2
+                            }
+                            val rms=if(samples>0) kotlin.math.sqrt(sumSquares/samples) else 0.0
+                            val chunkMs=(samples*1000L)/RATE
+                            if(rms>=550.0){
+                                speechStarted=true
+                                silenceMs=0L
+                            } else if(speechStarted) {
+                                silenceMs+=chunkMs
+                            }
+                            if(speechStarted && silenceMs>=1500L) break
+                        }
                     }
-                    if(total<16000) throw Exception("အသံမကြားရပါ။ ထပ်ပြောကြည့်ပါ။")
+                    if(total<16000 || !speechStarted) throw Exception("အသံမကြားရပါ၊ ထပ်မံပြောဆိုပါ")
                     out.fd.sync()
                     writeHeader(pcm,total)
                 }
