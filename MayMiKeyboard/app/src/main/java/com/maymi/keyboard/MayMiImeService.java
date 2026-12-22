@@ -1077,10 +1077,8 @@ public class MayMiImeService extends InputMethodService {
         }
         if(myanglishMode){
             List<String> phonetic=myanglishDictionary==null?new ArrayList<>():myanglishDictionary.suggestions(typedBuffer,3);
-            if(phonetic.isEmpty()){
-                String fallback=MyanglishDictionary.transliterate(typedBuffer);
-                if(fallback!=null&&!fallback.isEmpty())phonetic.add(fallback);
-            }
+            if(phonetic.isEmpty())
+                phonetic.addAll(MyanglishDictionary.transliterationCandidates(typedBuffer));
             if(!phonetic.isEmpty())renderCandidateWords(phonetic);
             return;
         }
