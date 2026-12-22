@@ -762,8 +762,17 @@ public class MayMiImeService extends InputMethodService {
     }
     private void chooseCandidate(String word){
         InputConnection ic=getCurrentInputConnection();if(ic==null)return;
-        int count=typedBuffer.codePointCount(0,typedBuffer.length());
-        if(count>0)deleteBeforeCodePoints(ic,count);
+        if(!typedBuffer.isEmpty()){
+            CharSequence before=ic.getTextBeforeCursor(96,0);
+            if(!MyanmarCandidateReplacement.matchesTypedSuffix(before,typedBuffer)){
+                // The cursor moved or editor text changed; do not replace unrelated text.
+                typedBuffer="";
+                refreshCandidates();
+                return;
+            }
+            int count=typedBuffer.codePointCount(0,typedBuffer.length());
+            deleteBeforeCodePoints(ic,count);
+        }
         ic.commitText(word,1);typedBuffer="";refreshCandidates();
     }
     private void loadPaliDictionaryAsync(){
