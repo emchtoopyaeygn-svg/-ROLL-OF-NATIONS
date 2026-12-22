@@ -55,7 +55,7 @@ public final class MyanglishDictionary {
         for(Map.Entry<String,String> item:loadedEntries.entrySet())
             index.put(compact(item.getKey()),item.getValue());
         entries=Collections.unmodifiableMap(loadedEntries);
-        prefixIndex=Collections.unmodifiableNavigableMap(index);
+        prefixIndex=index; // Published once after construction; never mutated afterwards.
         loaded=true;
         loader.shutdown();
     }
