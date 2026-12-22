@@ -1243,7 +1243,8 @@ public class MayMiImeService extends InputMethodService {
                     if(session!=voiceSessionId)return;
                     voiceListening=false;
                     destroySpeechRecognizer();
-                    if(error==SpeechRecognizer.ERROR_CLIENT || error==SpeechRecognizer.ERROR_SERVER){
+                    if(error==SpeechRecognizer.ERROR_CLIENT || error==SpeechRecognizer.ERROR_SERVER
+                            || error==SpeechRecognizer.ERROR_SERVER_DISCONNECTED){
                         startOfflineVoiceTyping(session);
                         return;
                     }
