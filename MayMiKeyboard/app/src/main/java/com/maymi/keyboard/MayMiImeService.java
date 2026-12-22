@@ -517,11 +517,15 @@ public class MayMiImeService extends InputMethodService {
         setHandwritingStatus("လက်ရေးဖတ်နေပါတယ်…");
         final int requestId=handwritingRequestGate.begin();
         final String requestLanguage=handwritingModelLanguage();
-        Ink ink=handwritingCanvas.getInk();
+        final HandwritingCanvasView requestCanvas=handwritingCanvas;
+        final LinearLayout requestCandidateRow=handwritingCandidateRow;
+        Ink ink=requestCanvas.getInk();
         handwritingRecognizer.recognize(ink)
             .addOnSuccessListener(result->{
                 if(!handwritingRequestGate.isCurrent(requestId) || !handwriting
-                        || !requestLanguage.equals(handwritingModelLanguage()))return;
+                        || !requestLanguage.equals(handwritingModelLanguage())
+                        || requestCanvas!=handwritingCanvas
+                        || requestCandidateRow!=handwritingCandidateRow)return;
                 List<String> rawCandidates=new ArrayList<>();
                 for(int candidateIndex=0;candidateIndex<result.getCandidates().size();candidateIndex++){
                     rawCandidates.add(result.getCandidates().get(candidateIndex).getText());
@@ -534,7 +538,9 @@ public class MayMiImeService extends InputMethodService {
             })
             .addOnFailureListener(error->{
                 if(handwritingRequestGate.isCurrent(requestId) && handwriting
-                        && requestLanguage.equals(handwritingModelLanguage()))
+                        && requestLanguage.equals(handwritingModelLanguage())
+                        && requestCanvas==handwritingCanvas
+                        && requestCandidateRow==handwritingCandidateRow)
                     setHandwritingStatus("ဖတ်မရသေးပါ။ ပိုရှင်းအောင်ရေးပြီး ပြန်စမ်းပါ။");
             });
     }
