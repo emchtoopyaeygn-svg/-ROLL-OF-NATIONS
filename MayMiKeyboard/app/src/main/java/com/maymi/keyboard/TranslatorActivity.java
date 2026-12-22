@@ -205,10 +205,10 @@ public class TranslatorActivity extends Activity {
         translateReply.setOnClickListener(v->{
             String reply=quickReply.getText().toString().trim();
             if(reply.isEmpty()){status.setText("ပြန်စာကို မြန်မာလို အရင်ရေးပါ။");return;}
-            String previous=input.getText().toString();boolean previousDirection=myanmarToEnglish;
-            input.setText(reply);myanmarToEnglish=true;translateText();
-            // The translated result is inserted after the async translation completes.
             pendingQuickReplyInsert=true;
+            input.setText(reply);myanmarToEnglish=true;
+            if(direction!=null)direction.setText("မြန်မာ → English");
+            translateText();
         });
         LinearLayout.LayoutParams translateReplyParams=matchWrap();translateReplyParams.topMargin=dp(6);
         root.addView(translateReply,translateReplyParams);
@@ -267,7 +267,7 @@ public class TranslatorActivity extends Activity {
                 for(com.google.mlkit.vision.text.Text.Line line:block.getLines()){
                     String value=line.getText().trim();
                     if(value.matches("(?s).*\\p{IsLatin}.*") && value.length()>1){
-                        if(lines.length()>0)lines.append("\\n");lines.append(value);
+                        if(lines.length()>0)lines.append('\n');lines.append(value);
                     }
                 }
             }
@@ -420,12 +420,14 @@ public class TranslatorActivity extends Activity {
         if(cached != null && !cached.trim().isEmpty()) {
             output.setText(cached);
             status.setText("SQLite Cache မှ ချက်ချင်းပြန်ပြထားပါတယ်။ Offline အသုံးပြုနိုင်ပါတယ်။");
+            insertPendingReply(cached);
             return;
         }
         String offline = offlineDictionaryTranslation(source,myanmarToEnglish);
         if(offline!=null&&!offline.trim().isEmpty()){
             output.setText(offline);
             status.setText("စက်တွင်း SQLite Dictionary မှ ပြန်ဆိုထားပါတယ်။ အင်တာနက်မလိုပါ။");
+            insertPendingReply(offline);
             return;
         }
         busy = true;
@@ -444,10 +446,17 @@ public class TranslatorActivity extends Activity {
                 } else {
                     output.setText(result);
                     status.setText(translated == null ? "Offline အခြေခံစကားစုမှ ပြန်ဆိုထားပါတယ်။" : "Online ဘာသာပြန်ပြီးပါပြီ။");
-                    if(pendingQuickReplyInsert){pendingQuickReplyInsert=false;boolean inserted=MayMiImeService.insertTextIntoCurrentEditor(result);Toast.makeText(this,inserted?"English ပြန်စာကို ထည့်ပြီးပါပြီ။":"ဂိမ်း chat ထဲက စာရိုက်ကွက်ကို အရင်ဖွင့်ပါ။",Toast.LENGTH_LONG).show();}
+                    insertPendingReply(result);
                 }
             });
         }).start();
+    }
+
+    private void insertPendingReply(String value){
+        if(!pendingQuickReplyInsert)return;
+        pendingQuickReplyInsert=false;
+        boolean inserted=MayMiImeService.insertTextIntoCurrentEditor(value);
+        Toast.makeText(this,inserted?"English ပြန်စာကို ထည့်ပြီးပါပြီ။":"ဂိမ်း chat ထဲက စာရိုက်ကွက်ကို အရင်ဖွင့်ပါ။",Toast.LENGTH_LONG).show();
     }
 
     private String requestOnlineTranslation(String text,String from,String to) {
