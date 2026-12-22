@@ -42,7 +42,7 @@ import com.google.mlkit.vision.digitalink.recognition.DigitalInkRecognizerOption
 import com.google.mlkit.vision.digitalink.recognition.Ink;
 
 public class MayMiImeService extends InputMethodService {
-    private boolean english=false, symbols=false, shift=false;
+    private boolean english=false, symbols=false, shift=false, paliMode=false;
     private LinearLayout panel, candidates;
     private String typedBuffer="";
     private PopupWindow previewPopup, alternatePopup;
@@ -115,8 +115,17 @@ public class MayMiImeService extends InputMethodService {
         "ဘာလုပ်နေလဲ","ဘယ်သွားမလဲ","ဒီနေ့","မနက်ဖြန်","မိသားစု","သူငယ်ချင်း","စာအုပ်","ဖုန်း","ကောင်းတယ်","တောင်းပန်ပါတယ်"
     };
     private static final String[] PALI={
-        "က္","ဂ္","စ္","ဇ္","ဋ္","ဌ္","ဏ္","တ္","ဒ္","န္","ပ္","ဗ္","မ္","ယျ","လ္","ဝ္","သ္","ဟ္",
-        "က္က","က္ခ","ဂ္ဂ","စ္စ","ဋ္ဋ","ဏ္ဏ","တ္တ","ဒ္ဒ","န္ဒ","န္တ","ပ္ပ","ဗ္ဗ","မ္မ","လ္လ","သ္သ","ဒ္ဓ","ဗ္ဘ"
+        "က္က","က္ခ","ဂ္ဂ","ဂ္ဃ","င်္က","င်္ခ","င်္ဂ","င်္ဃ",
+        "စ္စ","စ္ဆ","ဇ္ဇ","ဇ္ဈ","ဉ္စ","ဉ္ဆ","ဉ္ဇ","ဉ္ဈ",
+        "ဋ္ဋ","ဋ္ဌ","ဍ္ဍ","ဍ္ဎ","ဏ္ဋ","ဏ္ဌ","ဏ္ဍ","ဏ္ဎ","ဏ္ဏ",
+        "တ္တ","တ္ထ","ဒ္ဒ","ဒ္ဓ","န္တ","န္ထ","န္ဒ","န္ဓ","န္န",
+        "ပ္ပ","ပ္ဖ","ဗ္ဗ","ဗ္ဘ","မ္ပ","မ္ဖ","မ္ဗ","မ္ဘ","မ္မ",
+        "လ္လ","ဿ","သ္မ","သ္သ","ဟ္မ","ဟ္န","ဠှ","ဠ္ဠ",
+        "င်္သ","မ္ယ","န္ယ","တ္ဝ","ဒ္ဝ","သ္ဝ","ဟ္ဝ","တ္ရ","ဒ္ရ",
+        "က္ချ","ဂ္ဃျ","စ္ဆျ","ဇ္ဈျ","ဋ္ဌျ","ဍ္ဎျ","တ္ထျ","ဒ္ဓျ","န္တျ","န္ဒျ","န္ဓျ",
+        "ဗ္ဗျ","ဗ္ဘျ","မ္ဗျ","မ္ဘျ","မ္မျ","လ္လျ","ဿျ","သ္မျ",
+        "က္ယ","ခ္ယ","စ္ယ","တ္ယ","ဒ္ယ","န္ဝ","သ္က","သ္ခ","သ္တ","သ္ထ","သ္န","သ္ပ",
+        "သ္ဖ","သ္ယ","သ္ရ","ဟ္ယ","ဟ္ရ","ဟ္လ","ဟ္ဝ","ဠ္ဠ","္"
     };
 
     @Override public void onCreate(){
@@ -143,6 +152,7 @@ public class MayMiImeService extends InputMethodService {
     private void rebuild(){
         if(panel==null)return; panel.removeAllViews();
         if(handwriting){buildHandwritingPanel();return;}
+        if(paliMode){buildPaliPanel();return;}
         LinearLayout top=new LinearLayout(this); top.setGravity(Gravity.CENTER_VERTICAL);
         // Replace the former MayMi wordmark with a dedicated Pali stacked-consonant tab.
         addFunction(top,"ပါဠ်ဆင့်",this::showPaliPanel,1.0f);
@@ -405,46 +415,57 @@ public class MayMiImeService extends InputMethodService {
         if(key.equals("မ"))return new String[]{"မ","ပ","ဖ","ဗ","ဘ"};
         return new String[]{key};
     }
-    private void addPaliSection(LinearLayout container,String heading,int from,int to){
-        TextView title=new TextView(this);
-        title.setText(heading);title.setTextColor(accent);title.setTextSize(12);
-        title.setTypeface(Typeface.DEFAULT_BOLD);title.setPadding(dp(5),dp(7),dp(5),dp(4));
-        container.addView(title,new LinearLayout.LayoutParams(-1,dp(27)));
-        int columns=4;
-        for(int i=from;i<to;i+=columns){
-            LinearLayout row=new LinearLayout(this);row.setGravity(Gravity.CENTER);
-            for(int j=i;j<Math.min(i+columns,to);j++){
-                final String syllable=PALI[j];
-                TextView key=key(syllable,false,18);
-                LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(0,dp(39),1);
-                lp.setMargins(dp(3),dp(3),dp(3),dp(3));row.addView(key,lp);
-                key.setOnClickListener(v->{
-                    typeText(syllable);
-                    if(alternatePopup!=null){alternatePopup.dismiss();alternatePopup=null;}
-                });
-            }
-            container.addView(row,new LinearLayout.LayoutParams(-1,dp(45)));
-        }
-    }
     private void showPaliPanel(){
-        if(alternatePopup!=null)alternatePopup.dismiss();
-        LinearLayout content=new LinearLayout(this);content.setOrientation(LinearLayout.VERTICAL);
-        content.setPadding(dp(7),dp(5),dp(7),dp(7));
-        content.setBackground(round(bg,dp(14)));
-        TextView heading=new TextView(this);heading.setText("ပါဠ်ဆင့် စာလုံးများ");
-        heading.setTextColor(ink);heading.setTextSize(15);heading.setTypeface(Typeface.DEFAULT_BOLD);
-        heading.setGravity(Gravity.CENTER_VERTICAL);heading.setPadding(dp(5),dp(3),dp(5),dp(5));
-        content.addView(heading,new LinearLayout.LayoutParams(-1,dp(31)));
-        // Separate the virama starters from ready-made stacked consonants.
-        addPaliSection(content,"အဆင့်ဆင့် ရိုက်ရန် (္)",0,18);
-        addPaliSection(content,"အသင့်သုံး ပါဠ်ဆင့်တွဲများ",18,PALI.length);
+        handwritingRequestGate.invalidate();
+        handwriting=false;
+        paliMode=!paliMode;
+        rebuild();
+    }
+
+    private void buildPaliPanel(){
+        LinearLayout header=new LinearLayout(this);
+        header.setGravity(Gravity.CENTER_VERTICAL);
+        TextView title=new TextView(this);
+        title.setText("ပါဠ်ဆင့် စာလုံးများ");
+        title.setTextColor(accent);
+        title.setTextSize(15);
+        title.setTypeface(Typeface.DEFAULT_BOLD);
+        header.addView(title,new LinearLayout.LayoutParams(0,dp(36),1));
+        TextView keyboard=key("⌨",true,19);
+        LinearLayout.LayoutParams backParams=new LinearLayout.LayoutParams(dp(52),dp(34));
+        header.addView(keyboard,backParams);
+        keyboard.setOnClickListener(v->{paliMode=false;rebuild();});
+        panel.addView(header,new LinearLayout.LayoutParams(-1,dp(39)));
+
         android.widget.ScrollView scroll=new android.widget.ScrollView(this);
-        scroll.setFillViewport(false);scroll.setVerticalScrollBarEnabled(false);scroll.addView(content);
-        alternatePopup=new PopupWindow(scroll,dp(318),dp(250),true);
-        alternatePopup.setBackgroundDrawable(new ColorDrawable(Color.TRANSPARENT));
-        alternatePopup.setElevation(dp(10));alternatePopup.setOutsideTouchable(true);
-        try{alternatePopup.showAtLocation(panel,Gravity.BOTTOM|Gravity.CENTER_HORIZONTAL,0,dp(86));}
-        catch(Exception ignored){}
+        scroll.setFillViewport(false);
+        scroll.setVerticalScrollBarEnabled(false);
+        LinearLayout grid=new LinearLayout(this);
+        grid.setOrientation(LinearLayout.VERTICAL);
+        grid.setPadding(dp(1),dp(2),dp(1),dp(3));
+        for(int i=0;i<PALI.length;i+=7){
+            LinearLayout row=new LinearLayout(this);
+            row.setGravity(Gravity.CENTER);
+            for(int j=i;j<Math.min(i+7,PALI.length);j++){
+                final String syllable=PALI[j];
+                TextView item=key(syllable,false,syllable.length()>3?13:17);
+                LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(0,dp(42),1);
+                lp.setMargins(dp(2),dp(2),dp(2),dp(2));
+                row.addView(item,lp);
+                item.setOnClickListener(v->typeText(syllable));
+            }
+            grid.addView(row,new LinearLayout.LayoutParams(-1,dp(46)));
+        }
+        scroll.addView(grid);
+        panel.addView(scroll,new LinearLayout.LayoutParams(-1,0,1));
+
+        LinearLayout bottom=new LinearLayout(this);
+        bottom.setGravity(Gravity.CENTER);
+        addBottom(bottom,"⌨",1.0f,()->{paliMode=false;rebuild();});
+        addBottom(bottom,"⌫",.85f,this::backspace);
+        addBottom(bottom,"space",1.7f,()->typeText(" "));
+        addBottom(bottom,"↵",.9f,this::enterAction);
+        panel.addView(bottom,new LinearLayout.LayoutParams(-1,dp(45)));
     }
 
     private String handwritingModelLanguage(){
