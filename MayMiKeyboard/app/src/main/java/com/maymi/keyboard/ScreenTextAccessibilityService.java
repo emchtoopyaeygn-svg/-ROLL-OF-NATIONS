@@ -262,10 +262,35 @@ public final class ScreenTextAccessibilityService extends AccessibilityService {
     }
 
     @Override public void onAccessibilityEvent(AccessibilityEvent event) {
-        if (event == null || event.getPackageName() == null) return;
-        if (MLBB_PACKAGE.contentEquals(event.getPackageName()) && autoTranslateEnabled) {
-            scheduleNextScan(150L);
+        if (event == null || event.getPackageName() == null || !autoTranslateEnabled
+                || !MLBB_PACKAGE.contentEquals(event.getPackageName())) return;
+
+        // Prefer real accessibility text when the game exposes chat as text.
+        // Canvas-rendered chat is still handled by the slower screenshot/OCR fallback.
+        int type = event.getEventType();
+        if (type != AccessibilityEvent.TYPE_VIEW_TEXT_CHANGED
+                && type != AccessibilityEvent.TYPE_WINDOW_CONTENT_CHANGED
+                && type != AccessibilityEvent.TYPE_VIEW_TEXT_SELECTION_CHANGED) return;
+
+        CharSequence description = event.getContentDescription();
+        if (description != null) acceptAccessibilityLine(description);
+        for (CharSequence item : event.getText()) {
+            acceptAccessibilityLine(item);
         }
+    }
+
+    private void acceptAccessibilityLine(CharSequence raw) {
+        if (raw == null) return;
+        String value = raw.toString().trim();
+        if (value.length() < 2 || value.length() > 120
+                || !value.matches("(?s).*\\\\p{IsLatin}.*")) return;
+        String key = value.toLowerCase(Locale.ROOT).replaceAll("\\\\s+", " ").trim();
+        if (key.equals("on") || key.equals("off") || !seenLines.add(key)) return;
+        while (seenLines.size() > MAX_SEEN_LINES) {
+            String first = seenLines.iterator().next();
+            seenLines.remove(first);
+        }
+        translateNewLines(java.util.Collections.singletonList(value));
     }
 
     @Override public void onInterrupt() {}
