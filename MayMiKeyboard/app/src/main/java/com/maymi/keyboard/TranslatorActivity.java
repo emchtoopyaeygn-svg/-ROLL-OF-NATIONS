@@ -11,6 +11,7 @@ import android.net.Uri;
 import android.os.Bundle;
 import android.os.Handler;
 import android.os.Looper;
+import android.provider.Settings;
 import android.view.Gravity;
 import android.widget.Button;
 import android.widget.EditText;
@@ -43,6 +44,7 @@ public class TranslatorActivity extends Activity {
     private EditText input;
     private TextView output;
     private TextView status;
+    private LinearLayout screenSentences;
     private Button direction;
     private boolean myanmarToEnglish = true;
     private boolean busy = false;
@@ -106,6 +108,24 @@ public class TranslatorActivity extends Activity {
         editParams.topMargin = dp(12);
         root.addView(input,editParams);
 
+        LinearLayout editActions=new LinearLayout(this);
+        editActions.setGravity(Gravity.CENTER);
+        Button clear=button("Clear");
+        clear.setOnClickListener(v->{input.setText("");output.setText("");});
+        editActions.addView(clear,new LinearLayout.LayoutParams(0,dp(42),1));
+        Button paste=button("Paste");
+        paste.setOnClickListener(v->{
+            ClipboardManager manager=(ClipboardManager)getSystemService(Context.CLIPBOARD_SERVICE);
+            if(manager!=null&&manager.hasPrimaryClip()&&manager.getPrimaryClip()!=null&&manager.getPrimaryClip().getItemCount()>0){
+                CharSequence clip=manager.getPrimaryClip().getItemAt(0).coerceToText(this);
+                if(clip!=null)input.setText(clip);
+            }
+        });
+        LinearLayout.LayoutParams pasteParams=new LinearLayout.LayoutParams(0,dp(42),1);
+        pasteParams.leftMargin=dp(8);editActions.addView(paste,pasteParams);
+        LinearLayout.LayoutParams editActionsParams=matchWrap();editActionsParams.topMargin=dp(8);
+        root.addView(editActions,editActionsParams);
+
         LinearLayout actions = new LinearLayout(this);
         actions.setOrientation(LinearLayout.HORIZONTAL);
         actions.setGravity(Gravity.CENTER);
@@ -117,6 +137,10 @@ public class TranslatorActivity extends Activity {
         LinearLayout.LayoutParams screenshotParams = new LinearLayout.LayoutParams(0,dp(48),1.25f);
         screenshotParams.leftMargin = dp(8);
         actions.addView(screenshot,screenshotParams);
+        Button readScreen=button("Read Screen Text");
+        readScreen.setOnClickListener(v->readScreenText());
+        LinearLayout.LayoutParams readerParams=new LinearLayout.LayoutParams(0,dp(48),1.15f);
+        readerParams.leftMargin=dp(8);actions.addView(readScreen,readerParams);
         LinearLayout.LayoutParams actionsParams = matchWrap();
         actionsParams.topMargin = dp(10);
         root.addView(actions,actionsParams);
@@ -127,6 +151,11 @@ public class TranslatorActivity extends Activity {
         status.setTextSize(12);
         status.setPadding(0,dp(10),0,dp(8));
         root.addView(status);
+
+        screenSentences=new LinearLayout(this);
+        screenSentences.setOrientation(LinearLayout.VERTICAL);
+        LinearLayout.LayoutParams sentenceParams=matchWrap();sentenceParams.topMargin=dp(4);
+        root.addView(screenSentences,sentenceParams);
 
         TextView resultLabel = new TextView(this);
         resultLabel.setText("ဘာသာပြန်ရလဒ်");
@@ -158,13 +187,53 @@ public class TranslatorActivity extends Activity {
         copyParams.topMargin = dp(10);
         root.addView(copy,copyParams);
 
+        Button insert=button("Insert into current app");
+        insert.setOnClickListener(v->{
+            String value=output.getText().toString();
+            if(value.isEmpty()||value.equals("ရလဒ် ဒီနေရာမှာ ပေါ်ပါမယ်။"))return;
+            boolean inserted=MayMiImeService.insertTextIntoCurrentEditor(value);
+            Toast.makeText(this,inserted?"စာသား ထည့်ပြီးပါပြီ။":"လက်ရှိစာရိုက်နေတဲ့နေရာ မရရှိသေးပါ။ ကီးဘုတ်ကို ပြန်ဖွင့်ပြီး ထပ်စမ်းပါ။",Toast.LENGTH_LONG).show();
+        });
+        LinearLayout.LayoutParams insertParams=matchWrap();insertParams.topMargin=dp(8);
+        root.addView(insert,insertParams);
+
         TextView privacy = new TextView(this);
-        privacy.setText("Online ဘာသာပြန်ရာတွင် စာသားကို MyMemory ဝန်ဆောင်မှုသို့ ပို့ပါမယ်။ လျှို့ဝှက်စာများ မပို့ပါနှင့်။ Offline စနစ်မှာ လက်ရှိ အခြေခံစကားစုအနည်းငယ်သာ ပါဝင်ပြီး အပြည့်အစုံ AI ဘာသာပြန်မဟုတ်သေးပါ။");
+        privacy.setText("လက်ရှိဘာသာပြန်စနစ်သည် Online MyMemory နှင့် အခြေခံ Offline စကားစုများကိုသာ အသုံးပြုနေပါသည်။ ML Kit ၏ တရားဝင် On-Device Translation ဘာသာစကားစာရင်းတွင် မြန်မာဘာသာ မပါဝင်သေးသောကြောင့် အပြည့်အဝ Offline English ↔ Myanmar AI ကို မဖော်ပြထားပါ။ Online အသုံးပြုလျှင် စာသားသည် MyMemory ဝန်ဆောင်မှုသို့ ပို့ပါမည်။ Screen Reader ကို ဖွင့်ပါက မြင်ရသော အခြားအက်ပ်စာသားများကို MayMi ထဲတွင် ပြသပါမည်။");
         privacy.setTextColor(Color.rgb(150,158,174));
         privacy.setTextSize(11);
         privacy.setPadding(0,dp(14),0,0);
         root.addView(privacy);
         setContentView(scroll);
+    }
+
+    private void readScreenText(){
+        if(!ScreenTextAccessibilityService.isEnabled(this)){
+            status.setText("Screen Text ဖတ်ရန် Android Accessibility ခွင့်ပြုချက်ကို ဖွင့်ပေးပါ။");
+            startActivity(new Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS));
+            return;
+        }
+        String captured=getSharedPreferences("maymi_screen_reader",MODE_PRIVATE)
+                .getString("last_screen_text","");
+        if(captured.trim().isEmpty()){
+            status.setText("ဖတ်လို့ရတဲ့စာ မတွေ့သေးပါ။ မူရင်းအက်ပ်ကို ပြန်ဖွင့်ပြီး စာသားပေါ်မှာ ခဏရွှေ့ကြည့်ပါ။");
+            return;
+        }
+        screenSentences.removeAllViews();
+        String[] lines=captured.split("\\R+");
+        int shown=0;
+        for(String line:lines){
+            String sentence=line.trim();
+            if(sentence.isEmpty()||shown>=40)continue;
+            TextView item=new TextView(this);
+            item.setText(sentence);item.setTextColor(Color.WHITE);item.setTextSize(14);
+            item.setPadding(dp(10),dp(9),dp(10),dp(9));
+            item.setBackground(round(Color.rgb(43,48,59)));
+            LinearLayout.LayoutParams lp=matchWrap();lp.topMargin=dp(4);
+            screenSentences.addView(item,lp);
+            item.setOnClickListener(v->{input.setText(sentence);status.setText("ရွေးထားတဲ့စာကြောင်းကို ဘာသာပြန်နေပါတယ်…");translateText();});
+            shown++;
+        }
+        status.setText("မျက်နှာပြင်စာသား "+shown+" ကြောင်း ရရှိပါပြီ။ ဘာသာပြန်လိုတဲ့ စာကြောင်းကို ရွေးပါ။");
     }
 
     private LinearLayout.LayoutParams matchWrap() {
