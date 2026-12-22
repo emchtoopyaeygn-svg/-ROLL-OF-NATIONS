@@ -18,7 +18,7 @@ import java.util.concurrent.Executors;
 /** Background-loaded offline Myanglish dictionary with indexed, typo-tolerant prefix lookup. */
 public final class MyanglishDictionary {
     private volatile Map<String,String> entries=Collections.emptyMap();
-    private volatile NavigableMap<String,String> prefixIndex=Collections.emptyNavigableMap();
+    private volatile NavigableMap<String,String> prefixIndex=new TreeMap<>();
     private volatile boolean loaded;
     private final ExecutorService loader=Executors.newSingleThreadExecutor(r->{
         Thread t=new Thread(r,"MayMi-Myanglish-Dictionary");
