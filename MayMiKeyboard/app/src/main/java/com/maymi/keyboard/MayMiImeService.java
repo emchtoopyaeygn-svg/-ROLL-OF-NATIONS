@@ -252,6 +252,10 @@ public class MayMiImeService extends InputMethodService {
         panel.addView(bottom,new LinearLayout.LayoutParams(-1,dp(45)));
     }
     private void cycleInputMode(){
+        if(myanglishMode&&!typedBuffer.isEmpty()){
+            InputConnection ic=getCurrentInputConnection();
+            if(ic!=null)ic.finishComposingText();
+        }
         if(!english){english=true;myanglishMode=true;}
         else if(myanglishMode){myanglishMode=false;}
         else{english=false;myanglishMode=false;}
