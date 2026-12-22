@@ -20,6 +20,8 @@ import android.os.Looper;
 import android.os.Bundle;
 import android.content.pm.PackageManager;
 import android.content.Intent;
+import android.content.SharedPreferences;
+import android.media.AudioManager;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
@@ -43,6 +45,9 @@ import com.google.mlkit.vision.digitalink.recognition.Ink;
 
 public class MayMiImeService extends InputMethodService {
     private boolean english=false, symbols=false, shift=false, paliMode=false;
+    private SharedPreferences keyboardPrefs;
+    private SharedPreferences.OnSharedPreferenceChangeListener preferenceListener;
+    private boolean soundEnabled=true, vibrationEnabled=true, popupEnabled=true, suggestionsEnabled=true;
     private LinearLayout panel, candidates;
     private String typedBuffer="";
     private PopupWindow previewPopup, alternatePopup;
@@ -71,8 +76,8 @@ public class MayMiImeService extends InputMethodService {
     private LinearLayout handwritingCandidateRow;
     private TextView handwritingStatus;
     private boolean voiceListening=false;
-    private final int bg=Color.rgb(22,25,32), keyBg=Color.rgb(43,48,59),
-        functionBg=Color.rgb(57,65,79), ink=Color.WHITE, muted=Color.rgb(198,205,218),
+    private int bg=Color.rgb(22,22,24), keyBg=Color.rgb(44,44,46),
+        functionBg=Color.rgb(58,58,62), ink=Color.WHITE, muted=Color.rgb(198,205,218),
         accent=Color.rgb(171,181,255);
 
     // Frozen/Zawgyi-Old inspired QWERTY map. Values are Unicode, not Zawgyi bytes.
@@ -131,6 +136,43 @@ public class MayMiImeService extends InputMethodService {
     @Override public void onCreate(){
         super.onCreate();
         dictionaryDb=new OfflineDictionaryDb(this);
+        keyboardPrefs=getSharedPreferences("maymi_keyboard_settings",MODE_PRIVATE);
+        applyKeyboardPreferences();
+        preferenceListener=(prefs,key)->{
+            applyKeyboardPreferences();
+            if(panel!=null)rebuild();
+        };
+        keyboardPrefs.registerOnSharedPreferenceChangeListener(preferenceListener);
+    }
+
+    private void applyKeyboardPreferences(){
+        if(keyboardPrefs==null)return;
+        soundEnabled=keyboardPrefs.getBoolean("key_sound",true);
+        vibrationEnabled=keyboardPrefs.getBoolean("key_vibration",true);
+        popupEnabled=keyboardPrefs.getBoolean("key_popup",true);
+        suggestionsEnabled=keyboardPrefs.getBoolean("word_suggestions",true);
+        String theme=keyboardPrefs.getString("keyboard_theme","dark");
+        boolean dark="dark".equals(theme);
+        if("system".equals(theme)){
+            int mask=getResources().getConfiguration().uiMode & android.content.res.Configuration.UI_MODE_NIGHT_MASK;
+            dark=mask==android.content.res.Configuration.UI_MODE_NIGHT_YES;
+        }
+        if(dark){
+            bg=Color.rgb(22,22,24);keyBg=Color.rgb(44,44,46);functionBg=Color.rgb(58,58,62);
+            ink=Color.WHITE;muted=Color.rgb(198,205,218);accent=Color.rgb(171,181,255);
+        }else{
+            bg=Color.rgb(209,211,217);keyBg=Color.WHITE;functionBg=Color.rgb(245,246,249);
+            ink=Color.rgb(35,36,42);muted=Color.rgb(78,81,92);accent=Color.rgb(88,101,164);
+        }
+    }
+
+    private void playKeySound(int effect){
+        if(!soundEnabled)return;
+        try{
+            AudioManager audio=(AudioManager)getSystemService(AUDIO_SERVICE);
+            if(audio!=null && audio.getRingerMode()==AudioManager.RINGER_MODE_NORMAL)
+                audio.playSoundEffect(effect);
+        }catch(Exception ignored){}
     }
 
     @Override public View onCreateInputView(){
@@ -306,8 +348,8 @@ public class MayMiImeService extends InputMethodService {
                 int actionType=event.getActionMasked();
                 if(actionType==MotionEvent.ACTION_DOWN){
                     stopDeleteRepeat();
-                    view.performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP);
-                    view.setScaleX(.96f);view.setScaleY(.96f);showPreview(view,label);
+                    if(vibrationEnabled)view.performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP);
+                    view.setScaleX(.96f);view.setScaleY(.96f);if(popupEnabled)showPreview(view,label);
                     deletePressed=true;
                     backspace();
                     deleteRepeatTask=new Runnable(){
@@ -346,8 +388,8 @@ public class MayMiImeService extends InputMethodService {
         v.setElevation(dp(function?0:1));
         v.setOnTouchListener((view,event)->{
             if(event.getAction()==MotionEvent.ACTION_DOWN){
-                view.performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP);
-                view.setScaleX(.96f);view.setScaleY(.96f);showPreview(view,label);
+                if(vibrationEnabled)view.performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP);
+                view.setScaleX(.96f);view.setScaleY(.96f);if(popupEnabled)showPreview(view,label);
             }else if(event.getAction()==MotionEvent.ACTION_UP||event.getAction()==MotionEvent.ACTION_CANCEL){
                 view.setScaleX(1f);view.setScaleY(1f);
                 handler.postDelayed(this::hidePreview,80);
@@ -362,6 +404,7 @@ public class MayMiImeService extends InputMethodService {
     }
     private int dp(float n){return Math.round(n*getResources().getDisplayMetrics().density);}
     private void showPreview(View anchor,String value){
+        if(!popupEnabled)return;
         hidePreview();
         TextView bubble=new TextView(this);bubble.setText(value);bubble.setTextSize(27);
         bubble.setTextColor(Color.rgb(30,31,36));bubble.setGravity(Gravity.CENTER);
@@ -744,6 +787,7 @@ public class MayMiImeService extends InputMethodService {
     private void stopVoiceTyping(){voiceListening=false;MayMiOfflineVoice.stop();}
     @Override public void onDestroy(){
         serviceDestroyed=true;
+        if(keyboardPrefs!=null&&preferenceListener!=null)keyboardPrefs.unregisterOnSharedPreferenceChangeListener(preferenceListener);
         handwritingRequestGate.invalidate();
         stopDeleteRepeat();
         stopVoiceTyping();
@@ -783,6 +827,7 @@ public class MayMiImeService extends InputMethodService {
     }
     private void typeText(String value){
         InputConnection ic=getCurrentInputConnection();if(ic==null)return;
+        playKeySound(" ".equals(value)?AudioManager.FX_KEYPRESS_SPACEBAR:AudioManager.FX_KEYPRESS_STANDARD);
         if(!english && "\u1031".equals(value) && !typedBuffer.isEmpty()){
             String corrected=MyanmarTextComposer.insertPrebaseE(typedBuffer);
             if(!corrected.equals(typedBuffer)){
@@ -805,6 +850,7 @@ public class MayMiImeService extends InputMethodService {
     private void finishWith(String value){typeText(value);}
     private void backspace(){
         InputConnection ic=getCurrentInputConnection();if(ic==null)return;
+        playKeySound(AudioManager.FX_KEYPRESS_DELETE);
         // Read the editor's actual text at the cursor and derive the exact suffix
         // being deleted. Keep suggestions only when typedBuffer matches that suffix.
         CharSequence before=ic.getTextBeforeCursor(96,0);
@@ -835,7 +881,7 @@ public class MayMiImeService extends InputMethodService {
         int action=getCurrentInputEditorInfo()==null?0:getCurrentInputEditorInfo().imeOptions&0xff;
         if(action==android.view.inputmethod.EditorInfo.IME_ACTION_GO||action==android.view.inputmethod.EditorInfo.IME_ACTION_SEARCH||
            action==android.view.inputmethod.EditorInfo.IME_ACTION_SEND||action==android.view.inputmethod.EditorInfo.IME_ACTION_NEXT||
-           action==android.view.inputmethod.EditorInfo.IME_ACTION_DONE)ic.performEditorAction(action);
+           action==android.view.inputmethod.EditorInfo.IME_ACTION_DONE){playKeySound(AudioManager.FX_KEYPRESS_RETURN);ic.performEditorAction(action);}
         else typeText("\n");
         typedBuffer="";
     }
@@ -947,9 +993,8 @@ public class MayMiImeService extends InputMethodService {
         int requestId=dictionaryRequestSequence.incrementAndGet();
         candidates.removeAllViews();
         List<String> found=new ArrayList<>();
-        // Keep the suggestion strip empty until the user starts typing.
-        // Never show the fixed COMMON words as idle/default suggestions.
-        if(typedBuffer.isEmpty())return;
+        // Suggestions are user-configurable and remain hidden while idle.
+        if(!suggestionsEnabled || typedBuffer.isEmpty())return;
 
         // The visible key layout here is the Myanmar keyboard.
         // Pali mode belongs to the handwriting panel and must not leak
