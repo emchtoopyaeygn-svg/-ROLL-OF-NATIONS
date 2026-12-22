@@ -152,14 +152,19 @@ public class MayMiImeService extends InputMethodService {
         brand.setTextSize(15); brand.setTypeface(Typeface.DEFAULT_BOLD); brand.setPadding(dp(9),0,0,0);
         top.addView(brand,new LinearLayout.LayoutParams(0,dp(30),1));
         addFunction(top,symbols?"ABC":"123",()->{symbols=!symbols;shift=false;rebuild();},.65f);
-        addFunction(top,"ပါဠ်ဆင့်",()->showPaliPanel(),1.0f);
-        addHandwritingFunction(top);
-        addVoiceFunction(top);
         addFunction(top,"⚙",()->{
             try{startActivity(new android.content.Intent(this,MainActivity.class).addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK));}
             catch(Exception ignored){}
         },.65f);
         panel.addView(top,new LinearLayout.LayoutParams(-1,dp(31)));
+
+        // Dedicated, always-visible tool tabs; keep the consonant key rows unchanged.
+        LinearLayout tools=new LinearLayout(this);
+        tools.setGravity(Gravity.CENTER);
+        addFunction(tools,"ပါဠ်ဆင့်",this::showPaliPanel,1.0f);
+        addHandwritingFunction(tools);
+        addVoiceFunction(tools);
+        panel.addView(tools,new LinearLayout.LayoutParams(-1,dp(38)));
 
         candidates=new LinearLayout(this); candidates.setGravity(Gravity.CENTER_VERTICAL);
         panel.addView(candidates,new LinearLayout.LayoutParams(-1,dp(37))); refreshCandidates();
