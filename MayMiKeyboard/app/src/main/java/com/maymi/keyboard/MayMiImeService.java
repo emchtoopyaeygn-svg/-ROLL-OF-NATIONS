@@ -403,6 +403,12 @@ public class MayMiImeService extends InputMethodService {
         panel.addView(handwritingCandidateRow,new LinearLayout.LayoutParams(-1,dp(39)));
 
         handwritingCanvas=new HandwritingCanvasView(this);
+        handwritingCanvas.setOnStrokeStartedListener(()->{
+            // A new stroke changes the recognition input; discard any older result.
+            handwritingRequestSequence.incrementAndGet();
+            if(handwritingCandidateRow!=null)handwritingCandidateRow.removeAllViews();
+            setHandwritingStatus("ရေးနေပါတယ်…");
+        });
         LinearLayout.LayoutParams canvasParams=new LinearLayout.LayoutParams(-1,0,1);
         canvasParams.setMargins(dp(2),dp(3),dp(2),dp(3));
         panel.addView(handwritingCanvas,canvasParams);
