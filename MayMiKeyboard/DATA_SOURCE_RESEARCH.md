@@ -148,3 +148,25 @@ The raw dataset file was identified in the Hugging Face file browser, but the av
 
 ## Online database implementation boundary
 A Hugging Face-hosted dataset is an online source, not a guaranteed low-latency public query endpoint. Do not call it on every keystroke or upload typed text. Preferred architecture remains: periodic download of a signed, versioned data bundle; verify signature/hash; stage and validate; atomically activate; retain last-known-good; rollback on failure; keep the keyboard fully usable offline. Until a trusted host/API, update cadence, source permission and signed-manifest key are configured, describe online data as a planned update channel—not an already working online database.
+
+
+### 15. Myanmar orthography correction pairs — CC BY-SA 4.0, narrow coverage
+- Source: https://huggingface.co/datasets/DatarrX/myX-myanmar-orthography-corpus
+- Dataset viewer reports about 4.8k rows and fields `noisy_sentence`, `correct_sentence`, `error_category`, and `target_words`; license is CC BY-SA 4.0.
+- Useful task: evaluate sentence-level correction candidate ranking and detect known noisy-to-target patterns.
+- Critical quality warning from visible samples: many preview rows repeatedly target the same spelling contrast (for example, the `ယောင်္ကျား` → `ယောကျာ်း` correction), with near-template sentences. The viewer shows only two error-category classes. Do not infer broad Myanmar orthographic coverage from the 4.8k row count.
+- Status: candidate for a separately licensed, narrow evaluation/training batch only after full-file sampling, duplicate/template analysis, independent spelling verification and ShareAlike review. Not an official spelling dictionary and not a substitute for Ministry spelling authority.
+
+### 16. myX-Mega-Corpus — Apache 2.0 dataset-card declaration, noisy large corpus
+- Source: https://huggingface.co/datasets/DatarrX/myX-Mega-Corpus
+- Dataset viewer reports about 18.5 million rows and Apache-2.0 license.
+- Visible samples include mixed registers, Pali-script/roman content, malformed or inconsistent spacing, old/news text, URLs, ads/spam-like lines, and mixed Burmese/English. The card/viewer preview is not enough to establish source-by-source provenance or quality.
+- Intended use: candidate for offline/online language-model frequency research only after upstream provenance review, Pali/English separation, spam/boilerplate removal, Unicode validation, privacy/sensitive-text filtering and deduplication. Do not ship the raw corpus in the keyboard.
+- Status: research candidate; no direct ingestion approved yet.
+
+## Additional source selection and import gate update
+- Orthography correction pairs and Myanglish transliteration pairs are separate tasks and must remain separate data tables/packages.
+- CC BY-SA 4.0 data cannot be treated as unrestricted public-domain material. Preserve author/publisher attribution and license notices, and obtain a compatibility review before combining or redistributing a derived database with other differently licensed data.
+- Dataset viewer previews are not a verified full snapshot. No row is to be imported from preview snippets alone.
+- For any import, capture exact immutable dataset revision, file paths, byte size, SHA-256, row count, schema, license text, attribution, upstream source lineage and QA report. Store the batch separately until review passes.
+- Do not use the myX-Mega-Corpus or other large scraped corpora as an automatic spelling-correction authority. They may contribute frequency ranking only after cleaning and must never silently override a vetted canonical spelling.
