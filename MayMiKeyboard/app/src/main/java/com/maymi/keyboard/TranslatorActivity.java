@@ -48,7 +48,7 @@ public class TranslatorActivity extends Activity {
     private Button direction;
     private boolean myanmarToEnglish = true;
     private boolean busy = false;
-    private OfflineDictionaryDb translationDb;
+    private OfflineDictionaryDb translationDb;\n    private static final OkHttpClient HTTP = new OkHttpClient.Builder()\n            .connectTimeout(8, TimeUnit.SECONDS).readTimeout(12, TimeUnit.SECONDS)\n            .callTimeout(15, TimeUnit.SECONDS).build();
 
     private int dp(float value) {
         return Math.round(value * getResources().getDisplayMetrics().density);
@@ -233,7 +233,7 @@ public class TranslatorActivity extends Activity {
         root.addView(insert,insertParams);
 
         TextView privacy = new TextView(this);
-        privacy.setText("လက်ရှိဘာသာပြန်စနစ်သည် Online MyMemory နှင့် အခြေခံ Offline စကားစုများကိုသာ အသုံးပြုနေပါသည်။ ML Kit ၏ တရားဝင် On-Device Translation ဘာသာစကားစာရင်းတွင် မြန်မာဘာသာ မပါဝင်သေးသောကြောင့် အပြည့်အဝ Offline English ↔ Myanmar AI ကို မဖော်ပြထားပါ။ Online အသုံးပြုလျှင် စာသားသည် MyMemory ဝန်ဆောင်မှုသို့ ပို့ပါမည်။ Screen Reader ကို ဖွင့်ပါက မြင်ရသော အခြားအက်ပ်စာသားများကို MayMi ထဲတွင် ပြသပါမည်။");
+        privacy.setText("လက်ရှိစနစ်သည် SQLite Offline Dictionary/Phrasebook နှင့် Online Google Translate REST ကို အသုံးပြုပါသည်။ Online ဘာသာပြန်ရလဒ်များကို ဖုန်းအတွင်း SQLite Cache ထဲ သိမ်းပြီး နောက်တစ်ကြိမ် အင်တာနက်မရှိလည်း ပြန်သုံးနိုင်ပါသည်။ Online အသုံးပြုသည့်အခါ ထည့်သွင်းထားသောစာသားကို Google Translate endpoint သို့ ပို့ပါမည်။ Screen Reader ကို ဖွင့်ပါက မြင်ရသော အခြားအက်ပ်စာသားများကို MayMi ထဲတွင် ပြသပါမည်။");
         privacy.setTextColor(Color.rgb(150,158,174));
         privacy.setTextSize(11);
         privacy.setPadding(0,dp(14),0,0);
@@ -377,7 +377,7 @@ public class TranslatorActivity extends Activity {
             status.setText("တစ်ကြိမ်လျှင် စာလုံး ၄၅၀ အထိသာ ပို့နိုင်ပါတယ်။");
             return;
         }
-        String offline = offlineDictionaryTranslation(source,myanmarToEnglish);
+        final String from = myanmarToEnglish ? "my" : "en";\n        final String to = myanmarToEnglish ? "en" : "my";\n        String cached = translationDb.getCachedTranslation(source, from, to);\n        if(cached != null && !cached.trim().isEmpty()) {\n            output.setText(cached); status.setText("SQLite Cache မှ ချက်ချင်းပြန်ပြထားပါတယ်။ Offline အသုံးပြုနိုင်ပါတယ်။"); return;\n        }\n        String offline = offlineDictionaryTranslation(source,myanmarToEnglish);
         if(offline!=null&&!offline.trim().isEmpty()){
             output.setText(offline);
             status.setText("စက်တွင်း SQLite Dictionary မှ ပြန်ဆိုထားပါတယ်။ အင်တာနက်မလိုပါ။");
