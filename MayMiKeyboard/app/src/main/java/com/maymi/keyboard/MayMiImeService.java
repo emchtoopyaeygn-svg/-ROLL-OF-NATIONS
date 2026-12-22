@@ -1165,7 +1165,7 @@ public class MayMiImeService extends InputMethodService {
         handwritingRequestGate.invalidate();
         stopDeleteRepeat();
         stopVoiceTyping();
-        if(handwritingRecognizer!=null){handwritingRecognizer.close();handwritingRecognizer=null;}
+        closeHandwritingRecognizer();
         dictionaryRequestSequence.incrementAndGet();
         dictionaryExecutor.shutdownNow();
         if(dictionaryDb!=null){dictionaryDb.close();dictionaryDb=null;}
