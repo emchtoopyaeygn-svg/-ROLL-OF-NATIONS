@@ -862,7 +862,7 @@ public class MayMiImeService extends InputMethodService {
                     getAssets().open("kanaung_wordlists.list"), StandardCharsets.UTF_8), 65536)){
                 String word;
                 while((word=wordReader.readLine())!=null){
-                    word=word.replace("\\uFEFF","").trim();
+                    word=word.replace("\uFEFF","").trim();
                     if(!word.isEmpty())loadedMyanmar.add(word);
                 }
             }catch(Exception ignored){
