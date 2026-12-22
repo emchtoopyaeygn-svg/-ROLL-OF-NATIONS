@@ -21,6 +21,19 @@ public class MyanmarTextBoundaryTest {
         assertEquals(6, MyanmarTextBoundary.codePointsInLastCluster("င်္က္က"));
     }
 
+    @Test public void includesCommonMedialsVowelsAndNasals() {
+        assertEquals(2, MyanmarTextBoundary.codePointsInLastCluster("ကျ"));
+        assertEquals(2, MyanmarTextBoundary.codePointsInLastCluster("ကြ"));
+        assertEquals(2, MyanmarTextBoundary.codePointsInLastCluster("ကွ"));
+        assertEquals(2, MyanmarTextBoundary.codePointsInLastCluster("ကိ"));
+        assertEquals(2, MyanmarTextBoundary.codePointsInLastCluster("ကံ"));
+        assertEquals(3, MyanmarTextBoundary.codePointsInLastCluster("ေကြ"));
+    }
+
+    @Test public void includesKinziWithFollowingMedial() {
+        assertEquals(5, MyanmarTextBoundary.codePointsInLastCluster("င်္ကျ"));
+    }
+
     @Test public void includesExtendedMyanmarMedialsAndMarks() {
         assertEquals(2, MyanmarTextBoundary.codePointsInLastCluster("ကၞ"));
         assertEquals(2, MyanmarTextBoundary.codePointsInLastCluster("ကၟ"));
