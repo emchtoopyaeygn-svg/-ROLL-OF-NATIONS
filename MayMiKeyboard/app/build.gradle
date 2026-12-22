@@ -12,4 +12,5 @@ android {
 }
 dependencies {
     implementation 'com.google.mlkit:digital-ink-recognition:19.0.0'
+    implementation 'androidx.work:work-runtime:2.7.0'
 }
