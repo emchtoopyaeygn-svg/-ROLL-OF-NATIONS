@@ -94,7 +94,7 @@ final class MyanmarTextBoundary {
     private static boolean isTrailingMark(int cp) {
         return (cp >= 0x102B && cp <= 0x103E)
                 || (cp >= 0x1056 && cp <= 0x1059)
-                || cp == 0x1060
+                || (cp >= 0x105E && cp <= 0x1060)
                 || (cp >= 0x1062 && cp <= 0x1064)
                 || (cp >= 0x1067 && cp <= 0x106D)
                 || (cp >= 0x1071 && cp <= 0x1074)
