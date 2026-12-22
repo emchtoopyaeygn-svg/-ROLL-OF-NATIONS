@@ -44,7 +44,8 @@ import com.google.mlkit.vision.digitalink.recognition.DigitalInkRecognizerOption
 import com.google.mlkit.vision.digitalink.recognition.Ink;
 
 public class MayMiImeService extends InputMethodService {
-    private boolean english=false, symbols=false, shift=false, paliMode=false;
+    private boolean english=false, symbols=false, shift=false, paliMode=false, myanglishMode=false;
+    private MyanglishDictionary myanglishDictionary;
     private SharedPreferences keyboardPrefs;
     private SharedPreferences.OnSharedPreferenceChangeListener preferenceListener;
     private boolean soundEnabled=true, vibrationEnabled=true, popupEnabled=true, suggestionsEnabled=true;
@@ -136,6 +137,7 @@ public class MayMiImeService extends InputMethodService {
     @Override public void onCreate(){
         super.onCreate();
         dictionaryDb=new OfflineDictionaryDb(this);
+        myanglishDictionary=new MyanglishDictionary(this);
         keyboardPrefs=getSharedPreferences("maymi_keyboard_settings",MODE_PRIVATE);
         applyKeyboardPreferences();
         preferenceListener=(prefs,key)->{
@@ -222,14 +224,34 @@ public class MayMiImeService extends InputMethodService {
         // Gboard-inspired bottom action row: language, shift, emoji, wide space,
         // delete and enter remain in their original functional positions.
         LinearLayout bottom=new LinearLayout(this); bottom.setGravity(Gravity.CENTER);
-        addBottom(bottom,english?"မြန်မာ":"ABC",1.12f,()->{english=!english;symbols=false;shift=false;typedBuffer="";rebuild();});
+        addBottom(bottom,!english?"မြန်မာ":(myanglishMode?"Myanglish":"English"),1.12f,this::cycleInputMode);
         addBottom(bottom,"⇧",.72f,()->{shift=!shift;rebuild();});
         addBottom(bottom,"☺",.68f,()->finishWith("😊"));
-        addBottom(bottom,"space",2.55f,()->finishWith(" "));
+        addBottom(bottom,"space",2.55f,()->{if(myanglishMode)finishMyanglishWord();else finishWith(" ");});
         addBottom(bottom,"⌫",.78f,this::backspace);
         addBottom(bottom,"↵",.88f,this::enterAction);
         panel.addView(bottom,new LinearLayout.LayoutParams(-1,dp(45)));
     }
+    private void cycleInputMode(){
+        if(!english){english=true;myanglishMode=true;}
+        else if(myanglishMode){myanglishMode=false;}
+        else{english=false;myanglishMode=false;}
+        symbols=false;shift=false;typedBuffer="";rebuild();
+    }
+
+    private void finishMyanglishWord(){
+        InputConnection ic=getCurrentInputConnection();if(ic==null)return;
+        String selected=myanglishDictionary==null?null:myanglishDictionary.exact(typedBuffer);
+        if(selected==null&&myanglishDictionary!=null){
+            List<String> choices=myanglishDictionary.suggestions(typedBuffer,3);
+            if(!choices.isEmpty())selected=choices.get(0);
+        }
+        if(selected==null)selected=MyanglishDictionary.transliterate(typedBuffer);
+        ic.commitText(selected==null||selected.isEmpty()?typedBuffer:selected,1);
+        ic.commitText(" ",1);
+        typedBuffer="";refreshCandidates();
+    }
+
     private void addHandwritingFunction(LinearLayout row){
         LinearLayout tab=new LinearLayout(this);
         tab.setGravity(Gravity.CENTER);
@@ -737,7 +759,7 @@ public class MayMiImeService extends InputMethodService {
         }
         voiceListening=true;
         showVoiceStatus("စက်တွင်းအသံမော်ဒယ်ကို စစ်ဆေးနေပါတယ်… ပထမဆုံးအကြိမ်မှာ ဒေါင်းလုဒ်လုပ်ရပါမယ်။");
-        MayMiOfflineVoice.start(this,english?"en":"my",new MayMiOfflineVoice.Listener(){
+        MayMiOfflineVoice.start(this,english&&!myanglishMode?"en":"my",new MayMiOfflineVoice.Listener(){
             @Override public void onStatus(String message){handler.post(()->{if(voiceListening)showVoiceStatus(message);});}
             @Override public void onCandidates(List<String> values){handler.post(()->{voiceListening=false;showVoiceCandidates(values);});}
             @Override public void onError(String message){handler.post(()->{voiceListening=false;showVoiceStatus(message);});}
@@ -828,6 +850,15 @@ public class MayMiImeService extends InputMethodService {
     private void typeText(String value){
         InputConnection ic=getCurrentInputConnection();if(ic==null)return;
         playKeySound(" ".equals(value)?AudioManager.FX_KEYPRESS_SPACEBAR:AudioManager.FX_KEYPRESS_STANDARD);
+        if(myanglishMode){
+            if(value.matches("[A-Za-z]+")){
+                typedBuffer+=value.toLowerCase(java.util.Locale.ROOT);
+                ic.setComposingText(typedBuffer,1);
+            }else{
+                ic.finishComposingText();ic.commitText(value,1);typedBuffer="";
+            }
+            refreshCandidates();return;
+        }
         if(!english && "\u1031".equals(value) && !typedBuffer.isEmpty()){
             String corrected=MyanmarTextComposer.insertPrebaseE(typedBuffer);
             if(!corrected.equals(typedBuffer)){
@@ -851,6 +882,12 @@ public class MayMiImeService extends InputMethodService {
     private void backspace(){
         InputConnection ic=getCurrentInputConnection();if(ic==null)return;
         playKeySound(AudioManager.FX_KEYPRESS_DELETE);
+        if(myanglishMode&&!typedBuffer.isEmpty()){
+            int end=typedBuffer.offsetByCodePoints(typedBuffer.length(),-1);
+            typedBuffer=typedBuffer.substring(0,end);
+            ic.setComposingText(typedBuffer,1);
+            refreshCandidates();return;
+        }
         // Read the editor's actual text at the cursor and derive the exact suffix
         // being deleted. Keep suggestions only when typedBuffer matches that suffix.
         CharSequence before=ic.getTextBeforeCursor(96,0);
@@ -887,6 +924,7 @@ public class MayMiImeService extends InputMethodService {
     }
     private void chooseCandidate(String word){
         InputConnection ic=getCurrentInputConnection();if(ic==null)return;
+        if(myanglishMode){ic.commitText(word,1);typedBuffer="";refreshCandidates();return;}
         if(!typedBuffer.isEmpty()){
             CharSequence before=ic.getTextBeforeCursor(96,0);
             if(!MyanmarCandidateReplacement.matchesTypedSuffix(before,typedBuffer)){
@@ -995,6 +1033,15 @@ public class MayMiImeService extends InputMethodService {
         List<String> found=new ArrayList<>();
         // Suggestions are user-configurable and remain hidden while idle.
         if(!suggestionsEnabled || typedBuffer.isEmpty())return;
+        if(myanglishMode){
+            List<String> phonetic=myanglishDictionary==null?new ArrayList<>():myanglishDictionary.suggestions(typedBuffer,3);
+            if(phonetic.isEmpty()){
+                String fallback=MyanglishDictionary.transliterate(typedBuffer);
+                if(fallback!=null&&!fallback.isEmpty())phonetic.add(fallback);
+            }
+            if(!phonetic.isEmpty())renderCandidateWords(phonetic);
+            return;
+        }
 
         // The visible key layout here is the Myanmar keyboard.
         // Pali mode belongs to the handwriting panel and must not leak
