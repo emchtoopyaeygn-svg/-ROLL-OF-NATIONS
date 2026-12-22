@@ -1,19 +1,21 @@
-# MayMi Keyboard 0.2.0
+# MayMi Keyboard 0.3.0
 
-Android IME prototype for Myanmar and English.
+Android on-screen keyboard prototype for Myanmar and English.
 
-## Added in 0.2.0
-- Candidate strip with up to three local word suggestions.
-- Starter vocabulary with Buddhist/Pali words and everyday Myanmar words.
-- Quick insert buttons for ပါဠ်ဆင့်, ဓမ္မ, and ဗုဒ္ဓ.
-- Basic composing-text and backspace handling.
-- Offline-first behavior; no network permission is requested.
+## 0.3.0 changes
+- Redesigned compact key surfaces, spacing, rounded corners and candidate strip.
+- Added all 33 basic Myanmar consonants across four rows.
+- Added vowel signs, medials, tones, virama/stacker and common Myanmar punctuation rows.
+- Added English QWERTY and a symbols page.
+- Added tap feedback and editor-aware enter action.
+- Candidate strip now filters a larger offline starter word list while typing and offers common phrases when idle.
 
-## Important limitations
-- The vocabulary is a small hand-curated starter list, NOT the official Myanmar spelling dictionary.
-- Suggestions are prefix matches, not a full predictive language model.
-- Pali stack composition is currently supported through Unicode key entry and quick insertions, not a complete stack editor.
-- Device testing is still needed, especially on Redmi/HyperOS and apps with different editor behaviors.
+## Known limitations
+- The included lexicon is a starter list, NOT the latest official Myanmar spelling dictionary.
+- It does not yet provide reliable full automatic spelling correction or a full predictive language model.
+- Pali stacking can be entered using the virama/stacker and Unicode signs; a guided Pali composition editor is not yet implemented.
+- Emoji support is currently a quick insert, not a full emoji picker.
+- Device testing is still required on Redmi/HyperOS and different apps.
 
 ## Build
 GitHub Actions workflow: **Build MayMi Keyboard APK**. Download artifact **MayMiKeyboard-debug**.
