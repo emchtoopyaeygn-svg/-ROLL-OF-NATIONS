@@ -126,8 +126,8 @@ public class MayMiImeService extends InputMethodService {
 
     private void addActionKey(LinearLayout row, String label, float weight, Runnable action) {
         Button b = makeButton(label, true);
-        LinearLayout.LayoutParams p = new LinearLayout.LayoutParams(0,46,weight);
-        p.setMargins(2,2,2,2);
+        LinearLayout.LayoutParams p = new LinearLayout.LayoutParams(0,dp(42),weight);
+        p.setMargins(dp(2),dp(2),dp(2),dp(2));
         row.addView(b,p);
         b.setOnClickListener(v -> action.run());
     }
