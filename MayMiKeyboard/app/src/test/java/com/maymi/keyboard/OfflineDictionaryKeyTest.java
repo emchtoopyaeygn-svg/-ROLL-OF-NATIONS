@@ -50,6 +50,13 @@ public class OfflineDictionaryKeyTest {
     }
 
     @Test
+    public void mapsCandidateModesToSeparateDictionaryPartitions() {
+        assertEquals("my", OfflineDictionaryDb.suggestionLanguageForMode("my"));
+        assertEquals("pi", OfflineDictionaryDb.suggestionLanguageForMode("pali"));
+        assertEquals("my", OfflineDictionaryDb.suggestionLanguageForMode("en-US"));
+    }
+
+    @Test
     public void rejectsUnsupportedLanguageFilters() {
         assertEquals("", OfflineDictionaryDb.normalizeLanguageCode("en"));
         assertEquals("", OfflineDictionaryDb.normalizeLanguageCode("my-MM"));
