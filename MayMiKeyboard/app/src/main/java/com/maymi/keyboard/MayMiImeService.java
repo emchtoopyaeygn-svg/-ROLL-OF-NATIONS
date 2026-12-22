@@ -1214,7 +1214,9 @@ public class MayMiImeService extends InputMethodService {
     private void typeText(String value){
         InputConnection ic=getCurrentInputConnection();if(ic==null)return;
         playKeySound(" ".equals(value)?AudioManager.FX_KEYPRESS_SPACEBAR:AudioManager.FX_KEYPRESS_STANDARD);
-        if(!english&&!myanglishMode&&typedBuffer.endsWith("\\u1039")\n                &&(" ".equals(value)||"၊".equals(value)||"။".equals(value)))return;\n        if(!english&&!myanglishMode&&autoCorrectEnabled
+        if(!english&&!myanglishMode&&typedBuffer.endsWith("\u1039")
+                &&(" ".equals(value)||"၊".equals(value)||"။".equals(value)))return;
+        if(!english&&!myanglishMode&&autoCorrectEnabled
                 &&(" ".equals(value)||"၊".equals(value)||"။".equals(value))){
             applyMyanmarAutoCorrection(ic,value);
         }
@@ -1263,6 +1265,7 @@ public class MayMiImeService extends InputMethodService {
         typedBuffer=corrected;
         lastAutoCorrectOriginal=original;
         lastAutoCorrectCorrected=corrected;
+        lastAutoCorrectTerminator=terminator;
     }
 
     private void finishWith(String value){typeText(value);}
