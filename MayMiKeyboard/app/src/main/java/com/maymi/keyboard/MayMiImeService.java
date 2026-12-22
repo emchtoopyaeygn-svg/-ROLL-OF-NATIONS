@@ -233,12 +233,12 @@ public class MayMiImeService extends InputMethodService {
             for(int i=0;i<EN.length;i++)addKeyRow(EN[i],i,EN.length);
         }else if(shift){
             addMyanmarShiftNumberRow();
-            addKeyRow(MM_SHIFT[1],1,4);
+            addMyanmarFullRow(MM_SHIFT[1]);
             addCenteredMyanmarRow(MM_SHIFT[2],2);
             addMyanmarShiftActionRow();
         }else{
             addMyanmarNumberRow();
-            addKeyRow(MM[0],1,4);
+            addMyanmarFullRow(MM[1]);
             addCenteredMyanmarRow(MM[2],2);
             addMyanmarActionRow();
         }
@@ -277,6 +277,17 @@ public class MayMiImeService extends InputMethodService {
         LinearLayout row=new LinearLayout(this);row.setGravity(Gravity.CENTER);
         for(String value:MM_SHIFT[0]){
             TextView v=key(value,false,18);
+            LinearLayout.LayoutParams p=new LinearLayout.LayoutParams(0,dp(45),1f);
+            p.setMargins(dp(1),dp(2),dp(1),dp(2));row.addView(v,p);
+            v.setOnClickListener(w->typeText(value));
+            v.setOnLongClickListener(w->{showAlternates(v,value);return true;});
+        }
+        panel.addView(row,new LinearLayout.LayoutParams(-1,dp(49)));
+    }
+    private void addMyanmarFullRow(String[] values){
+        LinearLayout row=new LinearLayout(this);row.setGravity(Gravity.CENTER);
+        for(String value:values){
+            TextView v=key(value,false,19);
             LinearLayout.LayoutParams p=new LinearLayout.LayoutParams(0,dp(45),1f);
             p.setMargins(dp(1),dp(2),dp(1),dp(2));row.addView(v,p);
             v.setOnClickListener(w->typeText(value));
