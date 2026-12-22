@@ -22,6 +22,7 @@ public class MayMiImeLayoutTest {
     @Test public void keyboardModesMeasureOnCompactAndLargeScreens() throws Exception {
         verifyConfiguration("w360dp-h640dp", 360, 640);
         verifyConfiguration("w412dp-h915dp", 412, 915);
+        verifyConfiguration("w640dp-h360dp-land", 640, 360);
     }
 
     private void verifyConfiguration(String qualifiers, int widthDp, int heightDp) throws Exception {
@@ -59,8 +60,9 @@ public class MayMiImeLayoutTest {
         root.measure(View.MeasureSpec.makeMeasureSpec(width, View.MeasureSpec.EXACTLY),
                 View.MeasureSpec.makeMeasureSpec(heightLimit, View.MeasureSpec.AT_MOST));
         root.layout(0, 0, root.getMeasuredWidth(), root.getMeasuredHeight());
-        assertTrue("keyboard must not exceed the available screen height",
-                root.getMeasuredHeight() <= heightLimit);
+        float capRatio = widthDp > heightDp ? 0.48f : 0.36f;
+        assertTrue("keyboard must respect the portrait/landscape height cap",
+                root.getMeasuredHeight() <= Math.round(heightLimit * capRatio) + Math.round(2 * density));
         assertTreeHasUsableBounds(root);
         assertNoSiblingOverlap(root);
     }
