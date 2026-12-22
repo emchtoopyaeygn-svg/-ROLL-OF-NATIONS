@@ -26,17 +26,14 @@ import com.google.mlkit.vision.text.TextRecognizer;
 import com.google.mlkit.vision.text.latin.TextRecognizerOptions;
 
 import org.json.JSONObject;
+import org.json.JSONArray;
+import okhttp3.OkHttpClient;
+import okhttp3.Request;
+import okhttp3.Response;
 
-import java.io.BufferedReader;
-import java.io.InputStream;
-import java.io.InputStreamReader;
-import java.net.HttpURLConnection;
-import java.net.URL;
 import java.net.URLEncoder;
 import java.nio.charset.StandardCharsets;
-import java.util.HashMap;
-import java.util.Locale;
-import java.util.Map;
+import java.util.concurrent.TimeUnit;
 
 public class TranslatorActivity extends Activity {
     private static final int PICK_SCREENSHOT = 8412;
@@ -48,7 +45,10 @@ public class TranslatorActivity extends Activity {
     private Button direction;
     private boolean myanmarToEnglish = true;
     private boolean busy = false;
-    private OfflineDictionaryDb translationDb;\n    private static final OkHttpClient HTTP = new OkHttpClient.Builder()\n            .connectTimeout(8, TimeUnit.SECONDS).readTimeout(12, TimeUnit.SECONDS)\n            .callTimeout(15, TimeUnit.SECONDS).build();
+    private OfflineDictionaryDb translationDb;
+    private static final OkHttpClient HTTP = new OkHttpClient.Builder()
+            .connectTimeout(8, TimeUnit.SECONDS).readTimeout(12, TimeUnit.SECONDS)
+            .callTimeout(15, TimeUnit.SECONDS).build();\n    private static final OkHttpClient HTTP = new OkHttpClient.Builder()\n            .connectTimeout(8, TimeUnit.SECONDS).readTimeout(12, TimeUnit.SECONDS)\n            .callTimeout(15, TimeUnit.SECONDS).build();
 
     private int dp(float value) {
         return Math.round(value * getResources().getDisplayMetrics().density);
@@ -147,38 +147,12 @@ public class TranslatorActivity extends Activity {
         actionsParams.topMargin = dp(10);
         root.addView(actions,actionsParams);
 
-        Button downloadPack=button("Download Offline Pack");
-        downloadPack.setOnClickListener(v->{
-            if(OfflineTranslationPackDownloader.isInstalled(this)){
-                status.setText("Offline AI Model Pack ကို ဒီဖုန်းထဲမှာ သိမ်းထားပြီးပါပြီ။");
-                return;
-            }
-            downloadPack.setEnabled(false);
-            boolean started=OfflineTranslationPackDownloader.start(this,new OfflineTranslationPackDownloader.Listener(){
-                @Override public void onProgress(int percent,String message){
-                    status.setText(message);
-                }
-                @Override public void onComplete(java.io.File directory){
-                    downloadPack.setEnabled(true);
-                    downloadPack.setText("Offline Pack Installed");
-                    status.setText("Offline AI Model Pack ကို စစ်ဆေးပြီး သိမ်းဆည်းပြီးပါပြီ။");
-                }
-                @Override public void onError(String message){
-                    downloadPack.setEnabled(true);
-                    status.setText(message);
-                    Toast.makeText(TranslatorActivity.this,message,Toast.LENGTH_LONG).show();
-                }
-            });
-            if(!started){
-                downloadPack.setEnabled(true);
-                status.setText("ဒေါင်းလုဒ်တစ်ခု လုပ်ဆောင်နေပါတယ်။");
-            }
-        });
-        if(OfflineTranslationPackDownloader.isInstalled(this))
-            downloadPack.setText("Offline Pack Installed");
-        LinearLayout.LayoutParams packParams=matchWrap();
-        packParams.topMargin=dp(8);
-        root.addView(downloadPack,packParams);
+        TextView offlineInfo = new TextView(this);
+        offlineInfo.setText("Offline: SQLite Dictionary + Phrasebook (<10MB)  •  Online: Google Translate REST + Local Cache");
+        offlineInfo.setTextColor(Color.rgb(171,181,255));
+        offlineInfo.setTextSize(12);
+        offlineInfo.setPadding(0,dp(10),0,dp(4));
+        root.addView(offlineInfo);
 
         status = new TextView(this);
         status.setText("Gallery မှ Screenshot ရွေးနိုင်သလို အခြား App မှ ပုံအဖြစ် Share လုပ်နိုင်ပါတယ်။");
@@ -377,7 +351,15 @@ public class TranslatorActivity extends Activity {
             status.setText("တစ်ကြိမ်လျှင် စာလုံး ၄၅၀ အထိသာ ပို့နိုင်ပါတယ်။");
             return;
         }
-        final String from = myanmarToEnglish ? "my" : "en";\n        final String to = myanmarToEnglish ? "en" : "my";\n        String cached = translationDb.getCachedTranslation(source, from, to);\n        if(cached != null && !cached.trim().isEmpty()) {\n            output.setText(cached); status.setText("SQLite Cache မှ ချက်ချင်းပြန်ပြထားပါတယ်။ Offline အသုံးပြုနိုင်ပါတယ်။"); return;\n        }\n        String offline = offlineDictionaryTranslation(source,myanmarToEnglish);
+        final String from = myanmarToEnglish ? "my" : "en";\n        final String to = myanmarToEnglish ? "en" : "my";\n        String cached = translationDb.getCachedTranslation(source, from, to);\n        if(cached != null && !cached.trim().isEmpty()) {\n            output.setText(cached); status.setText("SQLite Cache မှ ချက်ချင်းပြန်ပြထားပါတယ်။ Offline အသုံးပြုနိုင်ပါတယ်။"); return;\n        }\n        final String from = myanmarToEnglish ? "my" : "en";
+        final String to = myanmarToEnglish ? "en" : "my";
+        String cached = translationDb.getCachedTranslation(source, from, to);
+        if(cached != null && !cached.trim().isEmpty()) {
+            output.setText(cached);
+            status.setText("SQLite Cache မှ ချက်ချင်းပြန်ပြထားပါတယ်။ Offline အသုံးပြုနိုင်ပါတယ်။");
+            return;
+        }
+        String offline = offlineDictionaryTranslation(source,myanmarToEnglish);
         if(offline!=null&&!offline.trim().isEmpty()){
             output.setText(offline);
             status.setText("စက်တွင်း SQLite Dictionary မှ ပြန်ဆိုထားပါတယ်။ အင်တာနက်မလိုပါ။");
@@ -385,10 +367,11 @@ public class TranslatorActivity extends Activity {
         }
         busy = true;
         status.setText("Dictionary မှာ မတွေ့ပါ။ Online ဘာသာပြန်နေပါတယ်…");
-        final String from = myanmarToEnglish ? "my" : "en";
-        final String to = myanmarToEnglish ? "en" : "my";
         new Thread(() -> {
             String translated = requestOnlineTranslation(source,from,to);
+            if(translated != null && !translated.trim().isEmpty()) {
+                try { translationDb.putCachedTranslation(source, from, to, translated); } catch(Exception ignored) {}
+            }
             final String result = translated == null || translated.trim().isEmpty() ? offline : translated;
             main.post(() -> {
                 busy = false;
@@ -404,32 +387,30 @@ public class TranslatorActivity extends Activity {
     }
 
     private String requestOnlineTranslation(String text,String from,String to) {
-        HttpURLConnection connection = null;
         try {
-            String query = URLEncoder.encode(text,StandardCharsets.UTF_8.name());
-            URL url = new URL("https://api.mymemory.translated.net/get?q="+query+"&langpair="+from+"%7C"+to);
-            connection = (HttpURLConnection)url.openConnection();
-            connection.setRequestMethod("GET");
-            connection.setConnectTimeout(12000);
-            connection.setReadTimeout(12000);
-            connection.setRequestProperty("Accept","application/json");
-            int code = connection.getResponseCode();
-            if(code < 200 || code >= 300) return null;
-            try(InputStream stream = connection.getInputStream();
-                BufferedReader reader = new BufferedReader(new InputStreamReader(stream,StandardCharsets.UTF_8))) {
-                StringBuilder body = new StringBuilder();
-                String line;
-                while((line=reader.readLine())!=null) body.append(line);
-                JSONObject json = new JSONObject(body.toString());
-                JSONObject data = json.optJSONObject("responseData");
-                if(data == null || json.optInt("responseStatus",0) != 200) return null;
-                String translated = data.optString("translatedText","");
-                return translated.replace("&#39;","'").replace("&quot;","\"").replace("&amp;","&");
+            String query = URLEncoder.encode(text, StandardCharsets.UTF_8.name());
+            String endpoint = "https://translate.googleapis.com/translate_a/single?client=gtx&sl="
+                    + from + "&tl=" + to + "&dt=t&q=" + query;
+            Request request = new Request.Builder().url(endpoint).get()
+                    .header("Accept", "application/json").build();
+            try (Response response = HTTP.newCall(request).execute()) {
+                if (!response.isSuccessful() || response.body() == null) return null;
+                JSONArray root = new JSONArray(response.body().string());
+                JSONArray segments = root.optJSONArray(0);
+                if (segments == null) return null;
+                StringBuilder translated = new StringBuilder();
+                for (int i=0; i<segments.length(); i++) {
+                    JSONArray segment = segments.optJSONArray(i);
+                    if (segment != null && segment.length() > 0) {
+                        String part = segment.optString(0, "");
+                        if (!part.isEmpty()) translated.append(part);
+                    }
+                }
+                String result = translated.toString().trim();
+                return result.isEmpty() ? null : result;
             }
-        } catch(Exception ignored) {
+        } catch (Exception ignored) {
             return null;
-        } finally {
-            if(connection != null) connection.disconnect();
         }
     }
 
