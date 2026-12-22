@@ -91,7 +91,7 @@ public final class MyanmarSpellChecker {
                     ||previous==0x103C||previous==0x103D||previous==0x103E))return "";
             previous=cp;
         }
-        if(previous==0x1039)return "";
+
         return value;
     }
 }
