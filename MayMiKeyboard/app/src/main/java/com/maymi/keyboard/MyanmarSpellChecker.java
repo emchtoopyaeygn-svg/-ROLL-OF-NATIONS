@@ -73,27 +73,21 @@ public final class MyanmarSpellChecker {
         return Normalizer.normalize(value.trim(),Normalizer.Form.NFC);
     }
 
-    /** NFC canonical composition plus guards for malformed Myanmar mark sequences. */
+    /** Canonical Myanmar mark order followed by NFC and malformed-sequence guards. */
     public static String normalizeAndValidate(String input){
         if(input==null)return "";
-        String value=Normalizer.normalize(input,Normalizer.Form.NFC);
+        String value=Normalizer.normalize(
+                MyanmarUnicodeOrder.canonicalize(input),Normalizer.Form.NFC);
         if(value.isEmpty())return value;
         int previous=-1;
         for(int offset=0;offset<value.length();){
             int cp=value.codePointAt(offset);
             offset+=Character.charCount(cp);
-            if(cp==0x1037||cp==0x1038){
-                if(previous==cp)return "";
-            }
-            // Virama (္) must be followed by a Myanmar consonant.
-            if(previous==0x1039 && !(cp>=0x1000&&cp<=0x1021))return "";
-            // Asat after dependent vowel signs is not a valid ordering here.
-            if(cp==0x103A && (previous==0x102D||previous==0x102E||previous==0x102F
-                    ||previous==0x1030||previous==0x1036||previous==0x103B
-                    ||previous==0x103C||previous==0x103D||previous==0x103E))return "";
+            if((cp==0x1037||cp==0x1038)&&previous==cp)return "";
+            // A virama may be temporarily unfinished while the user is typing.
+            if(previous==0x1039 && !(cp>=0x1000&&cp<=0x102A))return "";
             previous=cp;
         }
-
         return value;
     }
 }
