@@ -155,4 +155,13 @@ public class MyanglishEngineTest {
         assertEquals("နေကောင်းလား မင်္ဂလာပါ", paragraphSeparator.myanmar);
     }
 
+    @Test
+    public void recognizesPhrasesAcrossMixedConsecutiveLineBreaks() {
+        String input = "nay kaung lar\r\n\u0085\u2028mingalarpar";
+        MyanglishEngine.Result result = MyanglishEngine.interpretIncoming(input);
+        assertTrue(result.supported);
+        assertEquals("နေကောင်းလား မင်္ဂလာပါ", result.myanmar);
+        assertEquals("How are you? Hello.", result.englishMeaning);
+    }
+
 }
