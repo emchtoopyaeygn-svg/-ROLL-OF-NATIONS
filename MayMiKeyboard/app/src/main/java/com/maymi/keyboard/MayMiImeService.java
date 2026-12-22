@@ -19,6 +19,11 @@ import android.os.Looper;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
+import java.util.Collections;
+import java.io.BufferedReader;
+import java.io.InputStreamReader;
+import java.nio.charset.StandardCharsets;
+import org.json.JSONObject;
 
 public class MayMiImeService extends InputMethodService {
     private boolean english=false, symbols=false, shift=false;
@@ -26,6 +31,8 @@ public class MayMiImeService extends InputMethodService {
     private String typedBuffer="";
     private PopupWindow previewPopup, alternatePopup;
     private final Handler handler=new Handler(Looper.getMainLooper());
+    private final List<String> paliWords=new ArrayList<>();
+    private volatile boolean paliLoaded=false;
     private final int bg=Color.rgb(18,19,24), keyBg=Color.rgb(38,40,47),
         functionBg=Color.rgb(54,57,66), ink=Color.WHITE, muted=Color.rgb(190,194,205),
         accent=Color.rgb(151,169,255);
@@ -69,6 +76,7 @@ public class MayMiImeService extends InputMethodService {
     };
 
     @Override public View onCreateInputView(){
+        loadPaliDictionaryAsync();
         panel=new LinearLayout(this); panel.setOrientation(LinearLayout.VERTICAL);
         panel.setPadding(dp(4),dp(4),dp(4),dp(5)); panel.setBackgroundColor(bg);
         rebuild(); return panel;
@@ -251,15 +259,49 @@ public class MayMiImeService extends InputMethodService {
         if(count>0)ic.deleteSurroundingTextInCodePoints(count,0);
         ic.commitText(word,1);typedBuffer="";refreshCandidates();
     }
+    private void loadPaliDictionaryAsync(){
+        if(paliLoaded)return;
+        new Thread(()->{
+            List<String> loaded=new ArrayList<>();
+            try(BufferedReader reader=new BufferedReader(new InputStreamReader(
+                    getAssets().open("pali_words.jsonl"), StandardCharsets.UTF_8), 65536)){
+                String line;
+                while((line=reader.readLine())!=null){
+                    try{
+                        String word=new JSONObject(line).optString("pali_word","");
+                        if(!word.isEmpty())loaded.add(word);
+                    }catch(Exception ignored){}
+                }
+                Collections.sort(loaded);
+                synchronized(paliWords){paliWords.clear();paliWords.addAll(loaded);}
+                paliLoaded=true;
+                handler.post(this::refreshCandidates);
+            }catch(Exception ignored){
+                // Keep the built-in starter Pali terms available if the optional asset is missing.
+            }
+        },"MayMi-Pali-Lexicon").start();
+    }
+
     private void refreshCandidates(){
         if(candidates==null)return;candidates.removeAllViews();
         List<String> found=new ArrayList<>();
         if(typedBuffer.isEmpty())found.addAll(Arrays.asList(COMMON));
         else{
-            for(String word:WORDS){
-                if(!word.equals(typedBuffer)&&(word.startsWith(typedBuffer)||word.contains(typedBuffer))&&!found.contains(word)){
-                    found.add(word);if(found.size()==3)break;
+            // Prefix lookup in the sorted 220k-word Pali lexicon; no full scan per keystroke.
+            if(paliLoaded){
+                synchronized(paliWords){
+                    int index=Collections.binarySearch(paliWords,typedBuffer);
+                    if(index<0)index=-index-1;
+                    while(index<paliWords.size()&&found.size()<3){
+                        String word=paliWords.get(index++);
+                        if(!word.startsWith(typedBuffer))break;
+                        if(!word.equals(typedBuffer)&&!found.contains(word))found.add(word);
+                    }
                 }
+            }
+            for(String word:WORDS){
+                if(found.size()>=3)break;
+                if(!word.equals(typedBuffer)&&(word.startsWith(typedBuffer)||word.contains(typedBuffer))&&!found.contains(word))found.add(word);
             }
             if(found.isEmpty())found.add(typedBuffer);
         }
