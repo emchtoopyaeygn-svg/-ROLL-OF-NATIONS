@@ -28,6 +28,19 @@ public class MyanglishEngineTest {
     }
 
     @Test
+    public void segmentsAdjacentUnspacedKnownPhrases() {
+        MyanglishEngine.Result result = MyanglishEngine.interpretIncoming("naykaunglarningalarpar");
+        assertTrue(result.supported);
+        assertEquals("နေကောင်းလား မင်္ဂလာပါ", result.myanmar);
+    }
+
+    @Test
+    public void rejectsUnknownSuffixInUnspacedInput() {
+        MyanglishEngine.Result result = MyanglishEngine.interpretIncoming("naykaunglarxyz");
+        assertFalse(result.supported);
+    }
+
+    @Test
     public void recognizesAlternativeSpelling() {
         MyanglishEngine.Result result = MyanglishEngine.interpretIncoming("ne kaung lar");
         assertTrue(result.supported);
