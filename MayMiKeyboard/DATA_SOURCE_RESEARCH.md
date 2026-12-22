@@ -119,3 +119,32 @@ Never overwrite canonical spelling with colloquial spelling. Never treat formal 
 - Sentence understanding requires aligned multi-author sentence data and context evaluation; word lists alone cannot deliver it.
 - Voice/handwriting recognition datasets and models are separate from this text-data inventory.
 - APK build remains disabled until the user explicitly authorizes it.
+
+
+### 12. Burmese romanization corpora — Apache 2.0, name-only release
+- Source: https://github.com/ye-kyaw-thu/myRoman
+- Repository states Apache License 2.0. Its currently described released corpus is `person-name (version 1.0)`; the sentence corpus is explicitly still being prepared and is not released.
+- Intended use: evaluate name romanization only; not general chat Myanglish.
+- Status: eligible for separate name-only evaluation after snapshotting the exact files and license. Do not represent it as a sentence database.
+
+### 13. Mya2Rom — romanization engine, not Myanglish chat data
+- Source: https://github.com/myanmaropenwordnet/mya2rom
+- Repository provides JavaScript conversion into IPA, MLCTS, modified MLCTS and two simplified systems; repository identifies CC BY-SA 4.0 licensing and credits Wikipedia/Wiktionary-derived material.
+- Important limitations documented upstream: stacked letters are not converted; asat forms, schwa/voicing changes, alternative pronunciations, Pali/Sanskrit-derived words and some named edge cases can fail.
+- Intended use: algorithm research and comparative evaluation only. It is a formal romanization engine, not the colloquial Myanglish style users type in chats.
+- License: any copied/adapted code or derived work must be reviewed for CC BY-SA compatibility and attribution. Do not paste its code into the app's differently licensed codebase without that review.
+- Status: reference only; do not bundle as-is.
+
+### 14. Spoken-style and code-mixed Myanmar corpora — supplemental, not Myanglish
+- Myanmar Spoken Corpus: https://huggingface.co/datasets/freococo/myanmar_spoken_corpus — dataset card reports about 16 million spoken-style sentences, CC BY 4.0, and notes the text is not fully clean. Useful for conversational phrase-frequency research after source/provenance review; it is Myanmar-script spoken text, not romanized Myanglish.
+- Burmese-English Code-Mixed Corpus: https://huggingface.co/datasets/DatarrX/Burmese-English-Code-Mixed-Corpus — dataset card reports 1,111 manually curated Unicode/English mixed sentences and Apache 2.0. Useful for mixed-script/English-token handling, not Myanglish transliteration.
+- Myanmar Written-Spoken Text Pairs: https://huggingface.co/datasets/DatarrX/Myanmar-Written-Spoken-Parallel-Corpus — dataset card reports CC BY 4.0 and a small written/spoken parallel set. Useful for register variation; not romanization.
+- Status: candidate research sources; snapshot exact files, inspect upstream provenance, and test before importing.
+
+## Myanglish online-source conclusion (2026-12-22)
+A public, general-purpose live Myanglish lookup API or comprehensive maintained online dictionary was not verified in this search. The strongest directly relevant online dataset located is DatarrX's 2,121-row parallel corpus on Hugging Face. It is downloadable data, not a documented live inference/API service. Its publisher says it is predominantly one author's style and does not cover all slang or abbreviations. Mya2Rom and myRoman are formal romanization/name resources, not substitutes for broad everyday Myanglish.
+
+The raw dataset file was identified in the Hugging Face file browser, but the available retrieval path in this work session did not provide a verified complete byte-for-byte download. Therefore **no partial preview has been copied into the app database and no import is claimed**. Next safe ingestion step: retrieve the exact full `data.csv` snapshot, validate CSV row count/schema and Unicode, record commit `e6887bd` (dataset file) and the dataset-card revision, include the CC BY-SA 4.0 attribution/license in the separate dataset package, then run row-level QA. Keep it as a separately licensed source package rather than silently merging it into the general lexicon. Before distributing the combined APK, review the ShareAlike implications for the database/package as a whole.
+
+## Online database implementation boundary
+A Hugging Face-hosted dataset is an online source, not a guaranteed low-latency public query endpoint. Do not call it on every keystroke or upload typed text. Preferred architecture remains: periodic download of a signed, versioned data bundle; verify signature/hash; stage and validate; atomically activate; retain last-known-good; rollback on failure; keep the keyboard fully usable offline. Until a trusted host/API, update cadence, source permission and signed-manifest key are configured, describe online data as a planned update channel—not an already working online database.
