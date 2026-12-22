@@ -62,6 +62,11 @@ public class MayMiImeLayoutTest {
         root.layout(0, 0, root.getMeasuredWidth(), root.getMeasuredHeight());
         float capRatio = widthDp > heightDp ? 0.48f : 0.36f;
         int allowedHeight = Math.round(heightLimit * capRatio) + Math.round(2 * density);
+        android.content.res.Configuration config = RuntimeEnvironment.getApplication().getResources().getConfiguration();
+        System.out.println("LAYOUT_DIAG screen=" + widthDp + "x" + heightDp + " density=" + density
+                + " config=" + config.screenWidthDp + "x" + config.screenHeightDp + " orientation=" + config.orientation
+                + " measured=" + root.getMeasuredWidth() + "x" + root.getMeasuredHeight()
+                + " allowed=" + allowedHeight + "px");
         assertTrue("keyboard height " + root.getMeasuredHeight() + "px exceeds cap " + allowedHeight
                         + "px (screen=" + widthDp + "x" + heightDp + "dp, density=" + density
                         + ", measured=" + root.getMeasuredWidth() + "x" + root.getMeasuredHeight() + "px)",
