@@ -819,7 +819,10 @@ public class MayMiImeService extends InputMethodService {
                     handwritingRecognizerTag=tag;
                     if(previous!=null)previous.close();
                     setHandwritingStatus("လက်ရေးဖတ်ရန် အသင့်ဖြစ်ပါပြီ။");
-                    if(handwritingCanvas!=null&&handwritingCanvas.getStrokeCount()>0)recognizeHandwriting();
+                    if(handwritingCanvas!=null&&handwritingCanvas.getStrokeCount()>0){
+                        recognizeHandwriting();
+                        scheduleHandwritingAutoCommit();
+                    }
                 }catch(Exception e){
                     if(tag.equals(handwritingRecognizerTag) && handwritingRecognizer!=null)
                         setHandwritingStatus("မော်ဒယ်အသစ် မဖွင့်နိုင်ပါ။ အရင် Model နဲ့ ဆက်သုံးနေပါတယ်။");
