@@ -811,7 +811,7 @@ public class MayMiImeService extends InputMethodService {
                     String normalized=OfflineDictionaryDb.normalizeMyanmarLookupKey(word);
                     if(!normalized.isEmpty())uniquePali.add(normalized);
                 }
-                java.util.Set<String> uniqueMyanmar=new java.util.TreeSet<>(loadedMyanmar);
+                List<String> uniqueMyanmar=MyanmarLexiconNormalizer.normalizeAndSort(loadedMyanmar);
                 synchronized(paliWords){paliWords.clear();paliWords.addAll(uniquePali);}
                 synchronized(myanmarWords){myanmarWords.clear();myanmarWords.addAll(uniqueMyanmar);}
                 paliLoaded=!uniquePali.isEmpty();
