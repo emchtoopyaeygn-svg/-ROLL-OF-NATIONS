@@ -1,0 +1,59 @@
+package com.maymi.keyboard;
+
+import org.junit.Test;
+import static org.junit.Assert.*;
+
+public class MyanglishEngineTest {
+    @Test
+    public void recognizesCommonMyanmarPhrase() {
+        MyanglishEngine.Result result = MyanglishEngine.interpretIncoming("nay kaung lar");
+        assertTrue(result.supported);
+        assertEquals("နေကောင်းလား", result.myanmar);
+        assertEquals("How are you?", result.englishMeaning);
+        assertEquals("nay kaung lar", result.original);
+    }
+
+    @Test
+    public void recognizesAlternativeSpelling() {
+        MyanglishEngine.Result result = MyanglishEngine.interpretIncoming("ne kaung lar");
+        assertTrue(result.supported);
+        assertEquals("နေကောင်းလား", result.myanmar);
+    }
+
+    @Test
+    public void segmentsAdjacentKnownPhrases() {
+        MyanglishEngine.Result result = MyanglishEngine.interpretIncoming("nay kaung lar mingalarpar");
+        assertTrue(result.supported);
+        assertEquals("နေကောင်းလား မင်္ဂလာပါ", result.myanmar);
+    }
+
+    @Test
+    public void recognizesPaliRefugeFormula() {
+        MyanglishEngine.Result result = MyanglishEngine.interpretIncoming("buddham saranam gacchami");
+        assertTrue(result.supported);
+        assertEquals("ဗုဒ္ဓံ သရဏံ ဂစ္ဆာမိ", result.myanmar);
+        assertEquals("I go to the Buddha for refuge.", result.englishMeaning);
+    }
+
+    @Test
+    public void rejectsUnknownTextInsteadOfGuessing() {
+        MyanglishEngine.Result result = MyanglishEngine.interpretIncoming("unknown words not in dictionary");
+        assertFalse(result.supported);
+        assertNull(result.myanmar);
+        assertNull(result.englishMeaning);
+    }
+
+    @Test
+    public void rendersKnownMyanmarReplyAsMyanglish() {
+        MyanglishEngine.Result result = MyanglishEngine.renderMyanmarReply("နေကောင်းလား");
+        assertTrue(result.supported);
+        assertEquals("nay kaung lar", result.myanglish);
+    }
+
+    @Test
+    public void rejectsUnknownMyanmarReply() {
+        MyanglishEngine.Result result = MyanglishEngine.renderMyanmarReply("မသိသေးတဲ့စာသား");
+        assertFalse(result.supported);
+        assertNull(result.myanglish);
+    }
+}
