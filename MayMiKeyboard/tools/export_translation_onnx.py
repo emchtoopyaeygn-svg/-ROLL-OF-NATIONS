@@ -166,10 +166,15 @@ def main():
         )
     print("Exporting decoder graph...", flush=True)
     with torch.inference_mode():
+        example_cross_kv, example_enc_mask = model.encode_and_route(source_ids)
+        decoder_examples = (
+            target_ids,
+            *[x for pair in example_cross_kv for x in pair],
+            example_enc_mask,
+        )
         torch.onnx.export(
             decoder,
-            (target_ids, *[x for pair in model.encode_and_route(source_ids)[0] for x in pair],
-             model.encode_and_route(source_ids)[1]),
+            decoder_examples,
             str(decoder_fp),
             input_names=["decoder_input_ids", "cross_k0", "cross_v0",
                          "cross_k1", "cross_v1", "cross_k2", "cross_v2", "enc_mask"],
