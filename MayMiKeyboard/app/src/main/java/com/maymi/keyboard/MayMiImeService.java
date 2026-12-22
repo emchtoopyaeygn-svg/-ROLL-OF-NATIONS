@@ -529,7 +529,7 @@ public class MayMiImeService extends InputMethodService {
             option.setOnClickListener(v->{
                 InputConnection ic=getCurrentInputConnection();
                 if(ic!=null)ic.commitText(value,1);
-                typedBuffer=value;
+                typedBuffer=MyanmarTextBuffer.keepLastCodePoints(value,40);
                 if(handwritingCanvas!=null)handwritingCanvas.clear();
                 handwritingCandidateRow.removeAllViews();
                 setHandwritingStatus("ထည့်ပြီးပါပြီ။ ဆက်ရေးနိုင်ပါတယ်။");
@@ -651,7 +651,7 @@ public class MayMiImeService extends InputMethodService {
                 InputConnection ic=getCurrentInputConnection();
                 if(ic!=null)ic.commitText(transcript,1);
                 typedBuffer+=transcript;
-                if(typedBuffer.length()>40)typedBuffer=typedBuffer.substring(typedBuffer.length()-40);
+                typedBuffer=MyanmarTextBuffer.keepLastCodePoints(typedBuffer,40);
                 stopVoiceTyping();
                 refreshCandidates();
             });
@@ -720,7 +720,7 @@ public class MayMiImeService extends InputMethodService {
             if(value.equals(" ")||value.equals("\n"))typedBuffer="";
             else typedBuffer+=value;
         }
-        if(typedBuffer.length()>40)typedBuffer=typedBuffer.substring(typedBuffer.length()-40);
+        typedBuffer=MyanmarTextBuffer.keepLastCodePoints(typedBuffer,40);
         refreshCandidates();
     }
     private void finishWith(String value){typeText(value);}
