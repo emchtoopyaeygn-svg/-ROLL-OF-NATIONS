@@ -732,21 +732,28 @@ public class MayMiImeService extends InputMethodService {
     private void finishWith(String value){typeText(value);}
     private void backspace(){
         InputConnection ic=getCurrentInputConnection();if(ic==null)return;
-        // Read actual text before the cursor so deletion follows the editor's
-        // cursor position rather than assuming typedBuffer is perfectly in sync.
+        // Read the editor's actual text at the cursor and derive the exact suffix
+        // being deleted. Keep suggestions only when typedBuffer matches that suffix.
         CharSequence before=ic.getTextBeforeCursor(96,0);
         int deleteCount=before==null?1:MyanmarTextBoundary.codePointsInLastCluster(before);
         if(deleteCount<1)deleteCount=1;
-        deleteBeforeCodePoints(ic,deleteCount);
-        if(!typedBuffer.isEmpty()){
-            int bufferedCount=MyanmarTextBoundary.codePointsInLastCluster(typedBuffer);
-            if(bufferedCount>0 && bufferedCount<=typedBuffer.codePointCount(0,typedBuffer.length())){
-                int end=typedBuffer.offsetByCodePoints(typedBuffer.length(),-bufferedCount);
-                typedBuffer=typedBuffer.substring(0,end);
-            }else{
-                int end=typedBuffer.offsetByCodePoints(typedBuffer.length(),-1);
-                typedBuffer=typedBuffer.substring(0,end);
+        String removed=null;
+        if(before!=null){
+            int available=Character.codePointCount(before,0,before.length());
+            if(available>=deleteCount){
+                int start=before.length();
+                for(int i=0;i<deleteCount;i++){
+                    int cp=Character.codePointBefore(before,start);
+                    start-=Character.charCount(cp);
+                }
+                removed=before.subSequence(start,before.length()).toString();
             }
+        }
+        deleteBeforeCodePoints(ic,deleteCount);
+        if(removed!=null&&!typedBuffer.isEmpty()&&typedBuffer.endsWith(removed)){
+            typedBuffer=typedBuffer.substring(0,typedBuffer.length()-removed.length());
+        }else{
+            typedBuffer="";
         }
         refreshCandidates();
     }
