@@ -1,6 +1,6 @@
 # MayMi Keyboard — Handwriting Model Update Design
 
-Status: design specification only. No automatic update client is implemented by this document.
+Status: Google ML Kit model refresh checks are implemented when handwriting is opened, with a daily WorkManager background check scheduled after the app is opened. Custom MayMi-signed model updates remain future work.
 
 ## Update policy
 
@@ -16,7 +16,7 @@ MayMi must distinguish three different update channels:
    - The app must check availability and request downloads before recognition.
    - Google's installation-path guidance says dynamically downloaded models require app-managed download/update/deletion; do not assume that a previously downloaded model is automatically refreshed when Google publishes a new one.
    - The installed model must remain available for offline use.
-   - The current implementation now calls `RemoteModelManager.download(model, ...)` whenever the handwriting panel requests a language model, including when it is already installed. Android's `RemoteModelManager` documentation states that this succeeds immediately when there is no update and attempts to download an updated version when one is available. This provides an automatic model-refresh check when the handwriting panel is opened; it is not a background periodic updater. Runtime availability and recognition quality of each exact language tag must still be verified on a real device.
+   - The current implementation calls `RemoteModelManager.download(model, ...)` whenever the handwriting panel requests a language model, including when it is already installed. A unique WorkManager periodic task also requests refreshes for `my` and `en-US` every 24 hours when a network connection is available. WorkManager timing is inexact and may be deferred by Android battery/network restrictions; scheduling begins when the user first opens the MayMi app. The currently active recognizer stays available while the refresh runs, and a failed refresh leaves it in use. Runtime availability and recognition quality of each exact language tag must still be verified on a real device.
    - Pali currently maps to the Myanmar (`my`) recognizer plus local Pali vocabulary ranking. It is not a dedicated Pali handwriting model.
 
 3. **MayMi-owned custom recognition models (future channel)**
@@ -50,11 +50,12 @@ Changes to Java/Kotlin code, the ML Kit dependency, model runtime, or manifest s
 
 ## Acceptance tests
 
-1. No network: keyboard opens and uses the last known-good model; a failed update request must not disable it.
-2. New valid manifest: update is detected and model downloads without blocking typing.
-3. Corrupt file, wrong hash, invalid signature, oversized file, incompatible model: update is rejected and old model remains active.
-4. Interrupted download: resume or retry safely; never replace active model with partial data.
-5. Smoke inference fails: rollback to previous model.
-6. App code/runtime update required: user is prompted to install a new MayMi APK; normal keyboard remains usable meanwhile.
-7. Verify `my` and `en-US` model identifiers and recognition on the target Android device; do not infer language availability from generic language-code lists.
-8. Pali acceptance requires its own Myanmar-script handwritten test set and reported CER/WER/top-3 accuracy. Lexicon ranking alone is not evidence of Pali handwriting support.
+1. No network: keyboard opens and uses the last known-good model; daily WorkManager work waits for a connected network; a failed update request must not disable it.
+2. Daily background refresh: after the app has been opened once, WorkManager persists a unique 24-hour periodic check across app restarts and device reboots; verify it runs when network is available.
+3. New valid manifest: update is detected and model downloads without blocking typing.
+4. Corrupt file, wrong hash, invalid signature, oversized file, incompatible model: update is rejected and old model remains active.
+5. Interrupted download: resume or retry safely; never replace active model with partial data.
+6. Smoke inference fails: rollback to previous model.
+7. App code/runtime update required: user is prompted to install a new MayMi APK; normal keyboard remains usable meanwhile.
+8. Verify `my` and `en-US` model identifiers and recognition on the target Android device; do not infer language availability from generic language-code lists.
+9. Pali acceptance requires its own Myanmar-script handwritten test set and reported CER/WER/top-3 accuracy. Lexicon ranking alone is not evidence of Pali handwriting support.
