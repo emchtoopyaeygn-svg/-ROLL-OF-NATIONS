@@ -26,9 +26,14 @@ public final class MyanglishDictionary {
         return t;
     });
 
-    public MyanglishDictionary(Context context){
+    public MyanglishDictionary(Context context){this(context,null);}
+
+    public MyanglishDictionary(Context context,Runnable onLoaded){
         final Context app=context.getApplicationContext();
-        loader.execute(()->load(app));
+        loader.execute(()->{
+            load(app);
+            if(onLoaded!=null)onLoaded.run();
+        });
     }
 
     private void load(Context context){
