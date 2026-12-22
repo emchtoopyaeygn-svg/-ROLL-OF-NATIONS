@@ -732,10 +732,21 @@ public class MayMiImeService extends InputMethodService {
     private void finishWith(String value){typeText(value);}
     private void backspace(){
         InputConnection ic=getCurrentInputConnection();if(ic==null)return;
-        deleteBeforeCodePoints(ic,1);
+        // Read actual text before the cursor so deletion follows the editor's
+        // cursor position rather than assuming typedBuffer is perfectly in sync.
+        CharSequence before=ic.getTextBeforeCursor(96,0);
+        int deleteCount=before==null?1:MyanmarTextBoundary.codePointsInLastCluster(before);
+        if(deleteCount<1)deleteCount=1;
+        deleteBeforeCodePoints(ic,deleteCount);
         if(!typedBuffer.isEmpty()){
-            int end=typedBuffer.offsetByCodePoints(typedBuffer.length(),-1);
-            typedBuffer=typedBuffer.substring(0,end);
+            int bufferedCount=MyanmarTextBoundary.codePointsInLastCluster(typedBuffer);
+            if(bufferedCount>0 && bufferedCount<=typedBuffer.codePointCount(0,typedBuffer.length())){
+                int end=typedBuffer.offsetByCodePoints(typedBuffer.length(),-bufferedCount);
+                typedBuffer=typedBuffer.substring(0,end);
+            }else{
+                int end=typedBuffer.offsetByCodePoints(typedBuffer.length(),-1);
+                typedBuffer=typedBuffer.substring(0,end);
+            }
         }
         refreshCandidates();
     }
