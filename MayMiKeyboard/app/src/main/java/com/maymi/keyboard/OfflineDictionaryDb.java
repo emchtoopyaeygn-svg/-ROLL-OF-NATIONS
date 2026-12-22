@@ -138,6 +138,37 @@ public final class OfflineDictionaryDb extends SQLiteOpenHelper {
         return queryOne("script_text=?", new String[]{normalized}, normalizedLanguage.isEmpty() ? null : normalizedLanguage);
     }
 
+    /** Prefix suggestions for Myanmar-script text, scoped to one supported language. */
+    public List<Entry> findMyanmarPrefix(String text, String language, int limit) {
+        String normalizedLanguage = normalizeLanguageCode(language);
+        String prefix = normalizeMyanmarLookupKey(text);
+        if (normalizedLanguage.isEmpty() || prefix.isEmpty() || limit < 1) {
+            return new ArrayList<>();
+        }
+        String pattern = escapeLikePrefix(prefix) + "%";
+        List<Entry> results = new ArrayList<>();
+        SQLiteDatabase db = getReadableDatabase();
+        try (Cursor cursor = db.query(TABLE,
+                new String[]{"language","roman_key","script_text","english_meaning",
+                        "source","license","confidence"},
+                "language=? AND script_text LIKE ? ESCAPE '\\'",
+                new String[]{normalizedLanguage, pattern}, null, null,
+                "confidence DESC, id ASC", String.valueOf(Math.min(limit, 10)))) {
+            while (cursor.moveToNext()) {
+                results.add(new Entry(cursor.getString(0), cursor.getString(1),
+                        cursor.getString(2), cursor.getString(3), cursor.getString(4),
+                        cursor.getString(5), cursor.getFloat(6)));
+            }
+        }
+        return results;
+    }
+
+    /** Escapes SQLite LIKE metacharacters so user input is treated literally. */
+    static String escapeLikePrefix(String value) {
+        if (value == null) return "";
+        return value.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_");
+    }
+
     /** Accepts only supported language identifiers; null/blank means search both languages. */
     static String normalizeLanguageCode(String language) {
         if (language == null || language.trim().isEmpty()) return "";
