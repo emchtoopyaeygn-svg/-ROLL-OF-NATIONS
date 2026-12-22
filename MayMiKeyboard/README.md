@@ -32,11 +32,13 @@ Myanmar/English Android IME prototype. This version adopts a Frozen Zawgyi-Old-i
 - Myanglish currently has a small offline prototype for a limited set of common phrases and Pali formulae. It supports explicit incoming interpretation (Myanmar text plus fixed English meanings) and outgoing Myanglish for exact known Myanmar phrases only. Compact no-space input uses ambiguity-aware segmentation and rejects unknown/ambiguous text rather than guessing. This is NOT general sentence understanding, a complete transliterator, a live online dictionary, or a broad conversational translator. The engine currently uses a small hard-coded sample map; the larger Myanglish corpus has not been imported.
 - Needs device testing for vowel placement, long-press behavior, touch accuracy, and compatibility across apps on HyperOS.
 
-## Build
-GitHub Actions workflow: **Build MayMi Keyboard APK**. Download artifact **MayMiKeyboard-debug**.
+## Build status
+- No APK build has been run in this work session, and no verified APK artifact is available.
+- The verified workflow currently present on the feature branch is **MayMi Keyboard Source Checks**; it runs unit tests, Java compilation, and Android lint only. It does not assemble or upload an APK.
+- Do not start or add an APK build workflow unless the user explicitly authorizes it.
 
 ## Current feature-branch notes
 - Offline dictionary lookups can be constrained to the exact language code (`my` or `pi`); the original overloads remain for backward compatibility.
 - Compact Myanglish segmentation uses a bounded dynamic-programming search and rejects inputs with multiple distinct complete readings.
-- Regression tests cover punctuation-separated phrases, preservation of original input, and empty input. These tests have been added to source but still require an actual CI/test run; no test pass is claimed for the latest commits.
+- Regression tests cover punctuation-separated phrases, preservation of original input, and empty input. GitHub Actions source-check run #1 completed successfully on commit `925ef9774f2bb6879c825b0e89fb712631baf633`: JUnit unit tests, Java compilation, and Android lint all passed. This verifies that commit only; later changes require a new run.
 - No APK has been built or requested in this work session. The APK workflow must remain manual-only and must not be started without the user's explicit approval.
