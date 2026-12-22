@@ -17,6 +17,14 @@ jobs:
       - uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: '8.9'
+      - name: Download Pali offline lexicon
+        working-directory: MayMiKeyboard
+        run: |
+          mkdir -p app/src/main/assets
+          curl -L --fail --retry 3 \\
+            https://huggingface.co/datasets/freococo/pali-words-myanmar-script/resolve/main/pali-words-myanmar-script.jsonl \\
+            -o app/src/main/assets/pali_words.jsonl
+          echo "e80909eb8f8c1322ea2efc7335dbb03d3e74644d6df372b87c58f7428a6eccf9  app/src/main/assets/pali_words.jsonl" | sha256sum -c -
       - name: Build debug APK
         working-directory: MayMiKeyboard
         run: gradle --no-daemon assembleDebug
