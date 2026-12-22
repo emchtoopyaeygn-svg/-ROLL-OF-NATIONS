@@ -370,11 +370,19 @@ public class MayMiImeService extends InputMethodService {
     private void finishMyanglishWord(){
         InputConnection ic=getCurrentInputConnection();if(ic==null)return;
         playKeySound(AudioManager.FX_KEYPRESS_SPACEBAR);
-        String selected=myanglishDictionary==null?null:myanglishDictionary.exact(typedBuffer);
-        if(selected==null&&myanglishDictionary!=null){
-            List<String> choices=myanglishDictionary.suggestions(typedBuffer,3);
-            if(!choices.isEmpty())selected=choices.get(0);
+
+        // Do not finalize a short prefix (for example "nay") when a longer
+        // phrase such as "nay kaung lar" is still being entered.
+        if(myanglishDictionary!=null&&myanglishDictionary.hasLongerAliasPrefix(typedBuffer)){
+            if(!typedBuffer.endsWith(" ")){
+                typedBuffer+=" ";
+                ic.setComposingText(typedBuffer,1);
+            }
+            refreshCandidates();
+            return;
         }
+
+        String selected=myanglishDictionary==null?null:myanglishDictionary.exact(typedBuffer);
         if(selected==null)selected=MyanglishDictionary.transliterate(typedBuffer);
         ic.commitText(selected==null||selected.isEmpty()?typedBuffer:selected,1);
         ic.commitText(" ",1);
