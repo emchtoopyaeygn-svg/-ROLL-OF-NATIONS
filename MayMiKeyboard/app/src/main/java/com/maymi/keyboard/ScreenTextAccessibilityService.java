@@ -4,6 +4,13 @@ import android.accessibilityservice.AccessibilityService;
 import android.accessibilityservice.AccessibilityServiceInfo;
 import android.content.ComponentName;
 import android.content.Context;
+import android.graphics.Bitmap;
+import android.hardware.HardwareBuffer;
+import android.view.Display;
+import android.os.Build;
+import java.util.concurrent.Executor;
+import java.util.concurrent.Executors;
+import java.lang.ref.WeakReference;
 import android.provider.Settings;
 import android.text.TextUtils;
 import android.view.accessibility.AccessibilityEvent;
@@ -18,6 +25,33 @@ import java.util.Set;
 public final class ScreenTextAccessibilityService extends AccessibilityService {
     private static final String PREFS="maymi_screen_reader";
     private static final int MAX_CHARS=8000;
+    private static volatile WeakReference<ScreenTextAccessibilityService> activeService=new WeakReference<>(null);
+    private static final Executor SCREENSHOT_EXECUTOR=Executors.newSingleThreadExecutor();
+
+    public interface CaptureCallback { void onCaptured(Bitmap bitmap); void onError(int errorCode); }
+
+    @Override public void onCreate(){super.onCreate();activeService=new WeakReference<>(this);}
+    @Override public void onDestroy(){if(activeService.get()==this)activeService=new WeakReference<>(null);super.onDestroy();}
+
+    /** Captures the current display for user-initiated OCR scans on Android 11+. */
+    public static void captureScreen(CaptureCallback callback){
+        ScreenTextAccessibilityService service=activeService.get();
+        if(service==null||Build.VERSION.SDK_INT<30){if(callback!=null)callback.onError(-1);return;}
+        service.takeScreenshot(Display.DEFAULT_DISPLAY,SCREENSHOT_EXECUTOR,new TakeScreenshotCallback(){
+            @Override public void onSuccess(ScreenshotResult result){
+                Bitmap bitmap=null;
+                try{
+                    HardwareBuffer buffer=result.getHardwareBuffer();
+                    if(buffer!=null){bitmap=Bitmap.wrapHardwareBuffer(buffer,result.getColorSpace());buffer.close();}
+                    if(bitmap==null){callback.onError(-2);return;}
+                    callback.onCaptured(bitmap.copy(Bitmap.Config.ARGB_8888,false));
+                    bitmap.recycle();
+                }catch(Exception error){if(callback!=null)callback.onError(-3);}
+                finally{result.getHardwareBuffer().close();}
+            }
+            @Override public void onFailure(int errorCode){if(callback!=null)callback.onError(errorCode);}
+        });
+    }
 
     @Override public void onServiceConnected(){
         super.onServiceConnected();
