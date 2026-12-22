@@ -151,7 +151,7 @@ public class MayMiImeService extends InputMethodService {
         brand.setTextSize(15); brand.setTypeface(Typeface.DEFAULT_BOLD); brand.setPadding(dp(9),0,0,0);
         top.addView(brand,new LinearLayout.LayoutParams(0,dp(30),1));
         addFunction(top,symbols?"ABC":"123",()->{symbols=!symbols;shift=false;rebuild();},.65f);
-        addFunction(top,"္",()->showPaliPanel(),.65f);
+        addFunction(top,"ပါဠ်ဆင့်",()->showPaliPanel(),1.0f);
         addFunction(top,"✍",()->{handwriting=true;rebuild();},.65f);
         addFunction(top,"🎙",this::startVoiceTyping,.65f);
         addFunction(top,"⚙",()->{
@@ -176,7 +176,7 @@ public class MayMiImeService extends InputMethodService {
         panel.addView(bottom,new LinearLayout.LayoutParams(-1,dp(43)));
     }
     private void addFunction(LinearLayout row,String label,Runnable action,float weight){
-        TextView v=key(label,true,15); LinearLayout.LayoutParams p=new LinearLayout.LayoutParams(0,dp(29),weight);
+        TextView v=key(label,true,label.length()>3?11:15); LinearLayout.LayoutParams p=new LinearLayout.LayoutParams(0,dp(29),weight);
         p.setMargins(dp(2),0,dp(2),0); row.addView(v,p); v.setOnClickListener(w->action.run());
     }
     private void addKeyRow(String[] keys){
