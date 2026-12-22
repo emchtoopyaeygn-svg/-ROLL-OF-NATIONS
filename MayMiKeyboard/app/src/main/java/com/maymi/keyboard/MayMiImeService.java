@@ -1247,7 +1247,7 @@ public class MayMiImeService extends InputMethodService {
             }
         }else{
             ic.commitText(value,1);
-            if(value.equals(" ")||value.equals("\n"))typedBuffer="";
+            if(value.equals(" ")||value.equals("\n")||value.equals("၊")||value.equals("။"))typedBuffer="";
             else typedBuffer+=value;
         }
         typedBuffer=MyanmarTextBuffer.keepLastCodePoints(typedBuffer,40);
