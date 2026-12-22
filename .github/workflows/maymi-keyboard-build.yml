@@ -27,6 +27,15 @@ jobs:
           for name in adjectives adverbs conjunctions nouns particles postpositions pronouns verbs; do
             curl -L --fail --retry 3 "https://raw.githubusercontent.com/myanmartools/myanmar-words/master/json-files/${name}.json" -o "app/src/main/assets/myanmar_words/${name}.json"
           done
+          curl -L --fail --retry 3 "https://raw.githubusercontent.com/kanaung/wordlists/master/wordlists.list" -o app/src/main/assets/kanaung_wordlists.list
+          python - <<'PY'
+          from pathlib import Path
+          p = Path("app/src/main/assets/kanaung_wordlists.list")
+          data = p.read_text(encoding="utf-8-sig")
+          words = [line.strip().lstrip(chr(0xfeff)) for line in data.splitlines() if line.strip()]
+          assert len(words) > 10000, f"Unexpected Kanaung word count: {len(words)}"
+          print(f"Validated Kanaung word list: {len(words)} lines")
+          PY
           python - <<'PY'
           import json, pathlib
           files = list(pathlib.Path("app/src/main/assets/myanmar_words").glob("*.json"))
