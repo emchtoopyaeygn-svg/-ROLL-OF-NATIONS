@@ -121,4 +121,27 @@ public class MyanglishEngineTest {
         assertFalse(result.supported);
         assertNull(result.myanglish);
     }
+
+    @Test
+    public void recognizesPhrasesSeparatedByWindowsStyleNewLines() {
+        MyanglishEngine.Result result = MyanglishEngine.interpretIncoming("nay kaung lar\\r\\nmingalarpar");
+        assertTrue(result.supported);
+        assertEquals("နေကောင်းလား မင်္ဂလာပါ", result.myanmar);
+    }
+
+    @Test
+    public void recognizesAdjacentPhrasesWithoutSpaceAfterPunctuation() {
+        MyanglishEngine.Result result = MyanglishEngine.interpretIncoming("nay kaung lar,mingalarpar!");
+        assertTrue(result.supported);
+        assertEquals("နေကောင်းလား မင်္ဂလာပါ", result.myanmar);
+        assertEquals("How are you? Hello.", result.englishMeaning);
+    }
+
+    @Test
+    public void rejectsWholeInputWhenLaterSentenceIsUnknown() {
+        MyanglishEngine.Result result = MyanglishEngine.interpretIncoming("nay kaung lar\\nunknown phrase");
+        assertFalse(result.supported);
+        assertNull(result.myanmar);
+        assertNull(result.englishMeaning);
+    }
 }
