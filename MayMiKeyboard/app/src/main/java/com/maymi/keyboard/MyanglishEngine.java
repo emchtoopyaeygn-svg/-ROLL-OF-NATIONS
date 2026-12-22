@@ -22,6 +22,8 @@ public final class MyanglishEngine {
     private static int MAX_COMPACT_LENGTH = 1;
     // Bound dynamic-programming work for pasted unspaced input.
     private static final int MAX_COMPACT_INPUT_LENGTH = 512;
+    // Bound total incoming text before sentence splitting and phrase matching.
+    private static final int MAX_INPUT_LENGTH = 4096;
 
     static {
         add(new String[]{"mingalarpar", "mingalaba", "mingalar ba", "min ga lar par"}, "မင်္ဂလာပါ", "Hello.");
@@ -109,7 +111,8 @@ public final class MyanglishEngine {
     }
 
     public static Result interpretIncoming(String original) {
-        if (original == null || original.trim().isEmpty()) return Result.unsupported(original);
+        if (original == null || original.trim().isEmpty()
+                || original.length() > MAX_INPUT_LENGTH) return Result.unsupported(original);
         String[] sentences = original.trim().split("(?:\\R+|(?<=[.!?။])\\s*)");
         List<String> myanmarParts = new ArrayList<>();
         List<String> englishParts = new ArrayList<>();
