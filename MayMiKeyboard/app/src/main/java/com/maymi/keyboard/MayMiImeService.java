@@ -154,7 +154,7 @@ public class MayMiImeService extends InputMethodService {
     private void enterAction(){
         InputConnection ic=getCurrentInputConnection();
         if(ic!=null){int action=getCurrentInputEditorInfo()==null?0:getCurrentInputEditorInfo().imeOptions&0xff;
-            if(action==android.view.inputmethod.EditorInfo.IME_ACTION_GO||action==android.view.inputmethod.EditorInfo.IME_ACTION_SEARCH||action==android.view.inputmethod.EditorInfo.IME_ACTION_SEND||action==android.view.inputmethod.EditorInfo.IME_ACTION_NEXT||action==android.view.inputmethod.EditorInfo.IME_ACTION_DONE){if(!composing.isEmpty())ic.commitText(composing,1);ic.performEditorAction(action);}
+            if(action==android.view.inputmethod.EditorInfo.IME_ACTION_GO||action==android.view.inputmethod.EditorInfo.IME_ACTION_SEARCH||action==android.view.inputmethod.EditorInfo.IME_ACTION_SEND||action==android.view.inputmethod.EditorInfo.IME_ACTION_NEXT||action==android.view.inputmethod.EditorInfo.IME_ACTION_DONE){ic.performEditorAction(action);}
             else finishWith("\n");
         }composing="";refreshCandidates();
     }
