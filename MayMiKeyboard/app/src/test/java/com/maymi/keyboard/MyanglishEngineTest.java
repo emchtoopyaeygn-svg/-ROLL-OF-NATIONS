@@ -124,7 +124,7 @@ public class MyanglishEngineTest {
 
     @Test
     public void recognizesPhrasesSeparatedByWindowsStyleNewLines() {
-        MyanglishEngine.Result result = MyanglishEngine.interpretIncoming("nay kaung lar\\r\\nmingalarpar");
+        MyanglishEngine.Result result = MyanglishEngine.interpretIncoming("nay kaung lar\r\nmingalarpar");
         assertTrue(result.supported);
         assertEquals("နေကောင်းလား မင်္ဂလာပါ", result.myanmar);
     }
@@ -139,7 +139,7 @@ public class MyanglishEngineTest {
 
     @Test
     public void rejectsWholeInputWhenLaterSentenceIsUnknown() {
-        MyanglishEngine.Result result = MyanglishEngine.interpretIncoming("nay kaung lar\\nunknown phrase");
+        MyanglishEngine.Result result = MyanglishEngine.interpretIncoming("nay kaung lar\nunknown phrase");
         assertFalse(result.supported);
         assertNull(result.myanmar);
         assertNull(result.englishMeaning);
