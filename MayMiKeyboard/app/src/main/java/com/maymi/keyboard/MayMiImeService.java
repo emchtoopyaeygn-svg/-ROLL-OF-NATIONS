@@ -547,11 +547,13 @@ public class MayMiImeService extends InputMethodService {
             p.setMargins(dp(2),dp(1),dp(2),dp(1));
             handwritingCandidateRow.addView(option,p);
             option.setOnClickListener(v->{
+                // Accept exactly one candidate and invalidate any duplicate/stale callback.
+                handwritingRequestSequence.incrementAndGet();
                 InputConnection ic=getCurrentInputConnection();
                 if(ic!=null)ic.commitText(value,1);
                 typedBuffer=MyanmarTextBuffer.keepLastCodePoints(value,40);
                 if(handwritingCanvas!=null)handwritingCanvas.clear();
-                handwritingCandidateRow.removeAllViews();
+                if(handwritingCandidateRow!=null)handwritingCandidateRow.removeAllViews();
                 setHandwritingStatus("ထည့်ပြီးပါပြီ။ ဆက်ရေးနိုင်ပါတယ်။");
                 refreshCandidates();
             });
