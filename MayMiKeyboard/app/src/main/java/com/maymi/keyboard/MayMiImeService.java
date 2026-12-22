@@ -461,7 +461,7 @@ public class MayMiImeService extends InputMethodService {
                         words.add(value);
                 }
                 if("pali".equals(handwritingLanguage) && words.size()>1){
-                    java.util.Collections.sort(words,(a,b)->Integer.compare(paliCandidateScore(b),paliCandidateScore(a)));
+                    Collections.sort(words,(a,b)->Integer.compare(paliCandidateScore(b),paliCandidateScore(a)));
                 }
                 showHandwritingCandidates(words);
             })
@@ -639,10 +639,14 @@ public class MayMiImeService extends InputMethodService {
     }
     // API 24 added deleteSurroundingTextInCodePoints. Keep API 23 support
     // by converting the requested code-point count to UTF-16 code units.
+    @android.annotation.TargetApi(24)
+    private void deleteBeforeCodePointsApi24(InputConnection ic,int codePointCount){
+        ic.deleteSurroundingTextInCodePoints(codePointCount,0);
+    }
     private void deleteBeforeCodePoints(InputConnection ic,int codePointCount){
         if(codePointCount<=0)return;
         if(android.os.Build.VERSION.SDK_INT>=24){
-            ic.deleteSurroundingTextInCodePoints(codePointCount,0);
+            deleteBeforeCodePointsApi24(ic,codePointCount);
             return;
         }
         CharSequence before=ic.getTextBeforeCursor(codePointCount*2,0);
@@ -704,7 +708,7 @@ public class MayMiImeService extends InputMethodService {
     private void chooseCandidate(String word){
         InputConnection ic=getCurrentInputConnection();if(ic==null)return;
         int count=typedBuffer.codePointCount(0,typedBuffer.length());
-        if(count>0)ic.deleteSurroundingTextInCodePoints(count,0);
+        if(count>0)deleteBeforeCodePoints(ic,count);
         ic.commitText(word,1);typedBuffer="";refreshCandidates();
     }
     private void loadPaliDictionaryAsync(){
