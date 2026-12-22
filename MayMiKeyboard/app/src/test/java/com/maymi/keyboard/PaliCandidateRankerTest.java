@@ -23,16 +23,16 @@ public class PaliCandidateRankerTest {
     }
 
     @Test
-    public void returnsZeroWhenLexiconIsUnavailableOrCandidateIsEmpty() {
-        assertEquals(0, PaliCandidateRanker.score("ဗုဒ္ဓံ", lexicon, false));
-        assertEquals(0, PaliCandidateRanker.score("ဗုဒ္ဓံ", null, true));
-        assertEquals(0, PaliCandidateRanker.score("", lexicon, true));
-        assertEquals(0, PaliCandidateRanker.score(null, lexicon, true));
+    public void ranksCuratedPaliStarterTermsWithoutExternalLexicon() {
+        assertEquals(4, PaliCandidateRanker.score(
+                "နမော တဿ ဘဂဝတော အရဟတော", null, false));
+        assertEquals(0, PaliCandidateRanker.score(
+                "မင်္ဂလာပါ နေကောင်းလား", null, false));
     }
 
     @Test
-    public void returnsZeroForWordsOutsideThePaliLexicon() {
-        assertEquals(0, PaliCandidateRanker.score(
-                "မင်္ဂလာပါ နေကောင်းလား", lexicon, true));
+    public void returnsZeroForEmptyCandidates() {
+        assertEquals(0, PaliCandidateRanker.score("", lexicon, true));
+        assertEquals(0, PaliCandidateRanker.score(null, lexicon, true));
     }
 }
