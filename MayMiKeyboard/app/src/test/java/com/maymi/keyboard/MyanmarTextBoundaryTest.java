@@ -50,6 +50,13 @@ public class MyanmarTextBoundaryTest {
         assertEquals(2, MyanmarTextBoundary.codePointsInLastCluster("်္"));
     }
 
+
+    @Test public void keepsStackedConsonantAndKinziWithTrailingVowelsTogether() {
+        assertEquals(4, MyanmarTextBoundary.codePointsInLastCluster("ဗုဒ္ဓိ"));
+        assertEquals(5, MyanmarTextBoundary.codePointsInLastCluster("င်္ကိ"));
+        assertEquals(7, MyanmarTextBoundary.codePointsInLastCluster("င်္က္ကိ"));
+    }
+
     @Test public void handlesNullAndEmptyInput() {
         assertEquals(0, MyanmarTextBoundary.codePointsInLastCluster(null));
         assertEquals(0, MyanmarTextBoundary.codePointsInLastCluster(""));
