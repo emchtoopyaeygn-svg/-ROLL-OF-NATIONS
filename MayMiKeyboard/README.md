@@ -42,3 +42,12 @@ Myanmar/English Android IME prototype. This version adopts a Frozen Zawgyi-Old-i
 - Compact Myanglish segmentation uses a bounded dynamic-programming search and rejects inputs with multiple distinct complete readings.
 - Regression tests cover punctuation-separated phrases, preservation of original input, and empty input. The latest verified handwriting changes include stale-recognition callback guards, Unicode-whitespace candidate normalization, and unit tests for those behaviors. Compile Check run `51119630154` and Source Checks run `51119630294` completed successfully for commit `3a6cf86968cfab916f929bd9c561eb90dafdb972`; both workflows include unit tests, Java compilation, and Android lint. Earlier callback-guard commit `847c2f43a08e4dcada8ad7766f3f8fa010d2152f` also passed both workflows (`51119605397`, `51119605221`). These results verify automated checks only, not real-device behavior.
 - No APK has been built or requested in this work session. The APK workflow must remain manual-only and must not be started without the user's explicit approval.
+
+
+## 0.11.0 translator prototype
+- Adds a dedicated ဘာသာပြန် tool on the keyboard toolbar without replacing the existing Pali, handwriting, or voice tools.
+- Adds Myanmar ↔ English text translation using the public MyMemory translation endpoint when online. Translation requests are sent to that third-party service; users should not submit private or sensitive text. Service availability, quotas, and translation quality are outside MayMi's control.
+- Adds Latin-script ML Kit OCR for screenshots selected from the gallery or shared to MayMi as an image. Extracted text can then be translated.
+- Offline translation is currently a tiny phrasebook fallback only. It is NOT an offline AI model, and general Myanmar-English translation is not available offline.
+- This prototype does not yet provide live MediaProjection screen capture, a floating overlay over other apps, automatic chat insertion/sending, or an AI-grade private translation backend. Screenshot OCR currently requires the user to select/share a screenshot.
+- Automated source checks must pass before treating this prototype as build-verified. No APK is produced by the source-check workflows.
