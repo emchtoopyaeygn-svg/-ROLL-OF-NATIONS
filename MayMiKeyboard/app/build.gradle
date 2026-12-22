@@ -23,6 +23,8 @@ android {
 dependencies {
     implementation 'com.google.mlkit:digital-ink-recognition:19.0.0'
     implementation 'com.google.mlkit:text-recognition:16.0.1'
+    implementation 'com.microsoft.onnxruntime:onnxruntime-android:1.23.0'
+    implementation 'io.github.eix128:sentencepiece4j:1.0.2'
     implementation 'androidx.work:work-runtime:2.7.0'
     implementation 'dev.ffmpegkit-maintained:whisper-android:1.0.0'
     implementation 'org.jetbrains.kotlinx:kotlinx-coroutines-android:1.9.0'
