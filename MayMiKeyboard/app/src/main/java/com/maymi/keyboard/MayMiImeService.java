@@ -1504,6 +1504,15 @@ public class MayMiImeService extends InputMethodService {
             display.add(words.get(0));
             if(words.size()>2)display.add(words.get(2));
         }
+        if(!myanglishMode&&myanmarSpellChecker!=null){
+            String corrected=myanmarSpellChecker.correct(typedBuffer);
+            if(corrected!=null&&display.contains(corrected)){
+                display=new ArrayList<>(display);
+                display.remove(corrected);
+                int slot=Math.min(1,display.size());
+                display.add(slot,corrected);
+            }
+        }
         for(int i=0;i<display.size();i++){
             String word=display.get(i);
             boolean primary=myanglishMode?i==(display.size()==1?0:1):i==display.size()/2;
