@@ -1279,9 +1279,10 @@ public class MayMiImeService extends InputMethodService {
                 deleteBeforeCodePoints(ic,suffix.codePointCount(0,suffix.length()));
                 ic.commitText(lastAutoCorrectOriginal+lastAutoCorrectTerminator,1);
                 typedBuffer=lastAutoCorrectOriginal;
+                lastAutoCorrectOriginal="";lastAutoCorrectCorrected="";lastAutoCorrectTerminator="";
+                refreshCandidates();return;
             }
             lastAutoCorrectOriginal="";lastAutoCorrectCorrected="";lastAutoCorrectTerminator="";
-            refreshCandidates();return;
         }
         if(myanglishMode&&!typedBuffer.isEmpty()){
             int end=typedBuffer.offsetByCodePoints(typedBuffer.length(),-1);
