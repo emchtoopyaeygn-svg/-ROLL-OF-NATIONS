@@ -85,6 +85,21 @@ public class MyanglishEngineTest {
     }
 
     @Test
+    public void recognizesPhrasesSeparatedByNewLines() {
+        MyanglishEngine.Result result = MyanglishEngine.interpretIncoming("nay kaung lar\nmingalarpar");
+        assertTrue(result.supported);
+        assertEquals("နေကောင်းလား မင်္ဂလာပါ", result.myanmar);
+        assertEquals("How are you? Hello.", result.englishMeaning);
+    }
+
+    @Test
+    public void recognizesCommaSeparatedPhrases() {
+        MyanglishEngine.Result result = MyanglishEngine.interpretIncoming("nay kaung lar, mingalarpar");
+        assertTrue(result.supported);
+        assertEquals("နေကောင်းလား မင်္ဂလာပါ", result.myanmar);
+    }
+
+    @Test
     public void preservesOriginalInputForReview() {
         String input = "  NAY KAUNG LAR!! ";
         MyanglishEngine.Result result = MyanglishEngine.interpretIncoming(input);
