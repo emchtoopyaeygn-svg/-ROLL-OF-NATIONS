@@ -9,6 +9,7 @@ import android.view.inputmethod.InputConnection;
 import android.widget.LinearLayout;
 import android.widget.TextView;
 import android.widget.PopupWindow;
+import android.widget.HorizontalScrollView;
 import android.graphics.Color;
 import android.graphics.Typeface;
 import android.graphics.drawable.GradientDrawable;
@@ -97,8 +98,8 @@ public class MayMiImeService extends InputMethodService {
 
         LinearLayout bottom=new LinearLayout(this); bottom.setGravity(Gravity.CENTER);
         addBottom(bottom,english?"မြန်မာ":"ABC",1.05f,()->{english=!english;symbols=false;shift=false;typedBuffer="";rebuild();});
+        addBottom(bottom,"⇧",.72f,()->{shift=!shift;rebuild();});
         addBottom(bottom,"☺",.72f,()->finishWith("😊"));
-        addBottom(bottom,"္",.65f,()->typeText("္"));
         addBottom(bottom,"space",2.25f,()->finishWith(" "));
         addBottom(bottom,"⌫",.85f,this::backspace);
         addBottom(bottom,"↵",.85f,this::enterAction);
@@ -210,10 +211,11 @@ public class MayMiImeService extends InputMethodService {
             t.setGravity(Gravity.CENTER);t.setPadding(dp(7),dp(7),dp(7),dp(7));choices.addView(t);
             t.setOnClickListener(v->{typeText(s);alternatePopup.dismiss();alternatePopup=null;});
         }
-        alternatePopup=new PopupWindow(choices,dp(300),dp(150),true);
+        HorizontalScrollView scroll=new HorizontalScrollView(this);scroll.setHorizontalScrollBarEnabled(false);scroll.addView(choices);
+        alternatePopup=new PopupWindow(scroll,dp(310),dp(76),true);
         alternatePopup.setBackgroundDrawable(new ColorDrawable(Color.TRANSPARENT));
         alternatePopup.setElevation(dp(9));alternatePopup.setOutsideTouchable(true);
-        try{alternatePopup.showAtLocation(panel,Gravity.BOTTOM|Gravity.CENTER_HORIZONTAL,0,dp(100));}
+        try{alternatePopup.showAtLocation(panel,Gravity.BOTTOM|Gravity.CENTER_HORIZONTAL,0,dp(90));}
         catch(Exception ignored){}
     }
     private void typeText(String value){
