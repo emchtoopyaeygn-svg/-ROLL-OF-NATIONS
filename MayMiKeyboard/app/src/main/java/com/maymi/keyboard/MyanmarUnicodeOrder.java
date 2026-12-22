@@ -39,7 +39,7 @@ public final class MyanmarUnicodeOrder {
         StringBuilder pendingE = new StringBuilder();
 
         while (i < cps.length) {
-            if (cps[i] == 0x1031 && !hasBaseAhead(cps, i + 1)) {
+            if (cps[i] == 0x1031 && hasBaseAhead(cps, i + 1)) {
                 pendingE.appendCodePoint(cps[i++]);
                 continue;
             }
