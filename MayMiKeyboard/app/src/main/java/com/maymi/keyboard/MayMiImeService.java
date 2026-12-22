@@ -46,6 +46,8 @@ public class MayMiImeService extends InputMethodService {
     private String typedBuffer="";
     private PopupWindow previewPopup, alternatePopup;
     private final Handler handler=new Handler(Looper.getMainLooper());
+    private boolean deletePressed=false;
+    private Runnable deleteRepeatTask;
     private final List<String> paliWords=new ArrayList<>();
     private volatile boolean paliLoaded=false;
     private boolean handwriting=false;
@@ -118,7 +120,8 @@ public class MayMiImeService extends InputMethodService {
         super.onStartInputView(info,restarting); typedBuffer=""; refreshCandidates();
     }
     @Override public void onFinishInputView(boolean finishingInput){
-        // Never leave the microphone listening after the keyboard is dismissed.
+        // Stop held-key repetition and voice capture when the keyboard is dismissed.
+        stopDeleteRepeat();
         stopVoiceTyping();
         super.onFinishInputView(finishingInput);
     }
@@ -177,7 +180,46 @@ public class MayMiImeService extends InputMethodService {
     private void addBottom(LinearLayout row,String label,float weight,Runnable action){
         TextView v=key(label,true,label.length()>4?12:15);
         LinearLayout.LayoutParams p=new LinearLayout.LayoutParams(0,dp(40),weight);
-        p.setMargins(dp(2),dp(1),dp(2),dp(1)); row.addView(v,p); v.setOnClickListener(w->action.run());
+        p.setMargins(dp(2),dp(1),dp(2),dp(1)); row.addView(v,p);
+        if("⌫".equals(label)){
+            // Delete once on press, then repeat while the finger remains down.
+            // Returning true prevents the normal click listener from deleting twice.
+            v.setOnTouchListener((view,event)->{
+                int actionType=event.getActionMasked();
+                if(actionType==MotionEvent.ACTION_DOWN){
+                    stopDeleteRepeat();
+                    view.performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP);
+                    view.setScaleX(.96f);view.setScaleY(.96f);showPreview(view,label);
+                    deletePressed=true;
+                    backspace();
+                    deleteRepeatTask=new Runnable(){
+                        @Override public void run(){
+                            if(!deletePressed)return;
+                            backspace();
+                            handler.postDelayed(this,65);
+                        }
+                    };
+                    handler.postDelayed(deleteRepeatTask,420);
+                    return true;
+                }
+                if(actionType==MotionEvent.ACTION_UP||actionType==MotionEvent.ACTION_CANCEL){
+                    stopDeleteRepeat();
+                    view.setScaleX(1f);view.setScaleY(1f);
+                    handler.postDelayed(MayMiImeService.this::hidePreview,80);
+                    return true;
+                }
+                return true;
+            });
+        }else{
+            v.setOnClickListener(w->action.run());
+        }
+    }
+    private void stopDeleteRepeat(){
+        deletePressed=false;
+        if(deleteRepeatTask!=null){
+            handler.removeCallbacks(deleteRepeatTask);
+            deleteRepeatTask=null;
+        }
     }
     private TextView key(String label,boolean function,int size){
         TextView v=new TextView(this); v.setText(label); v.setTextSize(size); v.setTextColor(ink);
@@ -619,6 +661,7 @@ public class MayMiImeService extends InputMethodService {
         }
     }
     @Override public void onDestroy(){
+        stopDeleteRepeat();
         stopVoiceTyping();
         if(handwritingRecognizer!=null){handwritingRecognizer.close();handwritingRecognizer=null;}
         super.onDestroy();
