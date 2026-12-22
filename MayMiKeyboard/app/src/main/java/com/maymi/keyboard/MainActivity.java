@@ -10,42 +10,70 @@ import android.widget.Button;
 import android.widget.LinearLayout;
 import android.widget.TextView;
 import android.graphics.Color;
+import android.graphics.Typeface;
+import android.graphics.drawable.GradientDrawable;
 
 public class MainActivity extends Activity {
+    private int dp(float n) { return Math.round(n * getResources().getDisplayMetrics().density); }
+
     @Override public void onCreate(Bundle b) {
         super.onCreate(b);
         LinearLayout root = new LinearLayout(this);
         root.setOrientation(LinearLayout.VERTICAL);
-        root.setPadding(28, 36, 28, 28);
-        root.setBackgroundColor(Color.rgb(248,249,252));
+        root.setPadding(dp(24), dp(34), dp(24), dp(24));
+        root.setBackgroundColor(Color.rgb(245,247,252));
 
         TextView title = new TextView(this);
-        title.setText("MayMi Keyboard\nမြန်မာ + English");
-        title.setTextSize(26);
-        title.setTextColor(Color.rgb(45,49,65));
+        title.setText("MayMi Keyboard");
+        title.setTextSize(29);
+        title.setTypeface(Typeface.DEFAULT_BOLD);
+        title.setTextColor(Color.rgb(65,73,130));
         root.addView(title);
 
+        TextView sub = new TextView(this);
+        sub.setText("မြန်မာ + English  •  ဗားရှင်း 0.3.0");
+        sub.setTextSize(16);
+        sub.setTextColor(Color.rgb(80,84,101));
+        sub.setPadding(0,dp(5),0,dp(18));
+        root.addView(sub);
+
         TextView intro = new TextView(this);
-        intro.setText("\nဗားရှင်း 0.2.0\n\nမြန်မာ၊ အင်္ဂလိပ်စာရိုက်နိုင်ပြီး ပါဠ်ဆင့်နှင့် ဓမ္မဆိုင်ရာ စာလုံးများကို အမြန်ထည့်နိုင်ပါတယ်။ စာလုံးအကြံပြုချက်များကို ဖုန်းထဲတွင်ပဲ လုပ်ဆောင်ပါတယ်။");
+        intro.setText("မြန်မာဗျည်း ၃၃ လုံး၊ သရနှင့် အသတ်သင်္ကေတများ၊ ပါဠ်ဆင့်ရိုက်ရန် ဗျည်းဆင့်သင်္ကေတ၊ အင်္ဂလိပ်စာရိုက်ကွက်နှင့် အော့ဖ်လိုင်း စာလုံးအကြံပြုချက်များ ပါဝင်ပါတယ်။");
         intro.setTextSize(16);
-        intro.setTextColor(Color.DKGRAY);
+        intro.setTextColor(Color.rgb(55,59,72));
+        intro.setLineSpacing(dp(4),1f);
         root.addView(intro);
 
-        Button settings = new Button(this);
-        settings.setText("၁။ MayMi Keyboard ကို ဖွင့်ရန်");
+        Button settings = makeButton("၁။ ကီးဘုတ်ကို ဖွင့်ရန်");
         settings.setOnClickListener(v -> startActivity(new Intent(Settings.ACTION_INPUT_METHOD_SETTINGS)));
         root.addView(settings);
 
-        Button choose = new Button(this);
-        choose.setText("၂။ MayMi Keyboard ကို ရွေးရန်");
+        Button choose = makeButton("၂။ MayMi Keyboard ကို ရွေးရန်");
         choose.setOnClickListener(v -> ((InputMethodManager)getSystemService(Context.INPUT_METHOD_SERVICE)).showInputMethodPicker());
         root.addView(choose);
 
         TextView note = new TextView(this);
-        note.setText("\nမှတ်ချက် — ယခုဗားရှင်းရှိ စာလုံးအကြံပြုချက်များသည် စမ်းသပ်အဘိဓာန်အသေးစားကိုသာ အသုံးပြုထားပါတယ်။ မြန်မာစာသတ်ပုံကျမ်း၏ နောက်ဆုံးတရားဝင်မူနှင့် အပြည့်အဝ ကိုက်ညီကြောင်း မကြေညာသေးပါ။");
-        note.setTextSize(14);
-        note.setTextColor(Color.GRAY);
+        note.setText("မှတ်ချက် — အကြံပြုစနစ်တွင် စမ်းသပ်အဘိဓာန်အသေးစားကို အသုံးပြုထားပါတယ်။ မြန်မာစာသတ်ပုံကျမ်း၏ နောက်ဆုံးတရားဝင်မူ အပြည့်အစုံ မပါဝင်သေးသလို အလိုအလျောက် သတ်ပုံပြင်ဆင်မှုလည်း မပြီးသေးပါ။ ဖုန်းပေါ်တွင် စမ်းသပ်ပြီးမှ အတည်ပြုနိုင်ပါမယ်။");
+        note.setTextSize(13);
+        note.setTextColor(Color.rgb(105,108,120));
+        note.setPadding(0,dp(20),0,0);
         root.addView(note);
         setContentView(root);
+    }
+
+    private Button makeButton(String text) {
+        Button b = new Button(this);
+        b.setText(text);
+        b.setAllCaps(false);
+        b.setTextSize(15);
+        b.setTextColor(Color.WHITE);
+        GradientDrawable d = new GradientDrawable();
+        d.setColor(Color.rgb(83,91,151));
+        d.setCornerRadius(dp(12));
+        b.setBackground(d);
+        LinearLayout.LayoutParams p = new LinearLayout.LayoutParams(-1,dp(52));
+        p.setMargins(0,dp(14),0,0);
+        b.setLayoutParams(p);
+        return b;
     }
 }
