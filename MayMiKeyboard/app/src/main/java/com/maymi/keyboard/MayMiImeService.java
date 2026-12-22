@@ -26,6 +26,9 @@ import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
 import java.util.Collections;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+import java.util.concurrent.atomic.AtomicInteger;
 import java.io.BufferedReader;
 import java.io.InputStreamReader;
 import java.nio.charset.StandardCharsets;
@@ -50,6 +53,9 @@ public class MayMiImeService extends InputMethodService {
     private Runnable deleteRepeatTask;
     private final List<String> paliWords=new ArrayList<>();
     private volatile boolean paliLoaded=false;
+    private OfflineDictionaryDb dictionaryDb;
+    private final ExecutorService dictionaryExecutor=Executors.newSingleThreadExecutor();
+    private final AtomicInteger dictionaryRequestSequence=new AtomicInteger();
     private boolean handwriting=false;
     private String handwritingLanguage="my";
     private String handwritingModelTag="";
@@ -109,6 +115,11 @@ public class MayMiImeService extends InputMethodService {
         "က္","ဂ္","စ္","ဇ္","ဋ္","ဌ္","ဏ္","တ္","ဒ္","န္","ပ္","ဗ္","မ္","ယျ","လ္","ဝ္","သ္","ဟ္",
         "က္က","က္ခ","ဂ္ဂ","စ္စ","ဋ္ဋ","ဏ္ဏ","တ္တ","ဒ္ဒ","န္ဒ","န္တ","ပ္ပ","ဗ္ဗ","မ္မ","လ္လ","သ္သ","ဒ္ဓ","ဗ္ဘ"
     };
+
+    @Override public void onCreate(){
+        super.onCreate();
+        dictionaryDb=new OfflineDictionaryDb(this);
+    }
 
     @Override public View onCreateInputView(){
         loadPaliDictionaryAsync();
@@ -664,6 +675,9 @@ public class MayMiImeService extends InputMethodService {
         stopDeleteRepeat();
         stopVoiceTyping();
         if(handwritingRecognizer!=null){handwritingRecognizer.close();handwritingRecognizer=null;}
+        dictionaryRequestSequence.incrementAndGet();
+        dictionaryExecutor.shutdownNow();
+        if(dictionaryDb!=null){dictionaryDb.close();dictionaryDb=null;}
         super.onDestroy();
     }
 
@@ -809,11 +823,13 @@ public class MayMiImeService extends InputMethodService {
     }
 
     private void refreshCandidates(){
-        if(candidates==null)return;candidates.removeAllViews();
+        if(candidates==null)return;
+        int requestId=dictionaryRequestSequence.incrementAndGet();
+        candidates.removeAllViews();
         List<String> found=new ArrayList<>();
         if(typedBuffer.isEmpty())found.addAll(Arrays.asList(COMMON));
         else{
-            // Prefix lookup in the sorted 220k-word Pali lexicon; no full scan per keystroke.
+            // Prefix lookup in the sorted lexicon; no full scan per keystroke.
             if(paliLoaded){
                 synchronized(paliWords){
                     int index=Collections.binarySearch(paliWords,typedBuffer);
@@ -831,7 +847,42 @@ public class MayMiImeService extends InputMethodService {
             }
             if(found.isEmpty())found.add(typedBuffer);
         }
-        for(String word:found){
+        renderCandidateWords(found);
+        requestMyanmarDictionarySuggestions(typedBuffer,found,requestId);
+    }
+
+    private void requestMyanmarDictionarySuggestions(String prefix,List<String> fallback,int requestId){
+        if(english||prefix==null||prefix.isEmpty()||dictionaryDb==null)return;
+        final List<String> fallbackCopy=new ArrayList<>(fallback);
+        dictionaryExecutor.execute(()->{
+            List<OfflineDictionaryDb.Entry> entries;
+            try{
+                entries=dictionaryDb.findMyanmarPrefix(prefix,"my",3);
+            }catch(Exception ignored){
+                entries=new ArrayList<>();
+            }
+            final List<OfflineDictionaryDb.Entry> results=entries;
+            handler.post(()->{
+                if(requestId!=dictionaryRequestSequence.get()||candidates==null||!prefix.equals(typedBuffer))return;
+                List<String> merged=new ArrayList<>();
+                for(OfflineDictionaryDb.Entry entry:results){
+                    if(entry!=null&&entry.script!=null&&!entry.script.equals(prefix)&&!merged.contains(entry.script)){
+                        merged.add(entry.script);
+                    }
+                }
+                for(String word:fallbackCopy){
+                    if(merged.size()>=3)break;
+                    if(!merged.contains(word))merged.add(word);
+                }
+                if(!merged.isEmpty())renderCandidateWords(merged);
+            });
+        });
+    }
+
+    private void renderCandidateWords(List<String> words){
+        if(candidates==null)return;
+        candidates.removeAllViews();
+        for(String word:words){
             TextView t=new TextView(this);t.setText(word);t.setTextSize(13);t.setTextColor(ink);
             t.setGravity(Gravity.CENTER);t.setSingleLine(true);t.setEllipsize(android.text.TextUtils.TruncateAt.END);
             t.setPadding(dp(6),0,dp(6),0);t.setBackground(round(functionBg,dp(8)));
