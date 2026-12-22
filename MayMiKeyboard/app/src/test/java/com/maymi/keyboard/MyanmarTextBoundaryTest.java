@@ -19,9 +19,15 @@ public class MyanmarTextBoundaryTest {
         assertEquals(4, MyanmarTextBoundary.codePointsInLastCluster("င်္က"));
     }
 
+    @Test public void includesExtendedMyanmarMedialsAndMarks() {
+        assertEquals(2, MyanmarTextBoundary.codePointsInLastCluster("ကၞ"));
+        assertEquals(2, MyanmarTextBoundary.codePointsInLastCluster("ကၟ"));
+    }
+
     @Test public void deletesNonMyanmarByOneCodePoint() {
         assertEquals(1, MyanmarTextBoundary.codePointsInLastCluster("hello"));
         assertEquals(1, MyanmarTextBoundary.codePointsInLastCluster("A😀"));
+        assertEquals(1, MyanmarTextBoundary.codePointsInLastCluster("က!"));
     }
 
     @Test public void handlesNullAndEmptyInput() {
