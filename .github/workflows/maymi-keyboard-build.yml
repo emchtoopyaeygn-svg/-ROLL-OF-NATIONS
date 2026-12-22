@@ -1,14 +1,8 @@
 name: Build MayMi Keyboard APK
 on:
-  # Build a test APK for the authorized feature branch; manual runs remain available.
-  push:
-    branches:
-      - feature/maymi-handwriting
-      - feature/maymi-screen-translator
-    paths:
-      - "MayMiKeyboard/**"
-      - ".github/workflows/maymi-keyboard-build.yml"
+  # Final APK is built manually only after all six implementation stages are complete.
   workflow_dispatch:
+
 jobs:
   build:
     runs-on: ubuntu-latest
