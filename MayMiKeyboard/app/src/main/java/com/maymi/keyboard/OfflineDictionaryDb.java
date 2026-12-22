@@ -17,7 +17,7 @@ import java.util.Locale;
  */
 public final class OfflineDictionaryDb extends SQLiteOpenHelper {
     private static final String DB_NAME = "maymi_lexicon.db";
-    private static final int DB_VERSION = 3;
+    private static final int DB_VERSION = 4;
     public static final String STARTER_LICENSE_STATUS = "PENDING_REVIEW_NOT_FOR_REDISTRIBUTION";
     private static final String TABLE = "lexicon";
 
@@ -46,6 +46,7 @@ public final class OfflineDictionaryDb extends SQLiteOpenHelper {
                 + "(language, script_text)");
         db.execSQL("CREATE INDEX lexicon_english_idx ON " + TABLE
                 + "(english_meaning)");
+        db.execSQL("CREATE VIRTUAL TABLE lexicon_fts USING fts4(language, roman_key, script_text, english_meaning, tokenize=unicode61)");
         seed(db);
     }
 
@@ -57,6 +58,7 @@ public final class OfflineDictionaryDb extends SQLiteOpenHelper {
                     normalizeKey("sangham saranam gacchami"), normalizeKey("namo tassa bhagavato arahato samma sambuddhassa")});
         }
         if (oldVersion < 3) db.execSQL("CREATE INDEX IF NOT EXISTS lexicon_english_idx ON " + TABLE + "(english_meaning)");
+        if (oldVersion < 4) {\n            db.execSQL("CREATE VIRTUAL TABLE IF NOT EXISTS lexicon_fts USING fts4(language, roman_key, script_text, english_meaning, tokenize=unicode61)");\n            db.execSQL("CREATE TABLE IF NOT EXISTS translation_cache (source_text TEXT NOT NULL, source_lang TEXT NOT NULL, target_lang TEXT NOT NULL, translated_text TEXT NOT NULL, created_at INTEGER NOT NULL, PRIMARY KEY(source_text, source_lang, target_lang))");\n            db.execSQL("CREATE INDEX IF NOT EXISTS translation_cache_recent_idx ON translation_cache(created_at)");\n            db.execSQL("INSERT INTO lexicon_fts(language,roman_key,script_text,english_meaning) SELECT language,roman_key,script_text,english_meaning FROM " + TABLE);\n        }
         seed(db);
     }
 
@@ -142,12 +144,36 @@ public final class OfflineDictionaryDb extends SQLiteOpenHelper {
                 values.put("source", "MayMi starter sample; provenance review required");
                 values.put("license", STARTER_LICENSE_STATUS);
                 values.put("confidence", 1.0);
-                db.insertWithOnConflict(TABLE, null, values, SQLiteDatabase.CONFLICT_IGNORE);
+                long inserted = db.insertWithOnConflict(TABLE, null, values, SQLiteDatabase.CONFLICT_IGNORE);
+                if (inserted != -1) {
+                    ContentValues fts = new ContentValues();
+                    fts.put("language", row[0]); fts.put("roman_key", normalizeKey(row[1]));
+                    fts.put("script_text", row[2]); fts.put("english_meaning", row[3]);
+                    db.insert("lexicon_fts", null, fts);
+                }
             }
             db.setTransactionSuccessful();
         } finally {
             db.endTransaction();
         }
+    }
+
+    /** Cached full-sentence translations are stored locally for repeat offline use. */
+    public String getCachedTranslation(String source, String from, String to) {
+        try (Cursor c = getReadableDatabase().query("translation_cache",
+                new String[]{"translated_text"}, "source_text=? AND source_lang=? AND target_lang=?",
+                new String[]{source, from, to}, null, null, null, "1")) {
+            return c.moveToFirst() ? c.getString(0) : null;
+        }
+    }
+
+    public void putCachedTranslation(String source, String from, String to, String translated) {
+        if (source == null || translated == null || source.length() > 2000 || translated.length() > 4000) return;
+        ContentValues values = new ContentValues();
+        values.put("source_text", source); values.put("source_lang", from);
+        values.put("target_lang", to); values.put("translated_text", translated);
+        values.put("created_at", System.currentTimeMillis());
+        getWritableDatabase().insertWithOnConflict("translation_cache", null, values, SQLiteDatabase.CONFLICT_REPLACE);
     }
 
     /** Searches both Myanmar and Pali starter entries for backward compatibility. */
