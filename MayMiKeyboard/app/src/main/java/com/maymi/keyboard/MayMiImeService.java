@@ -1602,6 +1602,7 @@ public class MayMiImeService extends InputMethodService {
             CharSequence before=ic==null?null:ic.getTextBeforeCursor(256,0);
             List<String> next=paliPhrasePredictor==null?new ArrayList<>():paliPhrasePredictor.nextWords(before,3);
             if(!next.isEmpty())renderCandidateWords(next);
+            requestPaliContinuations(before,next,requestId);
             return;
         }
         if(myanglishMode){
@@ -1680,6 +1681,28 @@ public class MayMiImeService extends InputMethodService {
         }catch(java.util.concurrent.RejectedExecutionException ignored){
             // The IME may be shutting down; keep the already-rendered local suggestions.
         }
+    }
+
+    private void requestPaliContinuations(CharSequence before,List<String> fallback,int requestId){
+        if(assetDictionaryDb==null||before==null)return;
+        final String context=before.toString();
+        final List<String> fallbackCopy=new ArrayList<>(fallback);
+        try{
+            dictionaryExecutor.execute(()->{
+                List<String> indexed;
+                try{indexed=assetDictionaryDb.nextPaliWords(context,3);}
+                catch(Exception ignored){indexed=new ArrayList<>();}
+                final List<String> results=indexed;
+                handler.post(()->{
+                    if(requestId!=dictionaryRequestSequence.get()||candidates==null
+                            ||!typedBuffer.isEmpty())return;
+                    List<String> merged=new ArrayList<>();
+                    for(String value:results)if(!merged.contains(value))merged.add(value);
+                    for(String value:fallbackCopy)if(!merged.contains(value))merged.add(value);
+                    if(!merged.isEmpty())renderCandidateWords(merged.subList(0,Math.min(3,merged.size())));
+                });
+            });
+        }catch(java.util.concurrent.RejectedExecutionException ignored){}
     }
 
     private void requestMyanglishAssetSuggestions(String prefix,List<String> fallback,int requestId){
