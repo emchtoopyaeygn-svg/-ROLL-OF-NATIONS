@@ -867,30 +867,36 @@ public class MayMiImeService extends InputMethodService {
     private void requestMyanmarDictionarySuggestions(String prefix,List<String> fallback,int requestId){
         if(english||prefix==null||prefix.isEmpty()||dictionaryDb==null)return;
         final List<String> fallbackCopy=new ArrayList<>(fallback);
-        dictionaryExecutor.execute(()->{
-            List<OfflineDictionaryDb.Entry> entries;
-            try{
-                String language="pali".equals(handwritingLanguage)?"pi":"my";
-                entries=dictionaryDb.findMyanmarPrefix(prefix,language,3);
-            }catch(Exception ignored){
-                entries=new ArrayList<>();
-            }
-            final List<OfflineDictionaryDb.Entry> results=entries;
-            handler.post(()->{
-                if(requestId!=dictionaryRequestSequence.get()||candidates==null||!prefix.equals(typedBuffer))return;
-                List<String> merged=new ArrayList<>();
-                for(OfflineDictionaryDb.Entry entry:results){
-                    if(entry!=null&&entry.script!=null&&!entry.script.equals(prefix)&&!merged.contains(entry.script)){
-                        merged.add(entry.script);
+        // Capture the mode on the UI thread so a fast mode switch cannot make
+        // an in-flight query read a different language from the one requested.
+        final String language=OfflineDictionaryDb.suggestionLanguageForMode(handwritingLanguage);
+        try{
+            dictionaryExecutor.execute(()->{
+                List<OfflineDictionaryDb.Entry> entries;
+                try{
+                    entries=dictionaryDb.findMyanmarPrefix(prefix,language,3);
+                }catch(Exception ignored){
+                    entries=new ArrayList<>();
+                }
+                final List<OfflineDictionaryDb.Entry> results=entries;
+                handler.post(()->{
+                    if(requestId!=dictionaryRequestSequence.get()||candidates==null||!prefix.equals(typedBuffer))return;
+                    List<String> merged=new ArrayList<>();
+                    for(OfflineDictionaryDb.Entry entry:results){
+                        if(entry!=null&&entry.script!=null&&!entry.script.equals(prefix)&&!merged.contains(entry.script)){
+                            merged.add(entry.script);
+                        }
                     }
-                }
-                for(String word:fallbackCopy){
-                    if(merged.size()>=3)break;
-                    if(!merged.contains(word))merged.add(word);
-                }
-                if(!merged.isEmpty())renderCandidateWords(merged);
+                    for(String word:fallbackCopy){
+                        if(merged.size()>=3)break;
+                        if(!merged.contains(word))merged.add(word);
+                    }
+                    if(!merged.isEmpty())renderCandidateWords(merged);
+                });
             });
-        });
+        }catch(java.util.concurrent.RejectedExecutionException ignored){
+            // The IME may be shutting down; keep the already-rendered local suggestions.
+        }
     }
 
     private void renderCandidateWords(List<String> words){
