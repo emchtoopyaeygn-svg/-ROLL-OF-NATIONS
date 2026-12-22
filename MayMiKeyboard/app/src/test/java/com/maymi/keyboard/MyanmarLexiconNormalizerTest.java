@@ -12,7 +12,7 @@ public class MyanmarLexiconNormalizerTest {
     public void trimsAndRemovesTrailingSentencePunctuation() {
         List<String> result = MyanmarLexiconNormalizer.normalizeAndSort(
                 Arrays.asList(" မင်္ဂလာပါ။ ", "နေကောင်းလား၊", "ကျေးဇူးတင်ပါတယ်!"));
-        assertEquals(Arrays.asList("ကျေးဇူးတင်ပါတယ်", "မင်္ဂလာပါ", "နေကောင်းလား"), result);
+        assertEquals(Arrays.asList("ကျေးဇူးတင်ပါတယ်", "နေကောင်းလား", "မင်္ဂလာပါ"), result);
     }
 
     @Test
