@@ -44,6 +44,8 @@ public final class OfflineDictionaryDb extends SQLiteOpenHelper {
                 + "(language, compact_key)");
         db.execSQL("CREATE INDEX lexicon_script_idx ON " + TABLE
                 + "(language, script_text)");
+        db.execSQL("CREATE INDEX lexicon_english_idx ON " + TABLE
+                + "(english_meaning)");
         seed(db);
     }
 
