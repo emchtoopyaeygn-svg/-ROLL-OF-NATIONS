@@ -96,12 +96,10 @@ public class MayMiImeService extends InputMethodService {
     // All 33 Myanmar basic consonants are directly accessible on the main page.
     // The shift page contains vowels, medials, signs and common punctuation.
     private static final String[][] MM = {
-        // Familiar Zawgyi/Frozen-style high-frequency positions first.
+        {"ဈ","ဝ","ဋ","၎","တော","ဪ","ရ","ဂ","ဟ","၏"},
         {"ဆ","တ","န","မ","အ","ပ","က","င","သ","စ"},
-        {"ဖ","ထ","ခ","လ","ဗ","ဘ","ဉ","ယ","ရ"},
-        // Less frequently used consonants remain directly available below.
-        {"ဂ","ဃ","ဇ","ဈ","ဋ","ဌ","ဍ"},
-        {"ဎ","ဏ","ဒ","ဓ","ဝ","ဟ","ဠ"}
+        {"ေ","ျ","ိ","်","ါ","့","ြ","ု","ူ","း"},
+        {"ဖ","ထ","ခ","လ","ဘ","ည","ာ","ယ"}
     };
     private static final String[][] MM_SHIFT = {
         {"ေ","ဲ","ိ","ီ","ု","ူ","ါ","ာ","ံ"},
@@ -216,40 +214,95 @@ public class MayMiImeService extends InputMethodService {
         if(panel==null)return; panel.removeAllViews(); panel.setBackgroundColor(bg);
         if(handwriting){buildHandwritingPanel();return;}
         if(paliMode){buildPaliPanel();return;}
-        LinearLayout top=new LinearLayout(this); top.setGravity(Gravity.CENTER_VERTICAL);
-        // Replace the former MayMi wordmark with a dedicated Pali stacked-consonant tab.
-        addFunction(top,"ပါဠ်ဆင့်",this::showPaliPanel,1.0f);
-        addFunction(top,symbols?"ABC":"123",()->{symbols=!symbols;shift=false;rebuild();},.65f);
-        addIconFunction(top,R.drawable.ic_gboard_settings,"ဆက်တင်",()->{
-            try{startActivity(new android.content.Intent(this,MainActivity.class).addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK));}
-            catch(Exception ignored){}
-        },.65f);
-        panel.addView(top,new LinearLayout.LayoutParams(-1,dp(31)));
 
-        // Dedicated, always-visible tool tabs; keep the consonant key rows unchanged.
-        LinearLayout tools=new LinearLayout(this);
-        tools.setGravity(Gravity.CENTER);
-        addHandwritingFunction(tools);
-        addVoiceFunction(tools);
-        addTranslatorFunction(tools);
-        panel.addView(tools,new LinearLayout.LayoutParams(-1,dp(38)));
+        // One single 40dp function bar: exactly four equal-width controls.
+        LinearLayout top=new LinearLayout(this); top.setGravity(Gravity.CENTER_VERTICAL);
+        addFunction(top,"ပါဠ်ဆင့်",this::showPaliPanel,1f);
+        addHandwritingFunction(top);
+        addVoiceFunction(top);
+        addTranslatorFunction(top);
+        panel.addView(top,new LinearLayout.LayoutParams(-1,dp(40)));
 
         candidates=new LinearLayout(this); candidates.setGravity(Gravity.CENTER_VERTICAL);
-        panel.addView(candidates,new LinearLayout.LayoutParams(-1,dp(37))); refreshCandidates();
+        panel.addView(candidates,new LinearLayout.LayoutParams(-1,dp(30))); refreshCandidates();
 
-        String[][] rows=symbols?SYM:(english?EN:(shift?MM_SHIFT:MM));
-        for(int i=0;i<rows.length;i++)addKeyRow(rows[i],i,rows.length);
+        if(symbols){
+            String[][] rows=SYM;
+            for(int i=0;i<rows.length;i++)addKeyRow(rows[i],i,rows.length);
+        }else if(english){
+            for(int i=0;i<EN.length;i++)addKeyRow(EN[i],i,EN.length);
+        }else if(shift){
+            for(int i=0;i<MM_SHIFT.length;i++)addKeyRow(MM_SHIFT[i],i,MM_SHIFT.length);
+        }else{
+            addMyanmarNumberRow();
+            addKeyRow(MM[1],1,4);
+            addKeyRow(MM[2],2,4);
+            addMyanmarActionRow();
+        }
 
-        // Gboard-inspired bottom action row: language, shift, emoji, wide space,
-        // delete and enter remain in their original functional positions.
+        // Six controls only; Shift and Backspace stay on Myanmar row 4.
         LinearLayout bottom=new LinearLayout(this); bottom.setGravity(Gravity.CENTER);
-        addBottom(bottom,!english?"မြန်မာ":(myanglishMode?"Myanglish":"English"),1.12f,this::cycleInputMode);
-        addBottom(bottom,"⇧",.72f,()->{shift=!shift;rebuild();});
-        addBottom(bottom,"☺",.68f,()->finishWith("😊"));
-        addBottom(bottom,"space",2.55f,()->{if(myanglishMode)finishMyanglishWord();else finishWith(" ");});
-        addBottom(bottom,"⌫",.78f,this::backspace);
-        addBottom(bottom,"↵",.88f,this::enterAction);
-        panel.addView(bottom,new LinearLayout.LayoutParams(-1,dp(45)));
+        addBottom(bottom,"?၁၂၃",.9f,()->{symbols=!symbols;shift=false;rebuild();});
+        addBottomIcon(bottom,R.drawable.ic_keyboard_emoji,"Emoji",.78f,()->finishWith("😊"));
+        addBottomIcon(bottom,R.drawable.ic_keyboard_globe,"ဘာသာစကားပြောင်းရန်",.78f,this::cycleInputMode);
+        addBottom(bottom,"မြန်မာ",2.5f,()->{if(myanglishMode)finishMyanglishWord();else finishWith(" ");});
+        addBottom(bottom,"၊",.55f,()->finishWith("၊"));
+        addBottomIcon(bottom,R.drawable.ic_keyboard_enter,"Enter",.78f,this::enterAction);
+        panel.addView(bottom,new LinearLayout.LayoutParams(-1,dp(43)));
+    }
+    private void addMyanmarNumberRow(){
+        LinearLayout row=new LinearLayout(this);row.setGravity(Gravity.CENTER);
+        String[] values={"ဈ","ဝ","ဋ","၎","တော","ဪ","ရ","ဂ","ဟ","၏"};
+        String[] numbers={"1","2","3","4","5","6","7","8","9","0"};
+        for(int i=0;i<values.length;i++){
+            TextView v=key(values[i],false,values[i].length()>1?15:19);
+            android.text.SpannableString label=new android.text.SpannableString(values[i]+numbers[i]);
+            int start=values[i].length(),end=label.length();
+            label.setSpan(new android.text.style.RelativeSizeSpan(.55f),start,end,android.text.Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
+            label.setSpan(new android.text.style.SuperscriptSpan(),start,end,android.text.Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
+            v.setText(label);
+            LinearLayout.LayoutParams p=new LinearLayout.LayoutParams(0,dp(45),1f);
+            p.setMargins(dp(1),dp(2),dp(1),dp(2));row.addView(v,p);
+            final String value=values[i];v.setOnClickListener(w->typeText(value));
+            v.setOnLongClickListener(w->{showAlternates(v,value);return true;});
+        }
+        panel.addView(row,new LinearLayout.LayoutParams(-1,dp(49)));
+    }
+    private void addMyanmarActionRow(){
+        LinearLayout row=new LinearLayout(this);row.setGravity(Gravity.CENTER);
+        addActionIconKey(row,R.drawable.ic_keyboard_shift,"Shift",1.3f,()->{shift=!shift;rebuild();});
+        for(String value:new String[]{"ဖ","ထ","ခ","လ","ဘ","ည","ာ","ယ"}){
+            TextView v=key(value,false,19);
+            LinearLayout.LayoutParams p=new LinearLayout.LayoutParams(0,dp(45),1f);
+            p.setMargins(dp(1),dp(2),dp(1),dp(2));row.addView(v,p);
+            v.setOnClickListener(w->typeText(value));
+            v.setOnLongClickListener(w->{showAlternates(v,value);return true;});
+        }
+        addActionIconKey(row,R.drawable.ic_keyboard_backspace,"Backspace",1.3f,this::backspace);
+        panel.addView(row,new LinearLayout.LayoutParams(-1,dp(49)));
+    }
+    private void addActionIconKey(LinearLayout row,int icon,String description,float weight,Runnable action){
+        ImageView v=new ImageView(this);v.setImageResource(icon);v.setColorFilter(ink);
+        v.setScaleType(ImageView.ScaleType.CENTER_INSIDE);v.setBackground(round(functionBg,dp(7)));
+        LinearLayout.LayoutParams p=new LinearLayout.LayoutParams(0,dp(45),weight);
+        p.setMargins(dp(1),dp(2),dp(1),dp(2));row.addView(v,p);v.setContentDescription(description);
+        v.setOnClickListener(w->action.run());
+        if("Backspace".equals(description)){
+            v.setOnTouchListener((view,event)->{
+                if(event.getActionMasked()==MotionEvent.ACTION_DOWN){stopDeleteRepeat();deletePressed=true;backspace();
+                    deleteRepeatTask=new Runnable(){public void run(){if(!deletePressed)return;backspace();handler.postDelayed(this,65);}};
+                    handler.postDelayed(deleteRepeatTask,420);return true;}
+                if(event.getActionMasked()==MotionEvent.ACTION_UP||event.getActionMasked()==MotionEvent.ACTION_CANCEL){stopDeleteRepeat();return true;}
+                return true;
+            });
+        }
+    }
+    private void addBottomIcon(LinearLayout row,int icon,String description,float weight,Runnable action){
+        ImageView v=new ImageView(this);v.setImageResource(icon);v.setColorFilter(ink);
+        v.setScaleType(ImageView.ScaleType.CENTER_INSIDE);v.setBackground(round(functionBg,dp(8)));
+        LinearLayout.LayoutParams p=new LinearLayout.LayoutParams(0,dp(39),weight);
+        p.setMargins(dp(2),dp(1),dp(2),dp(1));row.addView(v,p);v.setContentDescription(description);
+        v.setOnClickListener(w->action.run());
     }
     private void cycleInputMode(){
         if(myanglishMode&&!typedBuffer.isEmpty()){
@@ -294,7 +347,7 @@ public class MayMiImeService extends InputMethodService {
         label.setTextSize(12);
         label.setTypeface(Typeface.create("sans-serif-medium",Typeface.NORMAL));
         tab.addView(label);
-        LinearLayout.LayoutParams p=new LinearLayout.LayoutParams(0,dp(34),1.05f);
+        LinearLayout.LayoutParams p=new LinearLayout.LayoutParams(0,dp(36),1f);
         p.setMargins(dp(2),dp(1),dp(2),dp(1));
         row.addView(tab,p);
         tab.setContentDescription("လက်ရေးထည့်သွင်းမှု");
@@ -308,7 +361,7 @@ public class MayMiImeService extends InputMethodService {
         mic.setPadding(dp(9),dp(4),dp(9),dp(4));
         mic.setBackground(round(functionBg,dp(9)));
         mic.setContentDescription("အသံဖြင့် စာရိုက်ရန်");
-        LinearLayout.LayoutParams p=new LinearLayout.LayoutParams(0,dp(34),.72f);
+        LinearLayout.LayoutParams p=new LinearLayout.LayoutParams(0,dp(36),1f);
         p.setMargins(dp(2),dp(1),dp(2),dp(1));
         row.addView(mic,p);
         mic.setOnClickListener(v->startVoiceTyping());
@@ -331,7 +384,7 @@ public class MayMiImeService extends InputMethodService {
         label.setTextSize(11);
         label.setTypeface(Typeface.create("sans-serif-medium",Typeface.NORMAL));
         tab.addView(label);
-        LinearLayout.LayoutParams p=new LinearLayout.LayoutParams(0,dp(34),.95f);
+        LinearLayout.LayoutParams p=new LinearLayout.LayoutParams(0,dp(36),1f);
         p.setMargins(dp(2),dp(1),dp(2),dp(1));
         row.addView(tab,p);
         tab.setContentDescription("စာသားနှင့် Screenshot ဘာသာပြန်ရန်");
@@ -359,7 +412,7 @@ public class MayMiImeService extends InputMethodService {
         icon.setPadding(dp(5),dp(3),dp(5),dp(3));
         icon.setBackground(round(functionBg,dp(9)));
         icon.setContentDescription(description);
-        LinearLayout.LayoutParams p=new LinearLayout.LayoutParams(0,dp(29),weight);
+        LinearLayout.LayoutParams p=new LinearLayout.LayoutParams(0,dp(36),weight);
         p.setMargins(dp(2),0,dp(2),0);
         row.addView(icon,p);
         icon.setOnClickListener(v->action.run());
