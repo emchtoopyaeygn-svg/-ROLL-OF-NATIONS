@@ -15,6 +15,13 @@ Myanmar/English Android IME prototype. This version adopts a Frozen Zawgyi-Old-i
 - English QWERTY, symbols layer, language switch, shift, emoji quick insert, space, backspace and enter.
 - Per-key Unicode commit to avoid replacing a composing region while Myanmar vowel signs are being entered.
 
+## Voice typing prototype status
+- The current source includes an explicit microphone action for Myanmar (`my-MM`) and English (`en-US`) using Android's SpeechRecognizer, with partial results and up to four selectable transcript candidates.
+- Microphone access requires Android runtime permission and a separate in-app consent because the system recognition provider may send audio to remote servers. MayMi does not intentionally save microphone recordings.
+- Burmese recognition availability and quality depend on the installed speech provider and must be checked on the target phone. No accuracy guarantee is made.
+- Android/system providers manage their own speech models. A MayMi-controlled signed model download, version verification, staged activation, and rollback system is NOT implemented yet.
+- Voice typing source has not been compiled or tested on a physical device.
+
 ## Important limitations
 - This is a Frozen-style inspired layout, not a byte-for-byte clone of Frozen Keyboard's proprietary layout.
 - The offline Pali lexicon is the 220,252-entry CC0 dataset by freococo. It is used for Pali prefix suggestions only; it is NOT the official Myanmar spelling dictionary.
@@ -22,6 +29,7 @@ Myanmar/English Android IME prototype. This version adopts a Frozen Zawgyi-Old-i
 - The Ministry of Education / Department of Myanmar Nationalities' Languages' Myanmar Spelling (DMNL) app describes its source as the 2019 Myanmar literary dictionary / second-edition spelling material. The dictionary data has not yet been imported or independently verified in this project.
 - Full dictionary-backed automatic correction, sentence-aware correction, and a production-grade predictive model are NOT implemented yet. Do not claim official spelling compliance until the source data is lawfully obtained, integrated, and tested.
 - Pali quick insert covers common conjunct sequences; it is not a complete Pali/Sanskrit input engine.
+- Myanglish two-way transliteration/chat assistance is still a planned feature and is not implemented yet.
 - Needs device testing for vowel placement, long-press behavior, touch accuracy, and compatibility across apps on HyperOS.
 
 ## Build
