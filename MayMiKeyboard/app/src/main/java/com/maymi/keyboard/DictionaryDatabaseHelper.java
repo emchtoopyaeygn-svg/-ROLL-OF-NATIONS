@@ -144,7 +144,7 @@ public final class DictionaryDatabaseHelper extends SQLiteOpenHelper {
         return normalize(value).replace(" ", "");
     }
 
-    private static String upperBound(String prefix) { return prefix + '\\uffff'; }
+    private static String upperBound(String prefix) { return prefix + Character.MAX_VALUE; }
 
     public String findCorrection(String misspelled) {
         String key = normalize(misspelled);
