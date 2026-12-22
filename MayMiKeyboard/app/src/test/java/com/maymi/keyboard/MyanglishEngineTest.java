@@ -207,4 +207,36 @@ public class MyanglishEngineTest {
         assertEquals("နေကောင်းလား", result.myanmar);
     }
 
+    @Test
+    public void recognizesPaliRefugeWithRomanDiacritics() {
+        MyanglishEngine.Result result =
+                MyanglishEngine.interpretIncoming("buddhaṃ saraṇaṃ gacchāmi");
+        assertTrue(result.supported);
+        assertEquals("ဗုဒ္ဓံ သရဏံ ဂစ္ဆာမိ", result.myanmar);
+    }
+
+    @Test
+    public void recognizesDhammaRefugeWithRomanDiacritics() {
+        MyanglishEngine.Result result =
+                MyanglishEngine.interpretIncoming("dhammaṃ saraṇaṃ gacchāmi");
+        assertTrue(result.supported);
+        assertEquals("ဓမ္မံ သရဏံ ဂစ္ဆာမိ", result.myanmar);
+    }
+
+    @Test
+    public void recognizesSanghaRefugeWithRomanDiacritics() {
+        MyanglishEngine.Result result =
+                MyanglishEngine.interpretIncoming("saṅghaṃ saraṇaṃ gacchāmi");
+        assertTrue(result.supported);
+        assertEquals("သံဃံ သရဏံ ဂစ္ဆာမိ", result.myanmar);
+    }
+
+    @Test
+    public void recognizesNamoFormulaWithRomanDiacritics() {
+        MyanglishEngine.Result result = MyanglishEngine.interpretIncoming(
+                "namo tassa bhagavato arahato sammāsambuddhassa");
+        assertTrue(result.supported);
+        assertEquals("နမော တဿ ဘဂဝတော အရဟတော သမ္မာသမ္ဗုဒ္ဓဿ", result.myanmar);
+    }
+
 }
