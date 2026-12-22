@@ -129,11 +129,17 @@ public final class MyanglishDictionary {
         return false;
     }
 
-    public String exact(String raw){
+    static String exactFromEntries(Map<String,String> source,String raw){
         String query=normalize(raw);
-        String found=entries.get(query);
+        String found=source.get(query);
         if(found!=null)return found;
-        return prefixIndex.get(compact(query));
+        return source.get(compact(query));
+    }
+
+    public String exact(String raw){
+        String found=exactFromEntries(entries,raw);
+        if(found!=null)return found;
+        return prefixIndex.get(compact(raw));
     }
 
     public static List<String> transliterationCandidates(String raw){
@@ -155,8 +161,29 @@ public final class MyanglishDictionary {
 
     /** Longest-token phonetic fallback; dictionary matches always take priority. */
     public static String transliterate(String raw){
+        String normalized=normalize(raw);
+        if(normalized.isEmpty())return "";
+        StringBuilder phrase=new StringBuilder();
+        String[] syllables=normalized.split(" ");
+        for(String syllable:syllables){
+            if(syllable.isEmpty())continue;
+            if(phrase.length()>0)phrase.append("");
+            String special=transliterateSyllable(syllable);
+            phrase.append(special!=null?special:transliterateCompact(syllable));
+        }
+        return phrase.toString();
+    }
+
+    /** Small phonotactic rules for common Myanmar syllable spellings. */
+    private static String transliterateSyllable(String syllable){
+        if("oo".equals(syllable))return "ဦး";
+        if("pyin".equals(syllable))return "ပြင်";
+        if("lwin".equals(syllable))return "လွင်";
+        return null;
+    }
+
+    private static String transliterateCompact(String raw){
         String input=compact(raw);
-        if(input.isEmpty())return "";
         String[] tokens={"hs","kh","ng","ny","ht","ph","th","sh","zh","ee","oo","ay","ae","aw","ar",
                 "k","g","s","z","t","d","n","p","b","m","y","r","l","w","h","a","i","u","o","e","c","j","f","v"};
         String[] values={"ဆ","ခ","င","ည","ထ","ဖ","သ","ရှ","ဇ","ီ","ူ","ေ","ဲ","ော်","ာ",
