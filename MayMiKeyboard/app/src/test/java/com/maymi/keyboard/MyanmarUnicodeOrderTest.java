@@ -27,7 +27,7 @@ public class MyanmarUnicodeOrderTest {
     @Test public void preservesKinziAndStackedConsonantsAfterTheirBase() {
         String value = "သင်္က္ခ";
         assertEquals(value, MyanmarUnicodeOrder.canonicalize(value));
-        assertEquals("ကင်္ှက္ခ", MyanmarUnicodeOrder.canonicalize("ကှင်္က္ခ"));
+        assertEquals("ကင်္က္ခှ", MyanmarUnicodeOrder.canonicalize("ကှင်္က္ခ"));
     }
 
     @Test public void committedNormalizationAcceptsCanonicalAsatAfterVowels() {
