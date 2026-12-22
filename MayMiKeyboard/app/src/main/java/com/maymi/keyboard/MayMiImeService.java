@@ -86,6 +86,10 @@ public class MayMiImeService extends InputMethodService {
     private final HandwritingRequestGate handwritingRequestGate=new HandwritingRequestGate();
     private HandwritingCanvasView handwritingCanvas;
     private LinearLayout handwritingCandidateRow;
+    private Runnable handwritingAutoCommitTask;
+    private boolean handwritingRecognitionPending=false;
+    private boolean handwritingHasCurrentResult=false;
+    private String handwritingComposingText="";
     private TextView handwritingStatus;
     private boolean voiceListening=false;
     private int bg=Color.rgb(22,22,24), keyBg=Color.rgb(44,44,46),
@@ -730,7 +734,7 @@ public class MayMiImeService extends InputMethodService {
 
         handwritingStatus=new TextView(this);
         handwritingStatus.setTextColor(muted);handwritingStatus.setTextSize(12);
-        handwritingStatus.setGravity(Gravity.CENTER);handwritingStatus.setText("စာရေးပြီး ဖတ်ရန်ကို နှိပ်ပါ။");
+        handwritingStatus.setGravity(Gravity.CENTER);handwritingStatus.setText("လက်ရေးကို အလိုအလျောက် ဖတ်ပေးပါမယ်။");
         panel.addView(handwritingStatus,new LinearLayout.LayoutParams(-1,dp(27)));
 
         handwritingCandidateRow=new LinearLayout(this);
@@ -739,10 +743,18 @@ public class MayMiImeService extends InputMethodService {
 
         handwritingCanvas=new HandwritingCanvasView(this);
         handwritingCanvas.setOnStrokeStartedListener(()->{
-            // A new stroke changes the recognition input; discard any older result.
+            // Keep the current composing text while a multi-stroke character is being drawn.
+            cancelHandwritingAutoCommit();
             handwritingRequestGate.invalidate();
+            handwritingRecognitionPending=false;
+            handwritingHasCurrentResult=false;
             if(handwritingCandidateRow!=null)handwritingCandidateRow.removeAllViews();
             setHandwritingStatus("ရေးနေပါတယ်…");
+        });
+        handwritingCanvas.setOnStrokeEndedListener(()->{
+            // Recognize the complete accumulated ink after every finger lift.
+            recognizeHandwriting();
+            scheduleHandwritingAutoCommit();
         });
         LinearLayout.LayoutParams canvasParams=new LinearLayout.LayoutParams(-1,0,1);
         canvasParams.setMargins(dp(2),dp(3),dp(2),dp(3));
@@ -750,21 +762,10 @@ public class MayMiImeService extends InputMethodService {
 
         LinearLayout actions=new LinearLayout(this);
         actions.setGravity(Gravity.CENTER);
-        addBottom(actions,"ဖတ်ရန်",1.15f,this::recognizeHandwriting);
-        addBottom(actions,"နောက်ပြန်",.95f,()->{
-            handwritingRequestGate.invalidate();
-            if(handwritingCanvas!=null)handwritingCanvas.undo();
-            if(handwritingCandidateRow!=null)handwritingCandidateRow.removeAllViews();
-            setHandwritingStatus(handwritingCanvas!=null && handwritingCanvas.getStrokeCount()>0
-                    ? "ပြင်ဆင်ပြီးပါပြီ။ ဖတ်ရန်ကို နှိပ်ပါ။"
-                    : "စာရေးရန် အသင့်ဖြစ်ပါပြီ။");
-        });
-        addBottom(actions,"ရှင်းရန်",.9f,()->{
-            handwritingRequestGate.invalidate();
-            if(handwritingCanvas!=null)handwritingCanvas.clear();
-            if(handwritingCandidateRow!=null)handwritingCandidateRow.removeAllViews();
-            setHandwritingStatus("စာရေးရန် အသင့်ဖြစ်ပါပြီ။");
-        });
+        addBottom(actions,"ရှင်းရန်",1f,this::clearHandwritingInput);
+        addBottom(actions,"Space",1f,()->finishHandwritingAndTypeSpace());
+        addBottom(actions,"⌫",1f,this::backspaceHandwriting);
+        addBottom(actions,"↵",1f,()->{finishHandwritingInput();enterAction();});
         panel.addView(actions,new LinearLayout.LayoutParams(-1,dp(43)));
         ensureHandwritingRecognizer();
     }
@@ -840,51 +841,127 @@ public class MayMiImeService extends InputMethodService {
         return handwritingRecognizer!=null
                 && handwritingRecognizerTag.equals(handwritingModelLanguage());
     }
-    private void recognizeHandwriting(){
-        if(handwritingCanvas==null || handwritingCanvas.getStrokeCount()==0){
-            setHandwritingStatus("အရင်ဆုံး လက်ရေးရေးပေးပါဦး။");return;
+    private void cancelHandwritingAutoCommit(){
+        if(handwritingAutoCommitTask!=null){
+            handler.removeCallbacks(handwritingAutoCommitTask);
+            handwritingAutoCommitTask=null;
         }
-        if(handwritingRecognizer==null || !handwritingLanguageModelMatches()){
-            ensureHandwritingRecognizer();
-            setHandwritingStatus("ရွေးထားတဲ့ဘာသာစကားရဲ့ မော်ဒယ်အသင့်ဖြစ်လာမှ ဖတ်ပေးပါမယ်။");
+    }
+    private void scheduleHandwritingAutoCommit(){
+        cancelHandwritingAutoCommit();
+        handwritingAutoCommitTask=()->{
+            handwritingAutoCommitTask=null;
+            if(!handwriting || handwritingCanvas==null || handwritingCanvas.getStrokeCount()==0)return;
+            // Recognition can take longer than the debounce window on first use.
+            // Never commit until the latest ink has a corresponding result.
+            if(handwritingRecognitionPending){
+                handwritingAutoCommitTask=this::scheduleHandwritingAutoCommit;
+                handler.postDelayed(handwritingAutoCommitTask,150);
+                return;
+            }
+            if(handwritingHasCurrentResult)finishHandwritingInput();
+        };
+        handler.postDelayed(handwritingAutoCommitTask,1200);
+    }
+    private void finishHandwritingInput(){
+        cancelHandwritingAutoCommit();
+        handwritingRequestGate.invalidate();
+        handwritingRecognitionPending=false;
+        InputConnection ic=getCurrentInputConnection();
+        if(ic!=null && !handwritingComposingText.isEmpty())ic.finishComposingText();
+        handwritingComposingText="";
+        handwritingHasCurrentResult=false;
+        if(handwritingCanvas!=null)handwritingCanvas.clear();
+        if(handwritingCandidateRow!=null)handwritingCandidateRow.removeAllViews();
+        setHandwritingStatus("နောက်စာလုံး ဆက်ရေးနိုင်ပါပြီ။");
+    }
+    private void clearHandwritingInput(){
+        cancelHandwritingAutoCommit();
+        handwritingRequestGate.invalidate();
+        handwritingRecognitionPending=false;
+        InputConnection ic=getCurrentInputConnection();
+        if(ic!=null && !handwritingComposingText.isEmpty()){
+            ic.setComposingText("",1);
+            ic.finishComposingText();
+        }
+        handwritingComposingText="";
+        handwritingHasCurrentResult=false;
+        if(handwritingCanvas!=null)handwritingCanvas.clear();
+        if(handwritingCandidateRow!=null)handwritingCandidateRow.removeAllViews();
+        setHandwritingStatus("စာရေးရန် အသင့်ဖြစ်ပါပြီ။");
+    }
+    private void finishHandwritingAndTypeSpace(){
+        finishHandwritingInput();
+        typeText(" ");
+    }
+    private void backspaceHandwriting(){
+        if(!handwritingComposingText.isEmpty() || (handwritingCanvas!=null&&handwritingCanvas.getStrokeCount()>0)){
+            clearHandwritingInput();
             return;
         }
-        setHandwritingStatus("လက်ရေးဖတ်နေပါတယ်…");
+        backspace();
+    }
+    private void recognizeHandwriting(){
+        if(handwritingCanvas==null || handwritingCanvas.getStrokeCount()==0)return;
+        if(handwritingRecognizer==null || !handwritingLanguageModelMatches()){
+            ensureHandwritingRecognizer();
+            setHandwritingStatus("လက်ရေးမော်ဒယ် အသင့်ဖြစ်လာတာနဲ့ အလိုအလျောက် ဖတ်ပေးပါမယ်။");
+            handwritingRecognitionPending=false;
+            handwritingHasCurrentResult=false;
+            return;
+        }
+        setHandwritingStatus("လက်ရေးကို ဖတ်နေပါတယ်…");
         final int requestId=handwritingRequestGate.begin();
         final String requestLanguage=handwritingModelLanguage();
         final HandwritingCanvasView requestCanvas=handwritingCanvas;
         final LinearLayout requestCandidateRow=handwritingCandidateRow;
-        Ink ink=requestCanvas.getInk();
+        final Ink ink=requestCanvas.getInk();
+        handwritingRecognitionPending=true;
+        handwritingHasCurrentResult=false;
         handwritingRecognizer.recognize(ink)
             .addOnSuccessListener(result->{
                 if(!handwritingRequestGate.isCurrent(requestId) || !handwriting
                         || !requestLanguage.equals(handwritingModelLanguage())
                         || requestCanvas!=handwritingCanvas
                         || requestCandidateRow!=handwritingCandidateRow)return;
+                handwritingRecognitionPending=false;
                 List<String> rawCandidates=new ArrayList<>();
                 for(int candidateIndex=0;candidateIndex<result.getCandidates().size();candidateIndex++){
                     rawCandidates.add(result.getCandidates().get(candidateIndex).getText());
                 }
-                List<String> words=HandwritingCandidates.normalize(rawCandidates,4);
+                List<String> words=HandwritingCandidates.normalize(rawCandidates,5);
                 if("pali".equals(handwritingLanguage) && words.size()>1){
                     Collections.sort(words,(a,b)->Integer.compare(paliCandidateScore(b),paliCandidateScore(a)));
                 }
+                if(words.isEmpty()){
+                    handwritingHasCurrentResult=false;
+                    setHandwritingStatus("စာလုံးမတွေ့ပါ။ နောက်ထပ်မျဉ်းကြောင်း ဆွဲကြည့်ပါ။");
+                    return;
+                }
+                // Live composing preview replaces the previous prediction instead of appending.
+                handwritingComposingText=words.get(0);
+                InputConnection ic=getCurrentInputConnection();
+                if(ic!=null)ic.setComposingText(handwritingComposingText,1);
+                handwritingHasCurrentResult=true;
                 showHandwritingCandidates(words);
             })
             .addOnFailureListener(error->{
                 if(handwritingRequestGate.isCurrent(requestId) && handwriting
                         && requestLanguage.equals(handwritingModelLanguage())
                         && requestCanvas==handwritingCanvas
-                        && requestCandidateRow==handwritingCandidateRow)
-                    setHandwritingStatus("ဖတ်မရသေးပါ။ ပိုရှင်းအောင်ရေးပြီး ပြန်စမ်းပါ။");
+                        && requestCandidateRow==handwritingCandidateRow){
+                    handwritingRecognitionPending=false;
+                    handwritingHasCurrentResult=false;
+                    setHandwritingStatus("မဖတ်နိုင်သေးပါ။ ဆက်ရေးကြည့်ပါ။");
+                }
             });
     }
     private void showHandwritingCandidates(List<String> words){
         if(handwritingCandidateRow==null)return;
         handwritingCandidateRow.removeAllViews();
-        int count=Math.min(4,words.size());
+        int count=Math.min(5,words.size());
         if(count==0){setHandwritingStatus("စာလုံးမတွေ့ပါ။ ထပ်ရေးကြည့်ပါ။");return;}
-        setHandwritingStatus("မှန်တဲ့စာလုံးကို ရွေးနှိပ်ပါ။");
+        setHandwritingStatus("အလိုအလျောက် ဖတ်ပြီးပါပြီ။ မှန်တဲ့စာလုံးကို ရွေးနိုင်ပါတယ်။");
         for(int i=0;i<count;i++){
             final String value=words.get(i);
             TextView option=key(value,false,17);
@@ -892,15 +969,19 @@ public class MayMiImeService extends InputMethodService {
             p.setMargins(dp(2),dp(1),dp(2),dp(1));
             handwritingCandidateRow.addView(option,p);
             option.setOnClickListener(v->{
-                // Accept exactly one candidate and invalidate any duplicate/stale callback.
+                cancelHandwritingAutoCommit();
                 handwritingRequestGate.invalidate();
+                handwritingRecognitionPending=false;
                 InputConnection ic=getCurrentInputConnection();
-                if(ic!=null)ic.commitText(value,1);
-                typedBuffer=MyanmarTextBuffer.keepLastCodePoints(value,40);
+                if(ic!=null){
+                    ic.setComposingText(value,1);
+                    ic.finishComposingText();
+                }
+                handwritingComposingText="";
+                handwritingHasCurrentResult=false;
                 if(handwritingCanvas!=null)handwritingCanvas.clear();
                 if(handwritingCandidateRow!=null)handwritingCandidateRow.removeAllViews();
                 setHandwritingStatus("ထည့်ပြီးပါပြီ။ ဆက်ရေးနိုင်ပါတယ်။");
-                refreshCandidates();
             });
         }
     }
