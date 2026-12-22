@@ -117,6 +117,11 @@ public class MayMiImeService extends InputMethodService {
     @Override public void onStartInputView(android.view.inputmethod.EditorInfo info,boolean restarting){
         super.onStartInputView(info,restarting); typedBuffer=""; refreshCandidates();
     }
+    @Override public void onFinishInputView(boolean finishingInput){
+        // Never leave the microphone listening after the keyboard is dismissed.
+        stopVoiceTyping();
+        super.onFinishInputView(finishingInput);
+    }
     private void rebuild(){
         if(panel==null)return; panel.removeAllViews();
         if(handwriting){buildHandwritingPanel();return;}
