@@ -14,6 +14,20 @@ public class MyanglishEngineTest {
     }
 
     @Test
+    public void recognizesUnspacedKnownPhrase() {
+        MyanglishEngine.Result result = MyanglishEngine.interpretIncoming("naykaunglar");
+        assertTrue(result.supported);
+        assertEquals("နေကောင်းလား", result.myanmar);
+    }
+
+    @Test
+    public void recognizesUnspacedPaliFormula() {
+        MyanglishEngine.Result result = MyanglishEngine.interpretIncoming("buddhamsaranamgacchami");
+        assertTrue(result.supported);
+        assertEquals("ဗုဒ္ဓံ သရဏံ ဂစ္ဆာမိ", result.myanmar);
+    }
+
+    @Test
     public void recognizesAlternativeSpelling() {
         MyanglishEngine.Result result = MyanglishEngine.interpretIncoming("ne kaung lar");
         assertTrue(result.supported);
