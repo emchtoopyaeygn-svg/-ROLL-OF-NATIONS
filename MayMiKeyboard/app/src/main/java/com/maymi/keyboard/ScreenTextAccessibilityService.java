@@ -17,7 +17,7 @@ import android.provider.Settings;
 import android.text.TextUtils;
 import android.view.Display;
 import android.view.Gravity;
-import android.view.PixelFormat;
+import android.graphics.PixelFormat;
 import android.view.View;
 import android.view.WindowManager;
 import android.view.accessibility.AccessibilityEvent;
@@ -38,7 +38,7 @@ import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Locale;
 import java.util.Set;
-import java.util.concurrent.Executor;
+import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.lang.ref.WeakReference;
 import java.util.concurrent.TimeUnit;
@@ -64,7 +64,7 @@ public final class ScreenTextAccessibilityService extends AccessibilityService {
             .callTimeout(9, TimeUnit.SECONDS).build();
 
     private final Handler main = new Handler(Looper.getMainLooper());
-    private final Executor translationExecutor = Executors.newSingleThreadExecutor();
+    private final ExecutorService translationExecutor = Executors.newSingleThreadExecutor();
     private final Set<String> seenLines = new LinkedHashSet<>();
     private WindowManager windowManager;
     private OfflineDictionaryDb dictionaryDb;
@@ -385,7 +385,7 @@ public final class ScreenTextAccessibilityService extends AccessibilityService {
                     }
                 } catch (Exception ignored) {
                 }
-                if (rendered.length() > 0) rendered.append("\\n");
+                if (rendered.length() > 0) rendered.append("\n");
                 if (translated != null && !translated.trim().isEmpty()) rendered.append(translated);
                 else rendered.append(source).append("  ·  အင်တာနက်လိုနိုင်ပါတယ်");
             }
@@ -438,6 +438,7 @@ public final class ScreenTextAccessibilityService extends AccessibilityService {
         autoTranslateEnabled = false;
         main.removeCallbacksAndMessages(null);
         removeOverlay();
+        translationExecutor.shutdownNow();
         if (dictionaryDb != null) {
             dictionaryDb.close();
             dictionaryDb = null;
