@@ -8,7 +8,7 @@ import android.graphics.Path;
 import android.graphics.RectF;
 import android.view.MotionEvent;
 import android.view.View;
-import com.google.mlkit.vision.digitalink.Ink;
+import com.google.mlkit.vision.digitalink.recognition.Ink;
 import java.util.ArrayList;
 import java.util.List;
 
