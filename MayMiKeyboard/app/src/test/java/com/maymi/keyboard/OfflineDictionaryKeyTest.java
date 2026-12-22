@@ -69,6 +69,16 @@ public class OfflineDictionaryKeyTest {
     }
 
     @Test
+    public void preservesPaliRomanDiacriticsForExactDictionaryLookup() {
+        assertEquals("buddhaṃ saraṇaṃ gacchāmi",
+                OfflineDictionaryDb.normalizeKey("Buddhaṃ Saraṇaṃ Gacchāmi"));
+        assertEquals("saṅghaṃ saraṇaṃ gacchāmi",
+                OfflineDictionaryDb.normalizeKey("Saṅghaṃ Saraṇaṃ Gacchāmi"));
+        assertEquals("namo tassa bhagavato arahato sammāsambuddhassa",
+                OfflineDictionaryDb.normalizeKey("Namo Tassa Bhagavato Arahato Sammāsambuddhassa"));
+    }
+
+    @Test
     public void nullInputProducesEmptyKey() {
         assertEquals("", OfflineDictionaryDb.normalizeKey(null));
         assertEquals("", OfflineDictionaryDb.compactKey(null));
