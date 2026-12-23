@@ -58,11 +58,15 @@ public class MayMiKeyboardErgonomicsTest {
         assertTrue("Gesture inset must reserve at least 14dp",root.getPaddingBottom()>=dp(root,14));
         assertEquals(dp(root,42),((LinearLayout.LayoutParams)panel.getChildAt(0).getLayoutParams()).height);
         assertEquals(dp(root,42),((LinearLayout.LayoutParams)panel.getChildAt(1).getLayoutParams()).height);
-        for(int i=2;i<=5;i++){
-            assertEquals("Main row "+(i-1)+" must be 56dp including its 4dp vertical spacing",
-                    dp(root,56),((LinearLayout.LayoutParams)panel.getChildAt(i).getLayoutParams()).height);
-            View firstKey=((ViewGroup)panel.getChildAt(i)).getChildAt(0);
+        int[] rowIndices={2,4,6,8};
+        for(int i=0;i<rowIndices.length;i++){
+            int rowIndex=rowIndices[i];
+            assertEquals("Main keycap row "+(i+1)+" must be 52dp",
+                    dp(root,52),((LinearLayout.LayoutParams)panel.getChildAt(rowIndex).getLayoutParams()).height);
+            View firstKey=((ViewGroup)panel.getChildAt(rowIndex)).getChildAt(0);
             assertEquals(dp(root,52),((LinearLayout.LayoutParams)firstKey.getLayoutParams()).height);
+            if(i<3)assertEquals("Inter-row gap must be 4dp",dp(root,4),
+                    ((LinearLayout.LayoutParams)panel.getChildAt(rowIndex+1).getLayoutParams()).height);
         }
         int last=panel.getChildCount()-1;
         assertEquals(dp(root,48),((LinearLayout.LayoutParams)panel.getChildAt(last).getLayoutParams()).height);
