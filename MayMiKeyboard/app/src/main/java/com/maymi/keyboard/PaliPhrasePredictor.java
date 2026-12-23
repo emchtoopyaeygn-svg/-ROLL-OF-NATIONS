@@ -37,7 +37,7 @@ public final class PaliPhrasePredictor {
             executor.execute(() -> {
                 List<String> result;
                 try {
-                    result = database.searchMyanmarWords(prefix);
+                    result = database.paliPrefix(prefix, 3);
                 } catch (Exception error) {
                     result = new ArrayList<>();
                 }
