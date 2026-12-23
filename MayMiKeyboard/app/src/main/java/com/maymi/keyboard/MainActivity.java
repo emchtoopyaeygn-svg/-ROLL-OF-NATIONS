@@ -315,7 +315,7 @@ public class MainActivity extends Activity {
 
     @Override protected void onResume(){
         super.onResume();
-        if(keyboardSetupStatus!=null)updateKeyboardSetupStatus(keyboardSetupStatus);
+        updateSetupButtonStates();
         if(GameTranslatorSetup.isEnabled(this)
                 && GameTranslatorSetup.hasOverlayPermission(this)
                 && GameTranslatorSetup.isAccessibilityEnabled(this)){
