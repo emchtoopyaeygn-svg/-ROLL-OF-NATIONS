@@ -47,13 +47,9 @@ object MayMiOfflineVoice {
                 val file=File(context.filesDir,"voice-models/"+MODEL)
                 if(!file.exists() || file.length()!=SIZE || digest(file)!=SHA) {
                     file.parentFile?.mkdirs()
-                    val part=File(file.parentFile,MODEL+".part")
-                    post{listener.onStatus("မြန်မာအသံမော်ဒယ် ၂၆၅ MB ခန့် ဒေါင်းလုဒ်လုပ်နေပါတယ်…")}
-                    download(part,listener)
-                    if(stopFlag.get()) return@execute
-                    if(part.length()!=SIZE || digest(part)!=SHA) throw Exception("မော်ဒယ်ဖိုင် စစ်ဆေးမှု မအောင်မြင်ပါ။")
-                    if(file.exists()) file.delete()
-                    if(!part.renameTo(file)) throw Exception("မော်ဒယ်ဖိုင် သိမ်းမရပါ။")
+                    VoiceModelDownloadWorker.enqueue(context.applicationContext)
+                    post{listener.onStatus("အသံမော်ဒယ် နောက်ခံမှာ ဒေါင်းလုဒ်လုပ်နေပါတယ်။ ရာခိုင်နှုန်းကို Keyboard မှာ ကြည့်နိုင်ပါတယ်။")}
+                    return@execute
                 }
                 if(stopFlag.get()) return@execute
                 if(model==null) {
