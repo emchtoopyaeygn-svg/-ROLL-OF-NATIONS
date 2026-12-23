@@ -342,7 +342,7 @@ public class MayMiImeService extends InputMethodService {
         return keyboardRoot;
     }
     @Override public void onStartInputView(android.view.inputmethod.EditorInfo info,boolean restarting){
-        super.onStartInputView(info,restarting); attachVoiceDownloadObserver(); typedBuffer=""; refreshCandidates();
+        super.onStartInputView(info,restarting); typedBuffer=""; refreshCandidates(); attachVoiceDownloadObserver();
     }
     @Override public void onFinishInputView(boolean finishingInput){
         handwritingHandler.removeCallbacksAndMessages(null);
