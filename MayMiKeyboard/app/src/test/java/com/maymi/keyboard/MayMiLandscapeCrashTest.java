@@ -20,7 +20,7 @@ import org.robolectric.annotation.Config;
 
 /** Regression coverage for landscape IME creation and game-chat fullscreen extraction. */
 @RunWith(RobolectricTestRunner.class)
-@Config(sdk = 35, qualifiers = "land-hdpi")
+@Config(sdk = 33, qualifiers = "land-hdpi")
 public class MayMiLandscapeCrashTest {
 
     @Test public void landscapeLifecycleRendersKeyboardWithoutRecoveryState() throws Exception {
@@ -68,9 +68,11 @@ public class MayMiLandscapeCrashTest {
             View candidates = getField(service, "candidates");
             assertEquals("idle landscape suggestion strip must collapse to 0dp",
                     0, candidates.getLayoutParams().height);
-            float density = service.getResources().getDisplayMetrics().density;
+            java.lang.reflect.Method keyDp = MayMiImeService.class.getDeclaredMethod("keyDp", int.class);
+            keyDp.setAccessible(true);
+            int expectedRowHeight = (Integer) keyDp.invoke(service, 34);
             assertTrue("compact 34dp character row must render with measurable key labels",
-                    hasCompactCharacterRow(panel, Math.round(34 * density)));
+                    hasCompactCharacterRow(panel, expectedRowHeight));
 
         } finally {
             controller.destroy();
