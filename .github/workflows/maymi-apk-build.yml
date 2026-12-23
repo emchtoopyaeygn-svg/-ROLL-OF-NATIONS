@@ -43,33 +43,26 @@ jobs:
         run: chmod +x ./gradlew
 
       - name: Run unit tests
-        id: unit-tests
-        continue-on-error: true
         working-directory: MayMiKeyboard
         run: ./gradlew --no-daemon testDebugUnitTest
 
+      # GitHub Actions runs subsequent steps only after this test step succeeds.
+      # A failing test therefore prevents APK assembly and artifact upload.
       - name: Assemble debug APK
+        if: success()
         working-directory: MayMiKeyboard
         run: ./gradlew --no-daemon assembleDebug
 
       - name: Verify APK exists
+        if: success()
         working-directory: MayMiKeyboard
         run: test -s app/build/outputs/apk/debug/app-debug.apk && ls -lh app/build/outputs/apk/debug/app-debug.apk
 
       - name: Upload APK
+        if: success()
         uses: actions/upload-artifact@v4
         with:
           name: MayMi-Keyboard-debug
           path: MayMiKeyboard/app/build/outputs/apk/debug/app-debug.apk
           if-no-files-found: error
           retention-days: 14
-
-      - name: Report unit test status
-        if: always()
-        env:
-          TEST_OUTCOME: ${{ steps.unit-tests.outcome }}
-        run: |
-          if [ "$TEST_OUTCOME" != "success" ]; then
-            echo "::error::Unit tests failed. APK assembly and artifact upload were still attempted; inspect the test report before release."
-            exit 1
-          fi
