@@ -2435,7 +2435,16 @@ public class MayMiImeService extends InputMethodService {
     private void enterActionInternal(){
         lastTextKeyProcessAt=android.os.SystemClock.uptimeMillis();
         InputConnection ic=getCurrentInputConnection();if(ic==null)return;
-        int action=getCurrentInputEditorInfo()==null?0:getCurrentInputEditorInfo().imeOptions&0xff;
+        android.view.inputmethod.EditorInfo editorInfo=getCurrentInputEditorInfo();
+        int action=editorInfo==null?0:editorInfo.imeOptions&0xff;
+        // A multiline editor must treat Return as a line break, not as a
+        // DONE/SEND action that closes the keyboard after the first line.
+        if(editorInfo!=null
+                &&(editorInfo.inputType&android.text.InputType.TYPE_TEXT_FLAG_MULTI_LINE)!=0){
+            playKeySound(AudioManager.FX_KEYPRESS_RETURN);
+            typeText("\\n");
+            return;
+        }
         if(action==android.view.inputmethod.EditorInfo.IME_ACTION_GO||action==android.view.inputmethod.EditorInfo.IME_ACTION_SEARCH||
            action==android.view.inputmethod.EditorInfo.IME_ACTION_SEND||action==android.view.inputmethod.EditorInfo.IME_ACTION_NEXT||
            action==android.view.inputmethod.EditorInfo.IME_ACTION_DONE){
@@ -2445,9 +2454,13 @@ public class MayMiImeService extends InputMethodService {
             // available for continued typing when the editor still has focus.
             handler.postDelayed(()->{
                 try{
-                    requestShowSelf(android.view.inputmethod.InputMethodManager.SHOW_IMPLICIT);
+                    // Re-open the IME window if the editor retained focus.
+                    if(getCurrentInputConnection()!=null&&!isInputViewShown()){
+                        requestShowSelf(android.view.inputmethod.InputMethodManager.SHOW_IMPLICIT);
+                        showWindow(true);
+                    }
                 }catch(Throwable t){logImeFailure("restore keyboard after editor action",t);}
-            },180);
+            },220);
         }else typeText("\n");
         typedBuffer="";activeWordBuffer.setLength(0);
         
