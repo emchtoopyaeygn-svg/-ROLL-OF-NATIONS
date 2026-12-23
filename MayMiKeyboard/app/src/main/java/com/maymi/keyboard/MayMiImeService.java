@@ -714,7 +714,7 @@ public class MayMiImeService extends InputMethodService {
             String emoji=items.get(position);
             holder.emoji.setText(emoji);
             holder.emoji.setContentDescription(emoji);
-            holder.emoji.setOnClickListener(v->{
+            bindActionKey(holder.emoji,()->{
                 rememberEmoji(emoji);
                 commitEmoji(emoji);
                 if(selectedEmojiCategory==0){
@@ -1394,7 +1394,7 @@ public class MayMiImeService extends InputMethodService {
             TextView t=new TextView(this);t.setText(option);t.setTextSize(19);t.setTextColor(Color.WHITE);
             if(liquidGlassTheme)t.setShadowLayer(dp(3),0,dp(1),0xCC000000);
             t.setGravity(Gravity.CENTER);t.setPadding(dp(9),dp(7),dp(9),dp(7));
-            choices.addView(t);t.setOnClickListener(v->{typeText(option);if(previewPopup!=null&&previewPopup.isShowing())previewPopup.dismiss();});
+            choices.addView(t);bindActionKey(t,()->{typeText(option);if(previewPopup!=null&&previewPopup.isShowing())previewPopup.dismiss();});
         }
         previewPopup.setContentView(choices);previewPopup.setFocusable(true);
         previewPopup.setWidth(-2);previewPopup.setHeight(-2);previewPopup.setElevation(dp(9));
@@ -2054,7 +2054,7 @@ public class MayMiImeService extends InputMethodService {
             LinearLayout.LayoutParams p=new LinearLayout.LayoutParams(0,dp(36),1);
             p.setMargins(dp(2),dp(1),dp(2),dp(1));
             handwritingCandidateRow.addView(option,p);
-            option.setOnClickListener(v->{
+            bindActionKey(option,()->{
                 cancelHandwritingAutoCommit();
                 handwritingRequestGate.invalidate();
                 handwritingRecognitionPending=false;
@@ -2781,7 +2781,7 @@ public class MayMiImeService extends InputMethodService {
             }
             LinearLayout.LayoutParams p=new LinearLayout.LayoutParams(0,dp(31),1);
             p.setMargins(dp(2),dp(2),dp(2),dp(2));candidates.addView(t,p);
-            t.setOnClickListener(v->chooseCandidate(word));
+            bindActionKey(t,()->chooseCandidate(word));
         }
     }
 }
