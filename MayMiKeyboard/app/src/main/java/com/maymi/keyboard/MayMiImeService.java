@@ -620,7 +620,7 @@ public class MayMiImeService extends InputMethodService {
         // A fixed, compact keyboard-sized surface prevents the IME from expanding full-screen.
         if(keyboardRoot!=null){
             FrameLayout.LayoutParams fixed=(FrameLayout.LayoutParams)panel.getLayoutParams();
-            if(fixed!=null){fixed.height=dp(356);fixed.width=dp(Math.min(
+            if(fixed!=null){fixed.height=dp(352);fixed.width=dp(Math.min(
                     getResources().getConfiguration().screenWidthDp>0
                             ?getResources().getConfiguration().screenWidthDp:520,520));
                 fixed.gravity=Gravity.CENTER;panel.setLayoutParams(fixed);}
@@ -1511,7 +1511,7 @@ public class MayMiImeService extends InputMethodService {
 
     private void buildPaliPanel(){
         // Keep the stacked-consonant picker within the same compact IME footprint.
-        int targetHeight=dp(356);
+        int targetHeight=dp(352);
         if(keyboardRoot!=null){
             FrameLayout.LayoutParams rootParams=(FrameLayout.LayoutParams)panel.getLayoutParams();
             if(rootParams!=null){
@@ -1702,7 +1702,7 @@ public class MayMiImeService extends InputMethodService {
     }
     private void buildHandwritingPanel(){
         handwritingContainer=new LinearLayout(this);handwritingContainer.setOrientation(LinearLayout.VERTICAL);
-        panel.addView(handwritingContainer,new LinearLayout.LayoutParams(-1,dp(356)));
+        panel.addView(handwritingContainer,new LinearLayout.LayoutParams(-1,dp(352)));
         LinearLayout modes=new LinearLayout(this);
         modes.setGravity(Gravity.CENTER);
         modes.setOrientation(LinearLayout.HORIZONTAL);
