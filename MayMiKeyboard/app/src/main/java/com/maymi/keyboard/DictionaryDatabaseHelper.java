@@ -373,4 +373,24 @@ public final class DictionaryDatabaseHelper extends SQLiteOpenHelper {
     }
 
 
+
+    private static String upperBound(String prefix) {
+        return prefix + Character.MAX_VALUE;
+    }
+
+    private List<String> queryWords(String table, String keyColumn, String prefix,
+                                    String outputColumn, int limit) {
+        List<String> result = new ArrayList<>();
+        if (prefix.isEmpty() || limit < 1) return result;
+        try (Cursor c = getReadableDatabase().query(table, new String[]{outputColumn},
+                keyColumn + ">=? AND " + keyColumn + "<?",
+                new String[]{prefix, upperBound(prefix)}, null, null, keyColumn + " ASC",
+                String.valueOf(Math.min(limit, 20)))) {
+            while (c.moveToNext()) {
+                String value = c.getString(0);
+                if (value != null && !result.contains(value)) result.add(value);
+            }
+        }
+        return result;
+    }
 }
