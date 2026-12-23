@@ -5,6 +5,7 @@ import android.view.Gravity;
 import android.view.View;
 import android.view.HapticFeedbackConstants;
 import android.view.MotionEvent;
+import android.view.KeyEvent;
 import android.view.inputmethod.InputConnection;
 import android.widget.LinearLayout;
 import android.widget.TextView;
@@ -831,6 +832,12 @@ public class MayMiImeService extends InputMethodService {
             });
         }
     }
+    private void sendDpadKeyEvents(InputConnection connection,int keyCode){
+        if(connection==null)return;
+        connection.sendKeyEvent(new KeyEvent(KeyEvent.ACTION_DOWN,keyCode));
+        connection.sendKeyEvent(new KeyEvent(KeyEvent.ACTION_UP,keyCode));
+    }
+
     private void addSpacebarKey(LinearLayout row,String label,float weight,Runnable tapAction){
         TextView v=key(label,true,label.length()>7?11:14);
         v.setContentDescription("လက်ရှိဘာသာစကား: "+label+"။ ဘယ်ညာပွတ်၍ ဘာသာစကားပြောင်းရန်");
@@ -859,7 +866,7 @@ public class MayMiImeService extends InputMethodService {
                         if(steps!=0){
                             InputConnection ic=getCurrentInputConnection();
                             if(ic!=null){int keyCode=steps<0?android.view.KeyEvent.KEYCODE_DPAD_LEFT:android.view.KeyEvent.KEYCODE_DPAD_RIGHT;
-                                for(int i=0;i<Math.abs(steps);i++)ic.sendDownUpKeyEvents(keyCode);}
+                                for(int i=0;i<Math.abs(steps);i++)sendDpadKeyEvents(ic,keyCode);}
                             lastCursorX[0]+=steps*cursorStep;
                         }
                     }
@@ -873,7 +880,7 @@ public class MayMiImeService extends InputMethodService {
                     else if(held>=150&&Math.abs(delta)>=swipeThreshold){
                         InputConnection ic=getCurrentInputConnection();
                         if(ic!=null){int keyCode=delta<0?android.view.KeyEvent.KEYCODE_DPAD_LEFT:android.view.KeyEvent.KEYCODE_DPAD_RIGHT;
-                            int steps=Math.max(1,(int)(Math.abs(delta)/cursorStep));for(int i=0;i<steps;i++)ic.sendDownUpKeyEvents(keyCode);}
+                            int steps=Math.max(1,(int)(Math.abs(delta)/cursorStep));for(int i=0;i<steps;i++)sendDpadKeyEvents(ic,keyCode);}
                     }else{
                         if(english&&!myanglishMode)typeText(" ");else tapAction.run();
                     }
