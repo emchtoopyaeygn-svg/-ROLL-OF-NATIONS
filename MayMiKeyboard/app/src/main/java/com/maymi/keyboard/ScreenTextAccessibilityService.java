@@ -513,7 +513,8 @@ public final class ScreenTextAccessibilityService extends AccessibilityService {
                         int start = Math.max(0, newLines.size() - 3);
                         translateNewLines(newLines.subList(start, newLines.size()));
                     } else {
-                        main.post(() -> showTranslation("ဖတ်လို့ရတဲ့ English Chat စာ မတွေ့ပါ။ Chat ကို ဖွင့်ပြီး Bubble ကို ထပ်နှိပ်ပါ။"));
+                        main.post(() -> showTranslation(java.util.Collections.singletonList(
+                                new String[]{"", "ဖတ်လို့ရတဲ့ English Chat စာ မတွေ့ပါ။ Chat ကို ဖွင့်ပြီး Bubble ကို ထပ်နှိပ်ပါ."})));
                     }
                 })
                 .addOnFailureListener(error -> { /* retry on the next scheduled scan */ })
