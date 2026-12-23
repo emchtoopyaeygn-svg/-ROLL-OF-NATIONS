@@ -118,23 +118,24 @@ final class MyanmarComposingBuffer {
     }
 
     private static int canonicalMarkRank(int cp) {
+        // Equal-rank signs retain their original order through the stable sort.
         switch (cp) {
             case 0x103B: return 1; // medial ya
             case 0x103C: return 2; // medial ra
             case 0x103D: return 3; // medial wa
             case 0x103E: return 4; // medial ha
-            case 0x1031: return 5; // preposed E
-            case 0x102D: return 6; // i
-            case 0x102E: return 7; // ii
-            case 0x102F: return 8; // u
-            case 0x1030: return 9; // uu
-            case 0x102B: return 10; // tall aa
-            case 0x102C: return 11; // aa
-            case 0x1032: return 12; // ai
-            case 0x1036: return 13; // anusvara
-            case 0x103A: return 14; // asat
-            case 0x1037: return 15; // dot below
-            case 0x1038: return 16; // visarga
+            case 0x1031: return 5; // thawetho
+            case 0x102D:
+            case 0x102E: return 6; // upper vowels
+            case 0x102F:
+            case 0x1030: return 7; // lower vowels
+            case 0x102B:
+            case 0x102C:
+            case 0x1032: return 8; // right/upper vowels
+            case 0x1036: return 9; // anusvara
+            case 0x103A: return 10; // asat
+            case 0x1037: return 11; // lower dot
+            case 0x1038: return 12; // visarga
             default: return -1;
         }
     }
