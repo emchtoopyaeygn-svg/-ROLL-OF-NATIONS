@@ -53,7 +53,6 @@ public class MayMiKeyboardErgonomicsTest {
         MayMiImeService service=Robolectric.buildService(MayMiImeService.class).create().get();
         FrameLayout root=(FrameLayout)service.onCreateInputView();
         LinearLayout panel=(LinearLayout)field(service,"panel");
-        float density=root.getResources().getDisplayMetrics().density;
         assertEquals(dp(root,4),panel.getPaddingLeft());
         assertEquals(dp(root,4),panel.getPaddingRight());
         assertTrue("Gesture inset must reserve at least 14dp",root.getPaddingBottom()>=dp(root,14));
@@ -72,13 +71,13 @@ public class MayMiKeyboardErgonomicsTest {
     @Test public void handwritingAndEmojiPanelsKeepSameHeight()throws Exception{
         MayMiImeService service=Robolectric.buildService(MayMiImeService.class).create().get();
         FrameLayout root=(FrameLayout)service.onCreateInputView();
-        LinearLayout panel=(LinearLayout)field(service,"panel");
         tap(find(root,"လက်ရေးထည့်သွင်းမှု"));
         LinearLayout handwriting=(LinearLayout)field(service,"handwritingContainer");
         assertEquals(dp(root,356),((LinearLayout.LayoutParams)handwriting.getLayoutParams()).height);
 
+        tap(find(root,"မြန်မာကီးဘုတ်သို့ ပြန်ရန်"));
         root=(FrameLayout)service.onCreateInputView();
-        panel=(LinearLayout)field(service,"panel");
+        LinearLayout panel=(LinearLayout)field(service,"panel");
         tap(find(root,"Emoji"));
         assertEquals(dp(root,356),((FrameLayout.LayoutParams)panel.getLayoutParams()).height);
     }
