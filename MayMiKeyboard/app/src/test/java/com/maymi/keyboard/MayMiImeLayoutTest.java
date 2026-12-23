@@ -25,7 +25,7 @@ public class MayMiImeLayoutTest {
         verifyConfiguration("w640dp-h360dp-land", 640, 360);
     }
 
-    @Test public void shiftedMyanmarThirdRowUsesReadableAutoSizeAndRequestedWeights() throws Exception {
+    @Test public void shiftedMyanmarThirdRowUsesReadableAutoSizeAndEqualWeights() throws Exception {
         RuntimeEnvironment.setQualifiers("w360dp-h640dp");
         ServiceController<MayMiImeService> controller =
                 Robolectric.buildService(MayMiImeService.class).create();
@@ -40,14 +40,14 @@ public class MayMiImeLayoutTest {
             LinearLayout panel = (LinearLayout) getField(service, "panel");
             LinearLayout row = (LinearLayout) panel.getChildAt(6);
             String[] expected = {"ဍ", "ဏ္ဍ", "ဋ", "၎", "ဩ", "ဪ", "ဦ", "ဧ", "ဤ"};
-            float[] weights = {1.0f, 1.15f, 0.92f, 0.92f, 1.0f, 1.25f, 0.92f, 0.92f, 0.92f};
+            
             assertEquals(9.0f, row.getWeightSum(), 0.001f);
             assertEquals(expected.length, row.getChildCount());
             for (int i = 0; i < expected.length; i++) {
                 android.widget.TextView key = (android.widget.TextView) row.getChildAt(i);
                 LinearLayout.LayoutParams params = (LinearLayout.LayoutParams) key.getLayoutParams();
                 assertEquals(expected[i], key.getText().toString());
-                assertEquals("weight for " + expected[i], weights[i], params.weight, 0.001f);
+                assertEquals("equal weight for " + expected[i], 1.0f, params.weight, 0.001f);
                 assertEquals("minimum font size for " + expected[i], Math.round(16 * key.getResources().getDisplayMetrics().density),
                         androidx.core.widget.TextViewCompat.getAutoSizeMinTextSize(key));
                 assertEquals("maximum font size for " + expected[i], Math.round(21 * key.getResources().getDisplayMetrics().density),
