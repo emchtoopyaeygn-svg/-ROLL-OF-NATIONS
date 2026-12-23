@@ -21,11 +21,28 @@ jobs:
         with:
           gradle-version: '8.9'
           cache-disabled: false
-      - name: Run unit tests, compile Java/resources and Android Lint
+      - name: Cache Maven artifacts used by Robolectric
+        uses: actions/cache@v4
+        with:
+          path: ~/.m2/repository
+          key: ${{ runner.os }}-m2-robolectric-${{ hashFiles('MayMiKeyboard/**/*.gradle*') }}
+          restore-keys: |
+            ${{ runner.os }}-m2-robolectric-
+
+      - name: Run unit tests with Maven retry, then compile and lint
         working-directory: MayMiKeyboard
         run: |
-          if ! gradle --no-daemon --max-workers=2 :app:testDebugUnitTest :app:compileDebugJavaWithJavac :app:lintDebug; then
-            cat app/build/intermediates/lint_intermediate_text_report/debug/lintReportDebug/lint-results-debug.txt || true
-            exit 1
-          fi
+          for attempt in 1 2 3; do
+            if gradle --no-daemon --max-workers=2 :app:testDebugUnitTest; then
+              break
+            fi
+            if [ "$attempt" -eq 3 ]; then
+              cat app/build/intermediates/lint_intermediate_text_report/debug/lintReportDebug/lint-results-debug.txt || true
+              echo "Unit tests failed after 3 attempts"
+              exit 1
+            fi
+            echo "Unit tests failed; retrying in 10 seconds (attempt $((attempt + 1))/3)"
+            sleep 10
+          done
+          gradle --no-daemon --max-workers=2 :app:compileDebugJavaWithJavac :app:lintDebug
 # APK assembly and artifact upload are intentionally excluded from this workflow.
