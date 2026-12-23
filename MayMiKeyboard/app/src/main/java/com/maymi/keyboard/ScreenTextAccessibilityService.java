@@ -16,6 +16,8 @@ import android.os.Looper;
 import android.provider.Settings;
 import android.text.TextUtils;
 import android.view.Display;
+import android.view.MotionEvent;
+import android.widget.Toast;
 import android.view.Gravity;
 import android.graphics.PixelFormat;
 import android.view.View;
@@ -69,9 +71,16 @@ public final class ScreenTextAccessibilityService extends AccessibilityService {
     private final Set<String> seenLines = new LinkedHashSet<>();
     private WindowManager windowManager;
     private OfflineDictionaryDb dictionaryDb;
-    private LinearLayout controlBar;
-    private TextView stateButton;
+    private TextView gameBubble;
+    private WindowManager.LayoutParams bubbleParams;
+    private LinearLayout resultCard;
     private TextView translationBubble;
+    private WindowManager.LayoutParams resultParams;
+    private float touchDownRawX;
+    private float touchDownRawY;
+    private int touchDownWindowX;
+    private int touchDownWindowY;
+    private boolean bubbleDragged;
     private boolean overlayShown;
     private boolean autoTranslateEnabled;
     private boolean captureInFlight;
@@ -93,7 +102,8 @@ public final class ScreenTextAccessibilityService extends AccessibilityService {
 
     public static boolean startGameOverlay() {
         ScreenTextAccessibilityService service = activeService.get();
-        return service != null && service.enableGameTranslator();
+        if (service == null) return false;
+        return service.enableGameTranslator();
     }
 
     public static void stopGameOverlay() {
@@ -102,97 +112,171 @@ public final class ScreenTextAccessibilityService extends AccessibilityService {
     }
 
     private boolean enableGameTranslator() {
+        if (!GameTranslatorSetup.hasOverlayPermission(this)) return false;
         if (!showOverlay()) return false;
         autoTranslateEnabled = true;
-        updateStateButton();
-        scheduleNextScan(250L);
         return true;
     }
 
     private void disableGameTranslator(boolean remove) {
         autoTranslateEnabled = false;
-        main.removeCallbacksAndMessages(null);
+        main.removeCallbacks(hideTranslation);
         if (remove) removeOverlay();
     }
 
     private boolean showOverlay() {
         if (overlayShown) return true;
-        if (windowManager == null) return false;
-        LinearLayout bar = new LinearLayout(this);
-        bar.setOrientation(LinearLayout.HORIZONTAL);
-        bar.setGravity(Gravity.CENTER_VERTICAL);
-        bar.setPadding(dp(5), dp(3), dp(5), dp(3));
-        GradientDrawable barBg = rounded(Color.argb(218, 25, 28, 37), dp(20), Color.argb(170, 130, 140, 175));
-        bar.setBackground(barBg);
+        if (windowManager == null || !GameTranslatorSetup.hasOverlayPermission(this)) return false;
 
-        stateButton = new TextView(this);
-        stateButton.setTextColor(Color.WHITE);
-        stateButton.setTextSize(12);
-        stateButton.setTypeface(null, Typeface.BOLD);
-        stateButton.setGravity(Gravity.CENTER);
-        stateButton.setPadding(dp(11), 0, dp(11), 0);
-        stateButton.setOnClickListener(v -> {
-            autoTranslateEnabled = !autoTranslateEnabled;
-            updateStateButton();
-            if (autoTranslateEnabled) scheduleNextScan(200L);
-            else main.removeCallbacks(pollRunnable);
-        });
-        bar.addView(stateButton, new LinearLayout.LayoutParams(-2, dp(38)));
-
-        TextView close = new TextView(this);
-        close.setText("×");
-        close.setTextColor(Color.WHITE);
-        close.setTextSize(21);
-        close.setGravity(Gravity.CENTER);
-        LinearLayout.LayoutParams closeParams = new LinearLayout.LayoutParams(dp(36), dp(38));
-        bar.addView(close, closeParams);
-        close.setOnClickListener(v -> disableGameTranslator(true));
-
-        WindowManager.LayoutParams controls = new WindowManager.LayoutParams(
-                WindowManager.LayoutParams.WRAP_CONTENT, WindowManager.LayoutParams.WRAP_CONTENT,
-                WindowManager.LayoutParams.TYPE_ACCESSIBILITY_OVERLAY,
-                WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE | WindowManager.LayoutParams.FLAG_NOT_TOUCH_MODAL
+        TextView bubble = new TextView(this);
+        bubble.setText("文");
+        bubble.setTextColor(Color.WHITE);
+        bubble.setTextSize(18);
+        bubble.setTypeface(null, Typeface.BOLD);
+        bubble.setGravity(Gravity.CENTER);
+        bubble.setAlpha(0.85f);
+        bubble.setBackground(rounded(Color.rgb(67, 75, 112), dp(19), Color.argb(220, 205, 210, 255)));
+        bubble.setContentDescription("MayMi Game Translator");
+        bubbleParams = new WindowManager.LayoutParams(
+                dp(38), dp(38),
+                Build.VERSION.SDK_INT >= 26
+                        ? WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY
+                        : WindowManager.LayoutParams.TYPE_PHONE,
+                WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE
+                        | WindowManager.LayoutParams.FLAG_NOT_TOUCH_MODAL
                         | WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN,
                 PixelFormat.TRANSLUCENT);
-        controls.gravity = Gravity.TOP | Gravity.END;
-        controls.x = dp(8);
-        controls.y = dp(72);
+        bubbleParams.gravity = Gravity.TOP | Gravity.RIGHT;
+        bubbleParams.x = dp(8);
+        bubbleParams.y = dp(82);
+        bubble.setOnTouchListener((view, event) -> handleBubbleTouch(event));
 
-        TextView result = new TextView(this);
-        result.setTextColor(Color.WHITE);
-        result.setTextSize(14);
-        result.setTypeface(null, Typeface.BOLD);
-        result.setGravity(Gravity.CENTER);
-        result.setPadding(dp(12), dp(8), dp(12), dp(8));
-        result.setMaxWidth(dp(310));
-        result.setBackground(rounded(Color.argb(225, 28, 31, 42), dp(12), Color.argb(180, 160, 170, 210)));
-        result.setVisibility(View.GONE);
-        result.setOnClickListener(v -> result.setVisibility(View.GONE));
-        WindowManager.LayoutParams resultParams = new WindowManager.LayoutParams(
+        LinearLayout card = new LinearLayout(this);
+        card.setOrientation(LinearLayout.HORIZONTAL);
+        card.setGravity(Gravity.CENTER_VERTICAL);
+        card.setPadding(dp(10), dp(8), dp(6), dp(8));
+        card.setBackground(rounded(Color.argb(232, 25, 28, 38), dp(13),
+                Color.argb(190, 160, 170, 210)));
+        card.setVisibility(View.GONE);
+
+        TextView resultText = new TextView(this);
+        resultText.setTextColor(Color.WHITE);
+        resultText.setTextSize(14);
+        resultText.setTypeface(null, Typeface.BOLD);
+        resultText.setMaxWidth(dp(240));
+        resultText.setPadding(0, 0, dp(5), 0);
+        card.addView(resultText, new LinearLayout.LayoutParams(0, -2, 1f));
+
+        TextView close = new TextView(this);
+        close.setText("✕");
+        close.setTextColor(Color.rgb(220, 224, 240));
+        close.setTextSize(17);
+        close.setGravity(Gravity.CENTER);
+        card.addView(close, new LinearLayout.LayoutParams(dp(30), dp(34)));
+        close.setOnClickListener(v -> hideTranslation.run());
+
+        resultParams = new WindowManager.LayoutParams(
                 WindowManager.LayoutParams.WRAP_CONTENT, WindowManager.LayoutParams.WRAP_CONTENT,
-                WindowManager.LayoutParams.TYPE_ACCESSIBILITY_OVERLAY,
-                WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE | WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE
-                        | WindowManager.LayoutParams.FLAG_NOT_TOUCH_MODAL | WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN,
+                Build.VERSION.SDK_INT >= 26
+                        ? WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY
+                        : WindowManager.LayoutParams.TYPE_PHONE,
+                WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE
+                        | WindowManager.LayoutParams.FLAG_NOT_TOUCH_MODAL
+                        | WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN,
                 PixelFormat.TRANSLUCENT);
         resultParams.gravity = Gravity.TOP | Gravity.CENTER_HORIZONTAL;
-        resultParams.y = dp(72);
+        resultParams.y = dp(64);
 
         try {
-            windowManager.addView(bar, controls);
-            windowManager.addView(result, resultParams);
-            controlBar = bar;
-            translationBubble = result;
+            windowManager.addView(bubble, bubbleParams);
+            windowManager.addView(card, resultParams);
+            gameBubble = bubble;
+            resultCard = card;
+            translationBubble = resultText;
             overlayShown = true;
-            updateStateButton();
             return true;
         } catch (Exception ignored) {
-            try { windowManager.removeView(bar); } catch (Exception ignoredAgain) {}
-            try { windowManager.removeView(result); } catch (Exception ignoredAgain) {}
-            controlBar = null;
+            try { windowManager.removeView(bubble); } catch (Exception ignoredAgain) {}
+            try { windowManager.removeView(card); } catch (Exception ignoredAgain) {}
+            gameBubble = null;
+            resultCard = null;
             translationBubble = null;
+            bubbleParams = null;
+            resultParams = null;
             overlayShown = false;
             return false;
         }
+    }
+
+    private boolean handleBubbleTouch(MotionEvent event) {
+        if (bubbleParams == null || gameBubble == null) return false;
+        switch (event.getAction()) {
+            case MotionEvent.ACTION_DOWN:
+                touchDownRawX = event.getRawX();
+                touchDownRawY = event.getRawY();
+                touchDownWindowX = bubbleParams.x;
+                touchDownWindowY = bubbleParams.y;
+                bubbleDragged = false;
+                return true;
+            case MotionEvent.ACTION_MOVE:
+                float dx = event.getRawX() - touchDownRawX;
+                float dy = event.getRawY() - touchDownRawY;
+                if (Math.abs(dx) > dp(5) || Math.abs(dy) > dp(5)) bubbleDragged = true;
+                if (bubbleDragged) {
+                    bubbleParams.gravity = Gravity.TOP | Gravity.LEFT;
+                    bubbleParams.x = Math.max(0, touchDownWindowX + Math.round(dx));
+                    bubbleParams.y = Math.max(dp(64), touchDownWindowY + Math.round(dy));
+                    try { windowManager.updateViewLayout(gameBubble, bubbleParams); } catch (Exception ignored) {}
+                }
+                return true;
+            case MotionEvent.ACTION_UP:
+                if (bubbleDragged) {
+                    snapBubbleToNearestEdge(event.getRawX(), event.getRawY());
+                } else {
+                    if (!isMlbbForeground()) {
+                        Toast.makeText(this, "MLBB ဂိမ်းထဲမှာ Bubble ကိုနှိပ်ပါ။", Toast.LENGTH_SHORT).show();
+                    } else {
+                        gameBubble.setVisibility(View.INVISIBLE);
+                        main.postDelayed(() -> {
+                            captureGameWindow();
+                            if (gameBubble != null) gameBubble.setVisibility(View.VISIBLE);
+                        }, 100L);
+                    }
+                }
+                return true;
+            case MotionEvent.ACTION_CANCEL:
+                snapBubbleToNearestEdge(event.getRawX(), event.getRawY());
+                return true;
+            default:
+                return true;
+        }
+    }
+
+    private void snapBubbleToNearestEdge(float rawX, float rawY) {
+        if (bubbleParams == null || gameBubble == null) return;
+        int screenWidth = getResources().getDisplayMetrics().widthPixels;
+        int screenHeight = getResources().getDisplayMetrics().heightPixels;
+        boolean left = rawX < screenWidth / 2f;
+        bubbleParams.gravity = Gravity.TOP | (left ? Gravity.LEFT : Gravity.RIGHT);
+        bubbleParams.x = dp(8);
+        int minY = dp(72);
+        int maxY = screenHeight - dp(180) - dp(38);
+        if (maxY < minY) maxY = Math.max(0, (screenHeight - dp(38)) / 2);
+        bubbleParams.y = Math.max(minY, Math.min(maxY, Math.round(rawY - dp(19))));
+        try { windowManager.updateViewLayout(gameBubble, bubbleParams); } catch (Exception ignored) {}
+    }
+
+    private void removeOverlay() {
+        if (windowManager != null) {
+            if (gameBubble != null) try { windowManager.removeView(gameBubble); } catch (Exception ignored) {}
+            if (resultCard != null) try { windowManager.removeView(resultCard); } catch (Exception ignored) {}
+        }
+        gameBubble = null;
+        resultCard = null;
+        translationBubble = null;
+        bubbleParams = null;
+        resultParams = null;
+        overlayShown = false;
     }
 
     private GradientDrawable rounded(int color, float radius, int stroke) {
@@ -207,20 +291,7 @@ public final class ScreenTextAccessibilityService extends AccessibilityService {
         return Math.round(value * getResources().getDisplayMetrics().density);
     }
 
-    private void updateStateButton() {
-        if (stateButton != null) stateButton.setText(autoTranslateEnabled ? "ON" : "OFF");
-    }
 
-    private void removeOverlay() {
-        if (windowManager != null) {
-            if (controlBar != null) try { windowManager.removeView(controlBar); } catch (Exception ignored) {}
-            if (translationBubble != null) try { windowManager.removeView(translationBubble); } catch (Exception ignored) {}
-        }
-        controlBar = null;
-        stateButton = null;
-        translationBubble = null;
-        overlayShown = false;
-    }
 
     private void scheduleNextScan(long delay) {
         if (!autoTranslateEnabled) return;
@@ -262,21 +333,7 @@ public final class ScreenTextAccessibilityService extends AccessibilityService {
     }
 
     @Override public void onAccessibilityEvent(AccessibilityEvent event) {
-        if (event == null || event.getPackageName() == null || !autoTranslateEnabled
-                || !MLBB_PACKAGE.contentEquals(event.getPackageName())) return;
-
-        // Prefer real accessibility text when the game exposes chat as text.
-        // Canvas-rendered chat is still handled by the slower screenshot/OCR fallback.
-        int type = event.getEventType();
-        if (type != AccessibilityEvent.TYPE_VIEW_TEXT_CHANGED
-                && type != AccessibilityEvent.TYPE_WINDOW_CONTENT_CHANGED
-                && type != AccessibilityEvent.TYPE_VIEW_TEXT_SELECTION_CHANGED) return;
-
-        CharSequence description = event.getContentDescription();
-        if (description != null) acceptAccessibilityLine(description);
-        for (CharSequence item : event.getText()) {
-            acceptAccessibilityLine(item);
-        }
+        // Screen capture and translation are user-triggered only by tapping the floating bubble.
     }
 
     private void acceptAccessibilityLine(CharSequence raw) {
@@ -296,7 +353,7 @@ public final class ScreenTextAccessibilityService extends AccessibilityService {
     @Override public void onInterrupt() {}
 
     private void captureGameWindow() {
-        if (Build.VERSION.SDK_INT < 30 || captureInFlight) return;
+        if (Build.VERSION.SDK_INT < 30 || captureInFlight || !isMlbbForeground()) return;
         captureInFlight = true;
         lastCaptureAt = System.currentTimeMillis();
         TakeScreenshotCallback callback = new TakeScreenshotCallback() {
@@ -444,20 +501,22 @@ public final class ScreenTextAccessibilityService extends AccessibilityService {
     }
 
     private void showTranslation(String text) {
-        if (translationBubble == null || text == null || text.trim().isEmpty()) return;
+        if (translationBubble == null || resultCard == null || text == null || text.trim().isEmpty()) return;
         translationBubble.setText(text);
-        translationBubble.setVisibility(View.VISIBLE);
+        resultCard.setVisibility(View.VISIBLE);
         main.removeCallbacks(hideTranslation);
-        main.postDelayed(hideTranslation, RESULT_VISIBLE_MS);
+        main.postDelayed(hideTranslation, 6000L);
     }
 
     private final Runnable hideTranslation = () -> {
-        if (translationBubble != null) translationBubble.setVisibility(View.GONE);
+        if (resultCard != null) resultCard.setVisibility(View.GONE);
     };
 
     @Override public void onServiceConnected() {
         super.onServiceConnected();
-        // Keep the screenshot capability and flags declared in the XML metadata.
+        if (GameTranslatorSetup.isEnabled(this) && GameTranslatorSetup.hasOverlayPermission(this)) {
+            enableGameTranslator();
+        }
     }
 
     @Override public void onDestroy() {
