@@ -2011,12 +2011,35 @@ public class MayMiImeService extends InputMethodService {
         if(candidates==null)return;
         final int requestId=dictionaryRequestSequence.incrementAndGet();
         final LanguageMode mode=currentLanguageMode();
+        final String prefix=typedBuffer;
         candidates.removeAllViews();
         if(!suggestionsEnabled||privateInputField)return;
-        if(mode==LanguageMode.ENGLISH)return; // English dictionary is intentionally empty until an English corpus is installed.
 
-        List<String> found=new ArrayList<>();
-        if(typedBuffer.isEmpty()){
+        DictionarySuggestionRouter.Sources sources=new DictionarySuggestionRouter.Sources(){
+            public List<String> myanmarWords(String value){
+                List<String> out=new ArrayList<>();addPrefixMatches(myanmarWords,myanmarLoaded,value,out,3);return out;
+            }
+            public List<String> myanmarSpellcheck(String value){
+                List<String> out=new ArrayList<>();
+                if(myanmarSpellChecker!=null){String exact=myanmarSpellChecker.correct(value);if(exact!=null)out.add(exact);}
+                return out;
+            }
+            public List<String> englishWords(String value){
+                // No packaged English corpus yet: intentionally return no suggestions.
+                return new ArrayList<>();
+            }
+            public List<String> myanglishDictionary(String value){
+                return myanglishDictionary==null?new ArrayList<>():myanglishDictionary.suggestions(value,3);
+            }
+            public List<String> myanglishPhonetic(String value){
+                return MyanglishDictionary.transliterationCandidates(value);
+            }
+            public List<String> paliWordsAndPhrases(String value){
+                List<String> out=new ArrayList<>();addPrefixMatches(paliWords,paliLoaded,value,out,3);return out;
+            }
+        };
+
+        if(prefix.isEmpty()){
             if(mode==LanguageMode.PALI){
                 InputConnection ic=getCurrentInputConnection();
                 CharSequence before=ic==null?null:ic.getTextBeforeCursor(256,0);
@@ -2029,34 +2052,20 @@ public class MayMiImeService extends InputMethodService {
             return;
         }
 
-        if(mode==LanguageMode.MYANGLISH){
-            List<String> phonetic=myanglishDictionary==null?new ArrayList<>():myanglishDictionary.suggestions(typedBuffer,3);
-            if(phonetic.isEmpty())phonetic.addAll(MyanglishDictionary.transliterationCandidates(typedBuffer));
-            if(!phonetic.isEmpty())renderCandidateWords(phonetic);
-            requestMyanglishAssetSuggestions(typedBuffer,phonetic,requestId);
-            return;
+        List<String> found=DictionarySuggestionRouter.query(mode,prefix,sources,3);
+        if(mode==LanguageMode.MYANMAR){
+            for(String word:WORDS){
+                if(found.size()>=3)break;
+                if(!word.equals(prefix)&&word.startsWith(prefix)&&!found.contains(word))found.add(word);
+            }
+            requestMyanmarDictionarySuggestions(prefix,found,requestId);
+        }else if(mode==LanguageMode.MYANGLISH){
+            requestMyanglishAssetSuggestions(prefix,found,requestId);
+        }else if(mode==LanguageMode.PALI){
+            requestPaliPrefixSuggestions(prefix,found,requestId);
         }
-
-        if(mode==LanguageMode.PALI){
-            List<String> pali=new ArrayList<>();
-            addPrefixMatches(paliWords,paliLoaded,typedBuffer,pali,3);
-            if(pali.isEmpty()&&typedBuffer.length()>=1)pali.add(typedBuffer);
-            renderCandidateWords(pali);
-            requestPaliPrefixSuggestions(typedBuffer,pali,requestId);
-            return;
-        }
-
-        // MYANMAR mode: Burmese lexicon and Myanmar spellcheck only.
-        String correction=myanmarSpellChecker==null?null:myanmarSpellChecker.correct(typedBuffer);
-        if(correction!=null)foundAddIfAbsent(found,correction);
-        addPrefixMatches(myanmarWords,myanmarLoaded,typedBuffer,found,3);
-        for(String word:WORDS){
-            if(found.size()>=3)break;
-            if(!word.equals(typedBuffer)&&word.startsWith(typedBuffer)&&!found.contains(word))found.add(word);
-        }
-        if(found.isEmpty())found.add(typedBuffer);
-        renderCandidateWords(found);
-        requestMyanmarDictionarySuggestions(typedBuffer,found,requestId);
+        if(found.isEmpty()&&mode!=LanguageMode.ENGLISH)found.add(prefix);
+        if(!found.isEmpty())renderCandidateWords(found);
     }
 
     private void foundAddIfAbsent(List<String> values,String value){if(value!=null&&!values.contains(value))values.add(value);}
