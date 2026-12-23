@@ -25,6 +25,9 @@ import android.graphics.Color;
 import android.graphics.Typeface;
 import android.graphics.drawable.GradientDrawable;
 import android.view.View;
+import android.view.accessibility.AccessibilityManager;
+import android.accessibilityservice.AccessibilityServiceInfo;
+import android.content.ComponentName;
 
 public class MainActivity extends Activity {
     private static final String PREFS = "maymi_keyboard_settings";
@@ -34,6 +37,7 @@ public class MainActivity extends Activity {
     private EditText unlockCodeInput;
     private LinearLayout premiumCard;
     private TextView keyboardSetupStatus;
+    private Button enableKeyboardButton, selectKeyboardButton, overlayPermissionButton, accessibilityPermissionButton;
     private TextView premiumStatus;
     private static final String PREMIUM_CODE="PeaceOverEverything25101997";
     private boolean liquidSettingsTheme=false;
@@ -78,10 +82,12 @@ public class MainActivity extends Activity {
         TextView setupHeading=sectionTitle(ui(R.string.section_getting_started));
         root.addView(setupHeading);
         LinearLayout setup=card(root);
-        Button enable=makeButton(ui(R.string.enable_keyboard));
+        enableKeyboardButton=makeButton(ui(R.string.enable_keyboard));
+        Button enable=enableKeyboardButton;
         enable.setOnClickListener(v->startActivity(new Intent(Settings.ACTION_INPUT_METHOD_SETTINGS)));
         setup.addView(enable,match());
-        Button choose=makeButton(ui(R.string.select_keyboard));
+        selectKeyboardButton=makeButton(ui(R.string.select_keyboard));
+        Button choose=selectKeyboardButton;
         choose.setOnClickListener(v->((InputMethodManager)getSystemService(Context.INPUT_METHOD_SERVICE)).showInputMethodPicker());
         LinearLayout.LayoutParams chooseParams=match();chooseParams.topMargin=dp(7);setup.addView(choose,chooseParams);
         keyboardSetupStatus=label("",12,Color.rgb(160,210,180),true);
@@ -154,9 +160,11 @@ public class MainActivity extends Activity {
             }
         });
         gameToggleRow.addView(gameToggle);gameCard.addView(gameToggleRow,new LinearLayout.LayoutParams(-1,dp(62)));
-        Button overlayPermission=makeButton(ui(R.string.overlay_permission));
+        overlayPermissionButton=makeButton(ui(R.string.overlay_permission));
+        Button overlayPermission=overlayPermissionButton;
         overlayPermission.setOnClickListener(v->GameTranslatorSetup.requestOverlayPermission(this));gameCard.addView(overlayPermission,match());
-        Button accessibilityPermission=makeButton(ui(R.string.accessibility_permission));
+        accessibilityPermissionButton=makeButton(ui(R.string.accessibility_permission));
+        Button accessibilityPermission=accessibilityPermissionButton;
         accessibilityPermission.setOnClickListener(v->GameTranslatorSetup.openAccessibilitySettings(this));
         LinearLayout.LayoutParams ap=match();ap.topMargin=dp(7);gameCard.addView(accessibilityPermission,ap);
         TextView restrictedTip=label(ui(R.string.restricted_settings_tip),12,Color.rgb(155,162,178),false);
@@ -246,16 +254,41 @@ public class MainActivity extends Activity {
         });
     }
 
-    private void updateKeyboardSetupStatus(TextView status){
+    private boolean isKeyboardEnabled(){
         InputMethodManager imm=(InputMethodManager)getSystemService(INPUT_METHOD_SERVICE);
         String own=getPackageName()+"/"+MayMiImeService.class.getName();
-        boolean enabled=false,selected=false;
-        if(imm!=null){
-            List<android.view.inputmethod.InputMethodInfo> list=imm.getEnabledInputMethodList();
-            for(android.view.inputmethod.InputMethodInfo info:list)if(own.equals(info.getId()))enabled=true;
-            String current=Settings.Secure.getString(getContentResolver(),Settings.Secure.DEFAULT_INPUT_METHOD);
-            selected=own.equals(current);
-        }
+        if(imm==null)return false;
+        for(android.view.inputmethod.InputMethodInfo info:imm.getEnabledInputMethodList())
+            if(own.equals(info.getId()))return true;
+        return false;
+    }
+
+    private boolean isKeyboardSelected(){
+        String own=getPackageName()+"/"+MayMiImeService.class.getName();
+        String current=Settings.Secure.getString(getContentResolver(),Settings.Secure.DEFAULT_INPUT_METHOD);
+        return own.equals(current);
+    }
+
+    private boolean isScreenAccessibilityEnabled(){
+        AccessibilityManager manager=(AccessibilityManager)getSystemService(ACCESSIBILITY_SERVICE);
+        if(manager==null)return false;
+        String expected=new ComponentName(this,ScreenTextAccessibilityService.class).flattenToString();
+        for(AccessibilityServiceInfo info:manager.getEnabledAccessibilityServiceList(AccessibilityServiceInfo.FEEDBACK_ALL_MASK))
+            if(expected.equalsIgnoreCase(info.getId()))return true;
+        return false;
+    }
+
+    private void updateSetupButtonStates(){
+        int density=Math.round(getResources().getDisplayMetrics().density);
+        SetupStatusBadge.apply(enableKeyboardButton,isKeyboardEnabled(),density);
+        SetupStatusBadge.apply(selectKeyboardButton,isKeyboardSelected(),density);
+        SetupStatusBadge.apply(overlayPermissionButton,android.os.Build.VERSION.SDK_INT<23||Settings.canDrawOverlays(this),density);
+        SetupStatusBadge.apply(accessibilityPermissionButton,isScreenAccessibilityEnabled(),density);
+        updateSetupButtonStates();
+    }
+
+    private void updateKeyboardSetupStatus(TextView status){
+        boolean enabled=isKeyboardEnabled(),selected=isKeyboardSelected();
         status.setText((enabled?ui(R.string.status_enabled):ui(R.string.status_not_enabled))+"     "+(selected?ui(R.string.status_selected):ui(R.string.status_not_selected)));
         status.setTextColor(enabled&&selected?Color.rgb(145,225,180):Color.rgb(185,185,195));
     }
