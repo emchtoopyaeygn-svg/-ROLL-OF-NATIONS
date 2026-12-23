@@ -393,6 +393,7 @@ public class MayMiImeService extends InputMethodService {
         panel=new LinearLayout(this); panel.setOrientation(LinearLayout.VERTICAL);
         panel.setPadding(dp(4),keyDp(4),dp(4),keyDp(5)); panel.setBackgroundColor(bg);
         rebuild();
+        initializePreviewPopup();
         keyboardRoot=new FrameLayout(this);
         keyboardRoot.setBackgroundColor(bg);
         int screenWidthDp=getResources().getConfiguration().screenWidthDp;
@@ -1219,6 +1220,7 @@ public class MayMiImeService extends InputMethodService {
         v.setOnTouchListener((view,event)->{
             if(event.getAction()==MotionEvent.ACTION_DOWN){
                 if(vibrationEnabled)view.performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP);
+                if(!function)playKeySound(AudioManager.FX_KEYPRESS_STANDARD);
                 view.setScaleX(.96f);view.setScaleY(.96f);if(popupEnabled)showPreview(view,label);
             }else if(event.getAction()==MotionEvent.ACTION_UP||event.getAction()==MotionEvent.ACTION_CANCEL){
                 view.setScaleX(1f);view.setScaleY(1f);
@@ -1247,22 +1249,26 @@ public class MayMiImeService extends InputMethodService {
         if(previewPopup!=null){try{previewPopup.dismiss();}catch(Exception ignored){}}
         if(alternatePopup!=null){try{alternatePopup.dismiss();}catch(Exception ignored){}alternatePopup=null;}
     }
+    private void initializePreviewPopup(){
+        if(previewPopup!=null)return;
+        TextView bubble=new TextView(this);bubble.setTextSize(27);bubble.setTextColor(Color.rgb(30,31,36));bubble.setGravity(Gravity.CENTER);
+        bubble.setBackground(round(Color.WHITE,dp(12)));previewPopup=new PopupWindow(bubble,dp(58),dp(62),false);
+        previewPopup.setBackgroundDrawable(new ColorDrawable(Color.TRANSPARENT));previewPopup.setElevation(dp(8));
+    }
     private void showPreview(View anchor,String value){
         if(!popupEnabled)return;
         TextView bubble;
-        if(previewPopup==null){bubble=new TextView(this);bubble.setTextSize(27);bubble.setTextColor(Color.rgb(30,31,36));
-            bubble.setGravity(Gravity.CENTER);bubble.setBackground(round(Color.WHITE,dp(12)));
-            previewPopup=new PopupWindow(bubble,dp(58),dp(62),false);
-            previewPopup.setBackgroundDrawable(new ColorDrawable(Color.TRANSPARENT));previewPopup.setElevation(dp(8));
-        }else bubble=(TextView)previewPopup.getContentView();
+        if(previewPopup==null)initializePreviewPopup();
+        bubble=(TextView)previewPopup.getContentView();
         bubble.setText(value);
         int popupWidth=dp(58), popupHeight=dp(62);
         previewPopup.setWidth(popupWidth);previewPopup.setHeight(popupHeight);
         // Anchor the preview to the exact key being pressed. Center it over that
         // key and place it immediately above the key, not at a fixed keyboard position.
         try{
-            previewPopup.showAsDropDown(anchor,(anchor.getWidth()-popupWidth)/2,
-                    -anchor.getHeight()-popupHeight);
+            int offsetX=(anchor.getWidth()-popupWidth)/2,offsetY=-anchor.getHeight()-popupHeight;
+            if(previewPopup.isShowing())previewPopup.update(anchor,offsetX,offsetY,popupWidth,popupHeight);
+            else previewPopup.showAsDropDown(anchor,offsetX,offsetY);
         }catch(Exception ignored){}
     }
     private void hidePreview(){if(previewPopup!=null){try{previewPopup.dismiss();}catch(Exception ignored){}}}
@@ -1747,6 +1753,12 @@ public class MayMiImeService extends InputMethodService {
                     rawCandidates.add(result.getCandidates().get(candidateIndex).getText());
                 }
                 List<String> words=HandwritingCandidates.normalize(rawCandidates,5);
+                if("myanglish".equals(handwritingLanguage)){
+                    List<String> phonetic=new ArrayList<>();
+                    for(String latin:words)for(String candidate:MyanglishDictionary.transliterationCandidates(latin))
+                        if(candidate!=null&&!candidate.isEmpty()&&!phonetic.contains(candidate))phonetic.add(candidate);
+                    if(!phonetic.isEmpty())words=phonetic;
+                }
                 if("pali".equals(handwritingLanguage) && words.size()>1){
                     Collections.sort(words,(a,b)->Integer.compare(paliCandidateScore(b),paliCandidateScore(a)));
                 }
@@ -2087,7 +2099,6 @@ public class MayMiImeService extends InputMethodService {
                 }
             }
         }
-        playKeySound(" ".equals(value)?AudioManager.FX_KEYPRESS_SPACEBAR:AudioManager.FX_KEYPRESS_STANDARD);
         if(!english&&!myanglishMode&&typedBuffer.endsWith("\u1039")
                 &&(" ".equals(value)||"၊".equals(value)||"။".equals(value)))return;
         if(!english&&!myanglishMode&&autoCorrectEnabled
@@ -2386,7 +2397,10 @@ public class MayMiImeService extends InputMethodService {
             return;
         }
 
-        List<String> found=DictionarySuggestionRouter.query(mode,prefix,sources,3);
+        String cacheKey=mode.name()+":"+prefix;
+        List<String> cached=suggestionL1Cache.get(cacheKey);
+        List<String> found=cached==null?DictionarySuggestionRouter.query(mode,prefix,sources,3):new ArrayList<>(cached);
+        if(cached==null)suggestionL1Cache.put(cacheKey,new ArrayList<>(found));
         if(mode==LanguageMode.MYANMAR){
             for(String word:WORDS){
                 if(found.size()>=3)break;
