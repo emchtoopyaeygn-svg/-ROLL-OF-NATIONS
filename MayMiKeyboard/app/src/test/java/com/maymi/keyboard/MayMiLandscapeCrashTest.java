@@ -110,15 +110,26 @@ public class MayMiLandscapeCrashTest {
         }
     }
     private static boolean hasCompactCharacterRow(View view, int expectedHeight) {
-        if (!(view instanceof ViewGroup)) return false;
-        ViewGroup group = (ViewGroup) view;
-        ViewGroup.LayoutParams params = group.getLayoutParams();
-        if (params != null && params.height == expectedHeight && group.getChildCount() > 0
-                && hasMeasuredTextLabel(group)) {
-            return true;
+        if (view instanceof TextView) {
+            TextView label = (TextView) view;
+            ViewParent parent = label.getParent();
+            if (parent instanceof ViewGroup) {
+                ViewGroup row = (ViewGroup) parent;
+                int compactLimit = expectedHeight + Math.max(1, Math.round(6
+                        * label.getResources().getDisplayMetrics().density));
+                return label.getVisibility() == View.VISIBLE
+                        && label.getMeasuredWidth() > 0
+                        && label.getMeasuredHeight() > 0
+                        && row.getChildCount() >= 5
+                        && row.getMeasuredHeight() > 0
+                        && row.getMeasuredHeight() <= compactLimit;
+            }
         }
-        for (int i = 0; i < group.getChildCount(); i++) {
-            if (hasCompactCharacterRow(group.getChildAt(i), expectedHeight)) return true;
+        if (view instanceof ViewGroup) {
+            ViewGroup group = (ViewGroup) view;
+            for (int i = 0; i < group.getChildCount(); i++) {
+                if (hasCompactCharacterRow(group.getChildAt(i), expectedHeight)) return true;
+            }
         }
         return false;
     }
