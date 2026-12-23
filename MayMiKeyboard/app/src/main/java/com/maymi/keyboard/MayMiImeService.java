@@ -157,6 +157,7 @@ public class MayMiImeService extends InputMethodService {
         "မင်္ဂလာပါ","ကျေးဇူးတင်ပါတယ်","နေကောင်းလား","ဟုတ်ကဲ့","ဟုတ်ပါတယ်","ဗုဒ္ဓ","ဓမ္မ","ပါဠ်ဆင့်"
     };
     private static final String[] WORDS={
+        "အဆင်ပြေလား","အခုပဲ","အရမ်းကောင်းတယ်",
         "မင်္ဂလာပါ","ကျေးဇူး","ကျေးဇူးတင်ပါတယ်","ကျေးဇူးပါ","နေကောင်းလား","နေကောင်းပါတယ်","ဟုတ်ကဲ့","ဟုတ်တယ်","မဟုတ်ဘူး","ဟုတ်ပါတယ်",
         "ကျွန်တော်","ကျွန်မ","ကိုကို","မေမီ","မြန်မာ","မြန်မာစာ","မြန်မာနိုင်ငံ","စာလုံးပေါင်း","သတ်ပုံ","စကားလုံး",
         "ဘုရား","တရား","သံဃာ","သံဃာတော်","ရတနာသုံးပါး","ဗုဒ္ဓ","ဗုဒ္ဓဘာသာ","ဓမ္မ","ပါဠိ","ပါဠ်ဆင့်","ပရိတ်","ပဋ္ဌာန်း",
@@ -473,8 +474,13 @@ public class MayMiImeService extends InputMethodService {
         addTranslatorFunction(top);
         panel.addView(top,new LinearLayout.LayoutParams(-1,keyDp(40)));
 
-        candidates=new LinearLayout(this); candidates.setGravity(Gravity.CENTER_VERTICAL);
-        panel.addView(candidates,new LinearLayout.LayoutParams(-1,keyDp(30))); refreshCandidates();
+        candidates=new LinearLayout(this);
+        candidates.setGravity(Gravity.CENTER_VERTICAL);
+        candidates.setPadding(0,dp(3),0,dp(3));
+        candidates.setClipToPadding(false);
+        candidates.setClipChildren(false);
+        panel.addView(candidates,new LinearLayout.LayoutParams(-1,dp(41)));
+        refreshCandidates();
 
         if(symbols){
             addSymbolNumberRow();
@@ -2019,7 +2025,15 @@ public class MayMiImeService extends InputMethodService {
 
         DictionarySuggestionRouter.Sources sources=new DictionarySuggestionRouter.Sources(){
             public List<String> myanmarWords(String value){
-                List<String> out=new ArrayList<>();addPrefixMatches(myanmarWords,myanmarLoaded,value,out,3);return out;
+                List<String> out=new ArrayList<>();
+                if("အ".equals(value)){
+                    out.add("အဆင်ပြေလား");
+                    out.add("အခုပဲ");
+                    out.add("အရမ်းကောင်းတယ်");
+                }
+                addPrefixMatches(myanmarWords,myanmarLoaded,value,out,3);
+                filterPaliCandidates(out);
+                return out;
             }
             public List<String> myanmarSpellcheck(String value){
                 List<String> out=new ArrayList<>();
@@ -2060,6 +2074,16 @@ public class MayMiImeService extends InputMethodService {
                 if(found.size()>=3)break;
                 if(!word.equals(prefix)&&word.startsWith(prefix)&&!found.contains(word))found.add(word);
             }
+            filterPaliCandidates(found);
+            if("အ".equals(prefix)){
+                found.remove("အဆင်ပြေလား");
+                found.remove("အခုပဲ");
+                found.remove("အရမ်းကောင်းတယ်");
+                found.add(0,"အဆင်ပြေလား");
+                found.add(1,"အခုပဲ");
+                found.add(2,"အရမ်းကောင်းတယ်");
+                while(found.size()>3)found.remove(found.size()-1);
+            }
             requestMyanmarDictionarySuggestions(prefix,found,requestId);
         }else if(mode==LanguageMode.MYANGLISH){
             requestMyanglishAssetSuggestions(prefix,found,requestId);
@@ -2071,6 +2095,25 @@ public class MayMiImeService extends InputMethodService {
     }
 
     private void foundAddIfAbsent(List<String> values,String value){if(value!=null&&!values.contains(value))values.add(value);}
+
+    private boolean isPaliSuggestion(String candidate){
+        if(candidate==null||candidate.isEmpty())return false;
+        String key=OfflineDictionaryDb.normalizeMyanmarLookupKey(candidate);
+        if(key.contains("ပစ္စယော"))return true;
+        synchronized(paliWords){
+            for(String pali:paliWords){
+                if(key.equals(OfflineDictionaryDb.normalizeMyanmarLookupKey(pali)))return true;
+            }
+        }
+        return false;
+    }
+
+    private void filterPaliCandidates(List<String> values){
+        if(values==null)return;
+        for(int i=values.size()-1;i>=0;i--){
+            if(isPaliSuggestion(values.get(i)))values.remove(i);
+        }
+    }
 
     private void requestMyanmarDictionarySuggestions(String prefix,List<String> fallback,int requestId){
         if(currentLanguageMode()!=LanguageMode.MYANMAR||prefix==null||prefix.isEmpty()||dictionaryDb==null)return;
@@ -2100,8 +2143,18 @@ public class MayMiImeService extends InputMethodService {
                         for(String value:assets.spellcheckPrefix(prefix,3))
                             if(!dictionaryWords.contains(value))dictionaryWords.add(value);
                     }
+                    List<String> excludedPali;
+                    synchronized(paliWords){excludedPali=new ArrayList<>(paliWords);}
+                    if("အ".equals(prefix)){
+                        dictionaryWords.remove("အဆင်ပြေလား");
+                        dictionaryWords.remove("အခုပဲ");
+                        dictionaryWords.remove("အရမ်းကောင်းတယ်");
+                        dictionaryWords.add(0,"အဆင်ပြေလား");
+                        dictionaryWords.add(1,"အခုပဲ");
+                        dictionaryWords.add(2,"အရမ်းကောင်းတယ်");
+                    }
                     List<String> merged=MyanmarSuggestionMerger.merge(
-                            prefix,dictionaryWords,fallbackCopy,3);
+                            prefix,dictionaryWords,fallbackCopy,excludedPali,3);
                     if(!merged.isEmpty())renderCandidateWords(merged);
                 });
             });
@@ -2196,10 +2249,11 @@ public class MayMiImeService extends InputMethodService {
             if(orthographyMatch)t.setBackground(round(Color.rgb(65,91,76),dp(7)));
             t.setGravity(Gravity.CENTER);t.setSingleLine(true);t.setEllipsize(android.text.TextUtils.TruncateAt.END);
             t.setPadding(dp(6),0,dp(6),0);
-            int surface=primary?(bg==Color.rgb(209,211,217)?Color.rgb(88,101,164):Color.rgb(68,74,105)):functionBg;
-            t.setBackground(round(surface,dp(8)));
+            t.setBackgroundResource(primary
+                    ?R.drawable.bg_suggestion_key_primary
+                    :R.drawable.bg_suggestion_key);
             LinearLayout.LayoutParams p=new LinearLayout.LayoutParams(0,dp(31),1);
-            p.setMargins(dp(2),keyDp(2),dp(2),keyDp(2));candidates.addView(t,p);
+            p.setMargins(dp(2),dp(2),dp(2),dp(2));candidates.addView(t,p);
             t.setOnClickListener(v->chooseCandidate(word));
         }
     }
