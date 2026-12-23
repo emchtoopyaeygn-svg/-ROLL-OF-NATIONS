@@ -17,7 +17,7 @@ final class MyanmarLexiconNormalizer {
         TreeSet<String> normalizedWords = new TreeSet<>();
         if (words != null) {
             for (String word : words) {
-                String normalized = OfflineDictionaryDb.normalizeMyanmarLookupKey(word);
+                String normalized = MyanmarLookupNormalizer.normalize(word);
                 if (!normalized.isEmpty()) {
                     normalizedWords.add(normalized);
                 }
