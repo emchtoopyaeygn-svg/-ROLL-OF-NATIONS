@@ -1135,7 +1135,7 @@ public class MayMiImeService extends InputMethodService {
         LinearLayout tab=new LinearLayout(this);
         tab.setGravity(Gravity.CENTER);
         tab.setOrientation(LinearLayout.HORIZONTAL);
-        tab.setBackground(round(functionBg,dp(9)));
+        tab.setBackground(toolbarKeyBackground());
         ImageView icon=new ImageView(this);
         icon.setImageResource(android.R.drawable.ic_menu_search);
         icon.setColorFilter(ink);
