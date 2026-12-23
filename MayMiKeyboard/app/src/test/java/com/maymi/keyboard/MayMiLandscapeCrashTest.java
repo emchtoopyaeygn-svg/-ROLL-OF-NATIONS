@@ -47,6 +47,29 @@ public class MayMiLandscapeCrashTest {
             assertNoRecoveryPlaceholder(panel);
             assertTrue("landscape keyboard root must remain visible",
                     root.getVisibility() == View.VISIBLE);
+
+            View candidates = getField(service, "candidates");
+            assertEquals("idle landscape suggestion strip must collapse to 0dp",
+                    0, candidates.getLayoutParams().height);
+            ViewGroup panelGroup = (ViewGroup) panel;
+            float density = service.getResources().getDisplayMetrics().density;
+            boolean foundCharacterRow = false;
+            for (int i = 0; i < panelGroup.getChildCount(); i++) {
+                View child = panelGroup.getChildAt(i);
+                if (!(child instanceof ViewGroup)) continue;
+                ViewGroup row = (ViewGroup) child;
+                if (row.getChildCount() == 0 || !(row.getChildAt(0) instanceof TextView)) continue;
+                ViewGroup.LayoutParams rowParams = row.getLayoutParams();
+                if (rowParams != null && rowParams.height == Math.round(34 * density)) {
+                    TextView firstKey = (TextView) row.getChildAt(0);
+                    assertEquals("landscape key labels use 17sp", 17f,
+                            firstKey.getTextSize() / service.getResources().getDisplayMetrics().scaledDensity,
+                            0.2f);
+                    foundCharacterRow = true;
+                    break;
+                }
+            }
+            assertTrue("a compact 34dp character row must be present", foundCharacterRow);
         } finally {
             controller.destroy();
         }
