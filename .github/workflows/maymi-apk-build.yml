@@ -3,9 +3,6 @@ name: MayMi Keyboard APK Build
 # APK builds are manual only. Source pushes must never create an APK.
 on:
   workflow_dispatch:
-  push:
-    branches:
-      - feature/maymi-screen-translator
 
 permissions:
   contents: read
