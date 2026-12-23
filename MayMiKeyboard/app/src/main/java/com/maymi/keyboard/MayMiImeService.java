@@ -2273,7 +2273,7 @@ public class MayMiImeService extends InputMethodService {
         int action=getCurrentInputEditorInfo()==null?0:getCurrentInputEditorInfo().imeOptions&0xff;
         if(action==android.view.inputmethod.EditorInfo.IME_ACTION_GO||action==android.view.inputmethod.EditorInfo.IME_ACTION_SEARCH||
            action==android.view.inputmethod.EditorInfo.IME_ACTION_SEND||action==android.view.inputmethod.EditorInfo.IME_ACTION_NEXT||
-           action==android.view.inputmethod.EditorInfo.IME_ACTION_DONE){playKeySound(AudioManager.FX_KEYPRESS_RETURN);ic.performEditorAction(action);}
+           action==android.view.inputmethod.EditorInfo.IME_ACTION_DONE){if(myanglishMode)try{ic.finishComposingText();}catch(RuntimeException ignored){}\n            playKeySound(AudioManager.FX_KEYPRESS_RETURN);ic.performEditorAction(action);}
         else typeText("\n");
         typedBuffer="";
         if(myanglishMode)myanglishPhraseBuffer="";
@@ -2645,7 +2645,7 @@ public class MayMiImeService extends InputMethodService {
             final String replacement=labels[i];
             TextView slot=new TextView(this);
             slot.setText(replacement);slot.setTextSize(12);slot.setTypeface(Typeface.DEFAULT,Typeface.BOLD);
-            slot.setTextColor(ink);slot.setGravity(Gravity.CENTER);slot.setSingleLine(true);
+            slot.setTextColor(dark?Color.WHITE:Color.rgb(28,28,30));slot.setGravity(Gravity.CENTER);slot.setSingleLine(true);
             slot.setEllipsize(android.text.TextUtils.TruncateAt.END);
             slot.setPadding(dp(5),0,dp(5),0);
             GradientDrawable surface=new GradientDrawable();
