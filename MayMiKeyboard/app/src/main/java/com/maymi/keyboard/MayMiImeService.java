@@ -424,12 +424,13 @@ public class MayMiImeService extends InputMethodService {
         if(paliMode){buildPaliPanel();return;}
         if(emojiPicker){buildEmojiPanel();return;}
 
-        // One single 40dp function bar: exactly four equal-width controls.
+        // Four evenly weighted feature tabs, with a compact settings shortcut pinned right.
         LinearLayout top=new LinearLayout(this); top.setGravity(Gravity.CENTER_VERTICAL);
         addFunction(top,"ပါဠ်ဆင့်",this::showPaliPanel,1f);
         addHandwritingFunction(top);
         addVoiceFunction(top);
         addTranslatorFunction(top);
+        addSettingsShortcut(top);
         panel.addView(top,new LinearLayout.LayoutParams(-1,keyDp(40)));
 
         candidates=new LinearLayout(this);
@@ -982,6 +983,29 @@ public class MayMiImeService extends InputMethodService {
         p.setMargins(dp(2),dp(1),dp(2),dp(1));
         row.addView(mic,p);
         mic.setOnClickListener(v->startVoiceTyping());
+    }
+    private void addSettingsShortcut(LinearLayout row){
+        ImageView settings=new ImageView(this);
+        settings.setImageResource(R.drawable.ic_settings_24);
+        settings.setColorFilter(liquidGlassTheme?Color.rgb(255,215,0):ink);
+        settings.setScaleType(ImageView.ScaleType.CENTER_INSIDE);
+        settings.setPadding(dp(8),dp(8),dp(8),dp(8));
+        GradientDrawable surface=round(liquidGlassTheme?0x553D526F:functionBg,dp(12));
+        if(liquidGlassTheme)surface.setStroke(dp(1),0x99FFD700);
+        settings.setBackground(surface);
+        settings.setContentDescription("ကီးဘုတ် ဆက်တင်များ ဖွင့်ရန်");
+        LinearLayout.LayoutParams params=new LinearLayout.LayoutParams(dp(36),dp(36));
+        params.setMargins(dp(4),0,dp(1),0);
+        row.addView(settings,params);
+        settings.setOnClickListener(v->{
+            if(vibrationEnabled)v.performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP);
+            playKeySound(AudioManager.FX_KEYPRESS_STANDARD);
+            try{
+                Intent intent=new Intent(this,MainActivity.class);
+                intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK|Intent.FLAG_ACTIVITY_CLEAR_TOP);
+                startActivity(intent);
+            }catch(Exception ignored){}
+        });
     }
     private void addTranslatorFunction(LinearLayout row){
         LinearLayout tab=new LinearLayout(this);
