@@ -1,14 +1,7 @@
 name: MayMi Keyboard APK Build
 
 on:
-  push:
-    paths:
-      - 'MayMiKeyboard/**'
-      - '.github/workflows/maymi-apk-build.yml'
-  pull_request:
-    paths:
-      - 'MayMiKeyboard/**'
-      - '.github/workflows/maymi-apk-build.yml'
+  # APK assembly is deliberately manual and requires the user's explicit approval.
   workflow_dispatch:
 
 permissions:
