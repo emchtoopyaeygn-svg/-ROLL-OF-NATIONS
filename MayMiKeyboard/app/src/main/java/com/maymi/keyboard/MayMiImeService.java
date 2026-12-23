@@ -65,6 +65,9 @@ import com.google.mlkit.vision.digitalink.recognition.Ink;
 public class MayMiImeService extends InputMethodService {
     private static volatile WeakReference<MayMiImeService> activeInstance;
 
+    private static boolean safeCommitText(InputConnection connection,CharSequence text,int cursor){
+        try{return connection!=null&&safeCommitText(connection,text,cursor);}catch(RuntimeException ignored){return false;}
+    }
     public static boolean insertTextIntoCurrentEditor(String text){
         MayMiImeService service=activeInstance==null?null:activeInstance.get();
         if(service==null||text==null)return false;
@@ -74,7 +77,7 @@ public class MayMiImeService extends InputMethodService {
             text=MyanmarSpellChecker.normalizeAndValidate(text);
             if(text.isEmpty())return false;
         }
-        connection.commitText(text,1);
+        safeCommitText(connection,text,1);
         return true;
     }
     private boolean english=false, symbols=false, shift=false, paliMode=false, myanglishMode=false;
@@ -598,7 +601,7 @@ public class MayMiImeService extends InputMethodService {
         if(ic==null)return;
         clearPendingPreposed(ic);
         ic.finishComposingText();
-        ic.commitText(emoji,1);
+        safeCommitText(ic,emoji,1);
         typedBuffer="";
         playKeySound(AudioManager.FX_KEYPRESS_STANDARD);
     }
@@ -1017,8 +1020,8 @@ public class MayMiImeService extends InputMethodService {
         // remain exactly as typed until the user explicitly chooses a suggestion.
         if(selected==null||selected.isEmpty())selected=typedBuffer;
         // commitText replaces the active composing span; it does not append beside it.
-        ic.commitText(selected,1);
-        ic.commitText(" ",1);
+        safeCommitText(ic,selected,1);
+        safeCommitText(ic," ",1);
         typedBuffer="";refreshCandidates();
     }
 
@@ -1515,7 +1518,7 @@ public class MayMiImeService extends InputMethodService {
             handwritingRecognizer=next;handwritingRecognizerClosed=false;
             handwritingRecognizerTag=tag;
             if(previous!=null && previous!=next)previous.close();
-            setHandwritingStatus("လက်ရေးဖတ်ရန် အသင့်ဖြစ်ပါပြီ။");
+            setHandwritingStatus(handwritingReadyText());
             if(handwritingCanvas!=null&&handwritingCanvas.getStrokeCount()>0){
                 recognizeHandwriting();
                 scheduleHandwritingAutoCommit();
@@ -1987,7 +1990,7 @@ public class MayMiImeService extends InputMethodService {
                     committed=MyanmarSpellChecker.normalizeAndValidate(transcript);
                     if(committed.isEmpty())return;
                 }
-                if(ic!=null)ic.commitText(committed,1);
+                if(ic!=null)safeCommitText(ic,committed,1);
                 typedBuffer+=committed;
                 typedBuffer=MyanmarTextBuffer.keepLastCodePoints(typedBuffer,40);
                 stopVoiceTyping();
@@ -2113,13 +2116,13 @@ public class MayMiImeService extends InputMethodService {
                 if(lastSpaceTapTime>0&&now-lastSpaceTapTime<=300){
                     CharSequence before=ic.getTextBeforeCursor(1,0);
                     if(before!=null&&before.length()==1&&before.charAt(0)==' '){
-                        ic.deleteSurroundingText(1,0);ic.commitText(". ",1);
+                        ic.deleteSurroundingText(1,0);safeCommitText(ic,". ",1);
                         lastSpaceTapTime=0;typedBuffer="";shift=true;rebuild();refreshCandidates();return;
                     }
                 }
                 lastSpaceTapTime=now;
             }else if(!value.isEmpty())lastSpaceTapTime=0;
-            ic.commitText(value,1);
+            safeCommitText(ic,value,1);
             typedBuffer="";
             if(" ".equals(value)||"\n".equals(value)||".".equals(value)||"!".equals(value)||"?".equals(value))updateEnglishAutoCaps();
             refreshCandidates();
@@ -2130,7 +2133,7 @@ public class MayMiImeService extends InputMethodService {
                 typedBuffer+=value.toLowerCase(java.util.Locale.ROOT);
                 ic.setComposingText(typedBuffer,1);
             }else{
-                ic.finishComposingText();ic.commitText(value,1);typedBuffer="";
+                ic.finishComposingText();safeCommitText(ic,value,1);typedBuffer="";
             }
             refreshCandidates();return;
         }
@@ -2141,16 +2144,16 @@ public class MayMiImeService extends InputMethodService {
             if(!typedBuffer.isEmpty()
                     &&MyanmarCandidateReplacement.matchesTypedSuffix(before,typedBuffer)){
                 deleteBeforeCodePoints(ic,typedBuffer.codePointCount(0,typedBuffer.length()));
-                ic.commitText(combined,1);
+                safeCommitText(ic,combined,1);
                 typedBuffer=combined;
             }else{
                 String safe=MyanmarSpellChecker.normalizeAndValidate(value);
                 if(safe.isEmpty())return;
-                ic.commitText(safe,1);
+                safeCommitText(ic,safe,1);
                 typedBuffer=safe;
             }
         }else{
-            ic.commitText(value,1);
+            safeCommitText(ic,value,1);
             if(value.equals(" ")||value.equals("\n")||value.equals("၊")||value.equals("။"))typedBuffer="";
             else typedBuffer+=value;
         }
@@ -2167,7 +2170,7 @@ public class MayMiImeService extends InputMethodService {
         CharSequence before=ic.getTextBeforeCursor(128,0);
         if(!MyanmarCandidateReplacement.matchesTypedSuffix(before,typedBuffer))return;
         deleteBeforeCodePoints(ic,typedBuffer.codePointCount(0,typedBuffer.length()));
-        ic.commitText(corrected,1);
+        safeCommitText(ic,corrected,1);
         typedBuffer=corrected;
         lastAutoCorrectOriginal=original;
         lastAutoCorrectCorrected=corrected;
@@ -2187,7 +2190,7 @@ public class MayMiImeService extends InputMethodService {
             CharSequence beforeCorrection=ic.getTextBeforeCursor(160,0);
             if(MyanmarCandidateReplacement.matchesTypedSuffix(beforeCorrection,suffix)){
                 deleteBeforeCodePoints(ic,suffix.codePointCount(0,suffix.length()));
-                ic.commitText(lastAutoCorrectOriginal+lastAutoCorrectTerminator,1);
+                safeCommitText(ic,lastAutoCorrectOriginal+lastAutoCorrectTerminator,1);
                 typedBuffer=lastAutoCorrectOriginal;
                 lastAutoCorrectOriginal="";lastAutoCorrectCorrected="";lastAutoCorrectTerminator="";
                 refreshCandidates();return;
@@ -2240,7 +2243,7 @@ public class MayMiImeService extends InputMethodService {
             word=MyanmarSpellChecker.normalizeAndValidate(word);
             if(word.isEmpty())return;
         }
-        if(myanglishMode){ic.commitText(word,1);typedBuffer="";refreshCandidates();return;}
+        if(myanglishMode){safeCommitText(ic,word,1);typedBuffer="";refreshCandidates();return;}
         if(!typedBuffer.isEmpty()){
             CharSequence before=ic.getTextBeforeCursor(96,0);
             if(!MyanmarCandidateReplacement.matchesTypedSuffix(before,typedBuffer)){
@@ -2252,7 +2255,7 @@ public class MayMiImeService extends InputMethodService {
             int count=typedBuffer.codePointCount(0,typedBuffer.length());
             deleteBeforeCodePoints(ic,count);
         }
-        ic.commitText(word,1);typedBuffer="";refreshCandidates();
+        safeCommitText(ic,word,1);typedBuffer="";refreshCandidates();
     }
     private void loadPaliDictionaryAsync(){
         synchronized(this){
