@@ -70,6 +70,8 @@ public class MayMiImeService extends InputMethodService {
         return true;
     }
     private boolean english=false, symbols=false, shift=false, paliMode=false, myanglishMode=false;
+    private boolean englishCapsLock=false;
+    private long lastEnglishShiftTap=0;
     private MyanglishDictionary myanglishDictionary;
     private MyanmarSpellChecker myanmarSpellChecker;
     private boolean autoCorrectEnabled=true;
@@ -404,10 +406,13 @@ public class MayMiImeService extends InputMethodService {
         panel.addView(candidates,new LinearLayout.LayoutParams(-1,keyDp(30))); refreshCandidates();
 
         if(symbols){
-            String[][] rows=SYM;
-            for(int i=0;i<rows.length;i++)addKeyRow(rows[i],i,rows.length);
+            addKeyRow(SYM[0],0,SYM.length);
+            addKeyRow(SYM[1],1,SYM.length);
+            addSymbolsActionRow(SYM[2]);
         }else if(english){
-            for(int i=0;i<EN.length;i++)addKeyRow(EN[i],i,EN.length);
+            addKeyRow(EN[0],0,EN.length);
+            addKeyRow(EN[1],1,EN.length);
+            addEnglishActionRow(EN[2]);
         }else if(shift){
             addMyanmarShiftNumberRow();
             addMyanmarFullRow(MM_SHIFT[1]);
@@ -422,11 +427,16 @@ public class MayMiImeService extends InputMethodService {
 
         // Gboard-like six-control navigation row with the requested proportions.
         LinearLayout bottom=new LinearLayout(this); bottom.setGravity(Gravity.CENTER);
-        addBottom(bottom,"?၁၂၃",1.4f,()->{symbols=!symbols;shift=false;rebuild();});
+        String symbolLabel=english?"123":"?၁၂၃";
+        String spaceLabel=myanglishMode?"Myanglish":(english?"English":"မြန်မာ");
+        String punctuation=english?".":"၊";
+        addBottom(bottom,symbolLabel,1.4f,()->{symbols=!symbols;shift=false;rebuild();});
         addBottomIcon(bottom,R.drawable.ic_keyboard_emoji,"Emoji",1.1f,()->finishWith("😊"));
         addBottomIcon(bottom,R.drawable.ic_keyboard_globe,"ဘာသာစကားပြောင်းရန်",1.1f,this::cycleInputMode);
-        addBottom(bottom,"မြန်မာ",3.6f,()->{if(myanglishMode)finishMyanglishWord();else finishWith(" ");});
-        addBottom(bottom,"၊",1.2f,()->finishWith("၊"));
+        addBottom(bottom,spaceLabel,3.6f,()->{
+            if(myanglishMode)finishMyanglishWord();else finishWith(" ");
+        });
+        addBottom(bottom,punctuation,1.2f,()->finishWith(punctuation));
         addBottomIcon(bottom,R.drawable.ic_keyboard_enter,"Enter",1.6f,this::enterAction);
         panel.addView(bottom,new LinearLayout.LayoutParams(-1,keyDp(43)));
     }
@@ -482,6 +492,51 @@ public class MayMiImeService extends InputMethodService {
             v.setOnClickListener(w->typeText(value));
             v.setOnLongClickListener(w->{showAlternates(v,value);return true;});
         }
+        panel.addView(row,new LinearLayout.LayoutParams(-1,keyDp(49)));
+    }
+    private void addEnglishActionRow(String[] values){
+        LinearLayout row=new LinearLayout(this);row.setGravity(Gravity.CENTER);
+        addEnglishShiftKey(row);
+        for(String value:values){
+            TextView v=key(value,false,17);
+            LinearLayout.LayoutParams p=new LinearLayout.LayoutParams(0,keyDp(45),1f);
+            p.setMargins(dp(1),keyDp(2),dp(1),keyDp(2));row.addView(v,p);
+            v.setOnClickListener(w->{
+                String out=(shift||englishCapsLock)?value.toUpperCase(java.util.Locale.ROOT):value;
+                typeText(out);
+                if(shift&&!englishCapsLock){shift=false;rebuild();}
+            });
+            v.setOnLongClickListener(w->{showAlternates(v,value);return true;});
+        }
+        addActionIconKey(row,R.drawable.ic_keyboard_backspace,"Backspace",1.5f,this::backspace);
+        panel.addView(row,new LinearLayout.LayoutParams(-1,keyDp(49)));
+    }
+    private void addEnglishShiftKey(LinearLayout row){
+        ImageView v=new ImageView(this);v.setImageResource(R.drawable.ic_keyboard_shift);
+        v.setColorFilter(englishCapsLock?accent:ink);v.setScaleType(ImageView.ScaleType.CENTER_INSIDE);
+        v.setBackground(round(functionBg,dp(7)));v.setContentDescription("Shift / Caps Lock");
+        LinearLayout.LayoutParams p=new LinearLayout.LayoutParams(0,keyDp(45),1.5f);
+        p.setMargins(dp(1),keyDp(2),dp(1),keyDp(2));row.addView(v,p);
+        v.setOnClickListener(w->{
+            long now=android.os.SystemClock.uptimeMillis();
+            if(englishCapsLock){englishCapsLock=false;shift=false;}
+            else if(lastEnglishShiftTap>0&&now-lastEnglishShiftTap<=350){englishCapsLock=true;shift=true;}
+            else{shift=!shift;}
+            lastEnglishShiftTap=now;
+            rebuild();
+        });
+    }
+    private void addSymbolsActionRow(String[] values){
+        LinearLayout row=new LinearLayout(this);row.setGravity(Gravity.CENTER);
+        int inset=dp(17);row.setPadding(inset,0,inset,0);
+        for(String value:values){
+            TextView v=key(value,false,17);
+            LinearLayout.LayoutParams p=new LinearLayout.LayoutParams(0,keyDp(45),1f);
+            p.setMargins(dp(1),keyDp(2),dp(1),keyDp(2));row.addView(v,p);
+            v.setOnClickListener(w->typeText(value));
+            v.setOnLongClickListener(w->{showAlternates(v,value);return true;});
+        }
+        addActionIconKey(row,R.drawable.ic_keyboard_backspace,"Backspace",1.5f,this::backspace);
         panel.addView(row,new LinearLayout.LayoutParams(-1,keyDp(49)));
     }
     private void addMyanmarActionRow(){
@@ -543,7 +598,7 @@ public class MayMiImeService extends InputMethodService {
         if(!english){english=true;myanglishMode=true;}
         else if(myanglishMode){myanglishMode=false;}
         else{english=false;myanglishMode=false;}
-        symbols=false;shift=false;typedBuffer="";rebuild();
+        symbols=false;shift=false;englishCapsLock=false;lastEnglishShiftTap=0;typedBuffer="";rebuild();
     }
 
     private void finishMyanglishWord(){
@@ -678,9 +733,9 @@ public class MayMiImeService extends InputMethodService {
             p.setMargins(dp(2),keyDp(3),dp(2),keyDp(3)); row.addView(v,p);
             v.setOnClickListener(w->{
                 String out=value;
-                if(english&&shift&&out.length()==1)out=out.toUpperCase();
+                if(english&&(shift||englishCapsLock)&&out.length()==1)out=out.toUpperCase(java.util.Locale.ROOT);
                 typeText(out);
-                if(english&&shift){shift=false;rebuild();}
+                if(english&&shift&&!englishCapsLock){shift=false;rebuild();}
             });
             v.setOnLongClickListener(w->{showAlternates(v,value);return true;});
         }
