@@ -288,6 +288,9 @@ public class MayMiImeService extends InputMethodService {
         applyKeyboardPreferences();
         preferenceListener=(prefs,key)->{
             applyKeyboardPreferences();
+            if("input_language_mode".equals(key)){
+                applyInputLanguagePreference();
+            }
             if(panel!=null)rebuild();
         };
         keyboardPrefs.registerOnSharedPreferenceChangeListener(preferenceListener);
@@ -305,6 +308,7 @@ public class MayMiImeService extends InputMethodService {
         vibrationEnabled=keyboardPrefs.getBoolean("key_vibration",true);
         popupEnabled=keyboardPrefs.getBoolean("key_popup",true);
         suggestionsEnabled=keyboardPrefs.getBoolean("word_suggestions",true);
+        applyInputLanguagePreference();
         String theme=keyboardPrefs.getString("keyboard_theme","dark");
         boolean dark="dark".equals(theme);
         if("system".equals(theme)){
@@ -317,6 +321,23 @@ public class MayMiImeService extends InputMethodService {
         }else{
             bg=Color.rgb(209,211,217);keyBg=Color.WHITE;functionBg=Color.rgb(245,246,249);
             ink=Color.rgb(35,36,42);muted=Color.rgb(78,81,92);accent=Color.rgb(88,101,164);
+        }
+    }
+
+    private void applyInputLanguagePreference(){
+        if(keyboardPrefs==null)return;
+        String mode=keyboardPrefs.getString("input_language_mode","");
+        if("myanmar".equals(mode)){
+            english=false;myanglishMode=false;paliMode=false;
+        }else if("myanglish".equals(mode)){
+            english=true;myanglishMode=true;paliMode=false;
+        }else if("english".equals(mode)){
+            english=true;myanglishMode=false;paliMode=false;
+        }else if("pali".equals(mode)){
+            paliMode=true;handwriting=false;
+        }
+        if(!paliMode){
+            symbols=false;shift=false;englishCapsLock=false;lastEnglishShiftTap=0;
         }
     }
 
@@ -433,7 +454,7 @@ public class MayMiImeService extends InputMethodService {
         addBottom(bottom,symbolLabel,1.4f,()->{symbols=!symbols;shift=false;rebuild();});
         addBottomIcon(bottom,R.drawable.ic_keyboard_emoji,"Emoji",1.1f,()->finishWith("😊"));
         addBottomIcon(bottom,R.drawable.ic_keyboard_globe,"ဘာသာစကားပြောင်းရန်",1.1f,this::cycleInputMode);
-        addBottom(bottom,spaceLabel,3.6f,()->{
+        addSpacebarKey(bottom,spaceLabel,3.6f,()->{
             if(myanglishMode)finishMyanglishWord();else finishWith(" ");
         });
         addBottom(bottom,punctuation,1.2f,()->finishWith(punctuation));
@@ -600,6 +621,37 @@ public class MayMiImeService extends InputMethodService {
             });
         }
     }
+    private void addSpacebarKey(LinearLayout row,String label,float weight,Runnable tapAction){
+        TextView v=key(label,true,label.length()>7?11:14);
+        v.setContentDescription("လက်ရှိဘာသာစကား: "+label+"။ ဘယ်ညာပွတ်၍ ဘာသာစကားပြောင်းရန်");
+        LinearLayout.LayoutParams p=new LinearLayout.LayoutParams(0,keyDp(40),weight);
+        p.setMargins(dp(2),keyDp(1),dp(2),keyDp(1));row.addView(v,p);
+        final float[] downX={0f};
+        final float swipeThreshold=dp(42);
+        v.setOnTouchListener((view,event)->{
+            switch(event.getActionMasked()){
+                case MotionEvent.ACTION_DOWN:
+                    downX[0]=event.getX();
+                    if(vibrationEnabled)view.performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP);
+                    view.setScaleX(.98f);view.setScaleY(.98f);
+                    return true;
+                case MotionEvent.ACTION_UP:
+                    float delta=event.getX()-downX[0];
+                    view.setScaleX(1f);view.setScaleY(1f);
+                    if(Math.abs(delta)>=swipeThreshold){
+                        switchInputMode(delta>0?1:-1);
+                    }else{
+                        tapAction.run();
+                    }
+                    return true;
+                case MotionEvent.ACTION_CANCEL:
+                    view.setScaleX(1f);view.setScaleY(1f);
+                    return true;
+                default:
+                    return true;
+            }
+        });
+    }
     private void addBottomIcon(LinearLayout row,int icon,String description,float weight,Runnable action){
         ImageView v=new ImageView(this);v.setImageResource(icon);v.setColorFilter(ink);
         v.setScaleType(ImageView.ScaleType.CENTER_INSIDE);v.setBackground(round(functionBg,dp(8)));
@@ -608,16 +660,22 @@ public class MayMiImeService extends InputMethodService {
         v.setOnClickListener(w->action.run());
     }
     private void cycleInputMode(){
+        switchInputMode(1);
+    }
+    private void switchInputMode(int direction){
         clearPendingPreposed(getCurrentInputConnection());
         stopVoiceTyping();
         if(myanglishMode&&!typedBuffer.isEmpty()){
             InputConnection ic=getCurrentInputConnection();
             if(ic!=null)ic.finishComposingText();
         }
-        if(!english){english=true;myanglishMode=true;}
-        else if(myanglishMode){myanglishMode=false;}
-        else{english=false;myanglishMode=false;}
-        symbols=false;shift=false;englishCapsLock=false;lastEnglishShiftTap=0;typedBuffer="";rebuild();
+        int current=myanglishMode?1:(english?2:0);
+        int next=(current+(direction>=0?1:2))%3;
+        english=next!=0;
+        myanglishMode=next==1;
+        paliMode=false;
+        symbols=false;shift=false;englishCapsLock=false;lastEnglishShiftTap=0;typedBuffer="";
+        rebuild();
     }
 
     private void finishMyanglishWord(){
@@ -955,7 +1013,7 @@ public class MayMiImeService extends InputMethodService {
         bottom.setGravity(Gravity.CENTER);
         addBottom(bottom,"⌨",1.0f,()->{paliMode=false;rebuild();});
         addBottom(bottom,"⌫",.85f,this::backspace);
-        addBottom(bottom,"space",1.7f,()->typeText(" "));
+        addBottom(bottom,"ပါဠိ",1.7f,()->typeText(" "));
         addBottom(bottom,"↵",.9f,this::enterAction);
         panel.addView(bottom,new LinearLayout.LayoutParams(-1,dp(45)));
     }
