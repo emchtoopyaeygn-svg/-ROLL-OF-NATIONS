@@ -2599,8 +2599,11 @@ public class MayMiImeService extends InputMethodService {
         try{
             dictionaryExecutor.execute(()->{
                 String myanmar=null,englishMeaning=null;
+                String romanized=myanglishDictionary==null?phrase:myanglishDictionary.romanizedCompletion(phrase);
                 if(myanglishDictionary!=null)myanmar=myanglishDictionary.exact(phrase);
+                if((myanmar==null||myanmar.isEmpty())&&myanglishDictionary!=null)myanmar=myanglishDictionary.exact(romanized);
                 OfflineDictionaryDb.Entry entry=dictionaryDb==null?null:dictionaryDb.findRoman(phrase,"my");
+                if(entry==null&&dictionaryDb!=null)entry=dictionaryDb.findRoman(romanized,"my");
                 if(entry!=null){
                     if(myanmar==null||myanmar.isEmpty())myanmar=entry.script;
                     englishMeaning=entry.englishMeaning;
@@ -2614,12 +2617,12 @@ public class MayMiImeService extends InputMethodService {
                     OfflineDictionaryDb.Entry translation=dictionaryDb==null?null:dictionaryDb.findMyanmarTranslation(myanmar);
                     if(translation!=null)englishMeaning=translation.englishMeaning;
                 }
-                if(englishMeaning==null||englishMeaning.trim().isEmpty())englishMeaning=myanglishEnglishFallback(phrase,myanmar);
-                final String mm=myanmar,meaning=englishMeaning;
+                if(englishMeaning==null||englishMeaning.trim().isEmpty())englishMeaning=myanglishEnglishFallback(romanized,myanmar);
+                final String mm=myanmar,meaning=englishMeaning,roman=romanized;
                 handler.post(()->{
                     if(requestId!=dictionaryRequestSequence.get()||!myanglishMode||candidates==null
                             ||!phrase.equals(myanglishPhraseBuffer.trim().replaceAll("\\s+"," ")))return;
-                    renderMyanglishSlots(phrase,mm,meaning);
+                    renderMyanglishSlots(roman,mm,meaning);
                 });
             });
         }catch(java.util.concurrent.RejectedExecutionException ignored){}
