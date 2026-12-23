@@ -391,6 +391,7 @@ public class MayMiImeService extends InputMethodService {
         shift=english&&!myanglishMode&&!privateInputField&&isEnglishSentenceStart();
         englishCapsLock=false;lastEnglishShiftTap=0;
         lastSpaceTapTime=0;
+        rebuild();
         if(privateInputField&&candidates!=null)candidates.removeAllViews();
         refreshCandidates(); attachVoiceDownloadObserver();
     }
@@ -697,8 +698,8 @@ public class MayMiImeService extends InputMethodService {
                 case MotionEvent.ACTION_MOVE:
                     float dx=event.getX()-downX[0];
                     if(!trackpad[0]&&android.os.SystemClock.uptimeMillis()-downAt[0]>=150
-                            &&Math.abs(dx)<swipeThreshold&&Math.abs(event.getY()-downY[0])<dp(24)){
-                        trackpad[0]=true;lastCursorX[0]=event.getX();
+                            &&Math.abs(dx)>dp(2)&&Math.abs(event.getY()-downY[0])<dp(24)){
+                        trackpad[0]=true;lastCursorX[0]=downX[0];
                     }
                     if(trackpad[0]){
                         float movement=event.getX()-lastCursorX[0];
