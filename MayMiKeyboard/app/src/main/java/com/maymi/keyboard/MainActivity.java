@@ -168,8 +168,6 @@ public class MainActivity extends Activity {
 
         TextView note=label(ui(R.string.pending_validation_note),12,Color.rgb(155,162,178),false);
         note.setPadding(0,dp(18),0,0);root.addView(note);
-        TextView note=label(ui(R.string.pending_validation_note),12,Color.rgb(155,162,178),false);
-        note.setPadding(0,dp(18),0,0);root.addView(note);
         setContentView(settingsScroll);
         final int baseLeft=root.getPaddingLeft(),baseTop=root.getPaddingTop(),baseRight=root.getPaddingRight(),baseBottom=root.getPaddingBottom();
         ViewCompat.setOnApplyWindowInsetsListener(settingsScroll,(view,insets)->{
