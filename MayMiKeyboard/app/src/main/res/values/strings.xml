@@ -38,10 +38,10 @@
     <string name="premium_invalid_code">Invalid code</string>
     <string name="premium_code_prompt">Enter your Premium Code to unlock Liquid Glass.</string>
     <string name="premium_success">Premium unlocked! Liquid Glass Theme is now available.</string>
-    <string name="status_enabled">● Enabled</string>
-    <string name="status_not_enabled">○ Not enabled</string>
-    <string name="status_selected">● Selected</string>
-    <string name="status_not_selected">○ Not selected</string>
+    <string name="status_enabled">Enabled</string>
+    <string name="status_not_enabled">Not enabled</string>
+    <string name="status_selected">Selected</string>
+    <string name="status_not_selected">Not selected</string>
     <string name="overlay_permission_prompt">Step 1 — Enable permission to display over other apps.</string>
     <string name="accessibility_permission_prompt">Step 2 — Enable MayMi Screen Text Reader.</string>
     <string name="bubble_start_failed">The bubble could not start. Please check permissions.</string>
