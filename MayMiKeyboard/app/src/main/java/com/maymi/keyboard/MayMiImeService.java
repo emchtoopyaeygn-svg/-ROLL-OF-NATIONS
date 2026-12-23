@@ -1143,18 +1143,17 @@ public class MayMiImeService extends InputMethodService {
         android.util.Log.e("MayMiImeService","Recovered from IME failure in "+operation,error);
     }
     private void safeRebuildAfterFailure(){
+        // Do not replace a usable keyboard with a dead-end "restarting" label.
+        // Keep the last rendered controls intact and record the original failure.
         try{
-            if(panel==null)return;
-            panel.removeAllViews();
-            panel.setVisibility(View.VISIBLE);
-            panel.setEnabled(true);
-            TextView recovery=new TextView(this);
-            recovery.setText("ကီးဘုတ် ပြန်လည်စတင်နေသည်…");
-            recovery.setTextColor(Color.WHITE);
-            recovery.setGravity(Gravity.CENTER);
-            panel.addView(recovery,new LinearLayout.LayoutParams(-1,dp(44)));
+            if(panel!=null){
+                panel.setVisibility(View.VISIBLE);
+                panel.setEnabled(true);
+                panel.requestLayout();
+                panel.invalidate();
+            }
         }catch(Throwable fallbackError){
-            android.util.Log.e("MayMiImeService","Unable to render recovery keyboard",fallbackError);
+            android.util.Log.e("MayMiImeService","Unable to preserve keyboard after IME failure",fallbackError);
         }
     }
     private void runKeyActionSafely(String name,Runnable action){
