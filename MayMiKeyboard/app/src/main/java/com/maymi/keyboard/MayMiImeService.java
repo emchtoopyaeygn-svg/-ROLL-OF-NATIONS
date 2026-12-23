@@ -179,7 +179,7 @@ public class MayMiImeService extends InputMethodService {
     };
     private static final String[][] MM_SHIFT = {
         {"၁","၂","၃","၄","၅","၆","၇","၈","၉","၀"},
-        {"ဗ","ှ","ီ","္","ွ","ံ","ဲ","ဒ","ဓ","ဣ"},
+        {"ဗ","ှ","ီ","္","ွ","ံ","ဲ","ဒ","ဓ"},
         {"ဍ","ဏ္ဍ","ဋ","၎","ဩ","ဪ","ဦ","ဧ","ဤ"},
         {"ဈ","ဉ","ဏ","ဿ","၌","၍","၏"}
     };
@@ -1079,20 +1079,14 @@ public class MayMiImeService extends InputMethodService {
         tab.setGravity(Gravity.CENTER);
         tab.setOrientation(LinearLayout.HORIZONTAL);
         tab.setBackground(createKeyBackground(true));
-        ImageView pen=new ImageView(this);
-        pen.setImageResource(R.drawable.ic_gboard_handwriting);
-        pen.setColorFilter(ink);
-        pen.setScaleType(ImageView.ScaleType.FIT_CENTER);
-        LinearLayout.LayoutParams ip=new LinearLayout.LayoutParams(dp(20),dp(20));
-        ip.setMargins(0,0,dp(5),0);
-        tab.addView(pen,ip);
         TextView label=new TextView(this);
         label.setText("လက်ရေး");
         label.setTextColor(ink);
         label.setTextSize(12);
         label.setTypeface(Typeface.create("sans-serif-medium",Typeface.NORMAL));
+        label.setGravity(Gravity.CENTER);
         styleToolbarLabel(label);
-        tab.addView(label);
+        tab.addView(label,new LinearLayout.LayoutParams(-1,-1));
         row.addView(tab,mainToolbarTabParams());
         tab.setContentDescription("လက်ရေးထည့်သွင်းမှု");
         bindActionKey(tab,()->{exitHandwritingMode();handwriting=true;isHandwritingMode=true;
