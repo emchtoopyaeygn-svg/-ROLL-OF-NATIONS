@@ -1,7 +1,7 @@
 name: MayMi Keyboard APK Build
 
 on:
-  # Explicit user request authorizes this feature-branch verification build.
+  # Run the authorized feature-branch verification build after keyboard source or workflow changes.
   push:
     branches:
       - feature/maymi-screen-translator
