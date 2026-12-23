@@ -564,7 +564,7 @@ public class MayMiImeService extends InputMethodService {
         while(recent.size()>24)recent.remove(recent.size()-1);
         StringBuilder saved=new StringBuilder();
         for(String item:recent){
-            if(saved.length()>0)saved.append('\u001F');
+            if(saved.length()>0)saved.append((char)31);
             saved.append(item);
         }
         keyboardPrefs.edit().putString("emoji_recent",saved.toString()).apply();
