@@ -369,6 +369,7 @@ public class MayMiImeService extends InputMethodService {
         initializePreviewPopup();
         keyboardRoot=new FrameLayout(this);
         keyboardRoot.setBackground(liquidGlassTheme?liquidPanelBackground():new ColorDrawable(bg));
+        keyboardRoot.setPadding(0,0,0,dp(14));
         int screenWidthDp=getResources().getConfiguration().screenWidthDp;
         if(screenWidthDp<=0)screenWidthDp=Math.round(getResources().getDisplayMetrics().widthPixels/getResources().getDisplayMetrics().density);
         int contentWidth=dp(Math.min(screenWidthDp,520));
@@ -770,12 +771,12 @@ public class MayMiImeService extends InputMethodService {
         LinearLayout row=new LinearLayout(this);row.setGravity(Gravity.CENTER);
         for(String value:MM_SHIFT[0]){
             TextView v=key(value,false,18);
-            LinearLayout.LayoutParams p=new LinearLayout.LayoutParams(0,keyDp(45),1f);
-            p.setMargins(dp(1),keyDp(2),dp(1),keyDp(2));row.addView(v,p);
+            LinearLayout.LayoutParams p=new LinearLayout.LayoutParams(0,dp(52),1f);
+            p.setMargins(dp(1.5f),dp(2),dp(1.5f),dp(2));row.addView(v,p);
             bindCharacterKey(v,()->typeText(value),value);
             v.setOnLongClickListener(w->{showAlternates(v,value);return true;});
         }
-        panel.addView(row,new LinearLayout.LayoutParams(-1,keyDp(49)));
+        panel.addView(row,new LinearLayout.LayoutParams(-1,dp(56)));
     }
     private void addMyanmarFullRow(String[] values){
         LinearLayout row=new LinearLayout(this);row.setGravity(Gravity.CENTER);
@@ -1301,7 +1302,7 @@ public class MayMiImeService extends InputMethodService {
         v.setTextSize(targetTextSize);
         v.setTextColor(ink);
         v.setGravity(Gravity.CENTER); v.setSingleLine(true); v.setMaxLines(1);
-        v.setEllipsize(null);
+        v.setEllipsize(null); v.setTypeface(Typeface.DEFAULT,Typeface.BOLD);
         if(liquidGlassTheme){v.setTextColor(0xFFFFFFFF);v.setTypeface(Typeface.DEFAULT,Typeface.BOLD);v.setShadowLayer(dp(1.5f),0,dp(1),0x99000000);}
         v.setPadding(dp(2),0,dp(2),0);
         androidx.core.widget.TextViewCompat.setAutoSizeTextTypeUniformWithConfiguration(
