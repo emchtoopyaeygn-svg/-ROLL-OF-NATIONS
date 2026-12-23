@@ -1499,6 +1499,15 @@ public class MayMiImeService extends InputMethodService {
         icon.setOnClickListener(v->action.run());
     }
     private void setHandwritingStatus(String message){
+        if(message!=null&&("en-US".equals(handwritingLanguage)||"myanglish".equals(handwritingLanguage))){
+            if(message.contains("ရေးနေပါတယ်"))message="Writing...";
+            else if(message.contains("ဖတ်နေပါတယ်"))message="Recognizing handwriting...";
+            else if(message.contains("စာလုံးမတွေ့"))message="No text found. Try another stroke.";
+            else if(message.contains("ထည့်ပြီးပါပြီ"))message="Added. Keep writing.";
+            else if(message.contains("နောက်စာလုံး"))message="Ready for the next word.";
+            else if(message.contains("စာရေးရန် အသင့်"))message="Ready to write.";
+            else if(message.contains("မဖတ်နိုင်")||message.contains("ဖတ်မရပါ"))message="Could not recognize. Try again.";
+        }
         if(handwritingStatus!=null)handwritingStatus.setText(message);
         if(handwritingProgress!=null){
             boolean loading=message!=null && (
