@@ -150,15 +150,23 @@ public class MainActivity extends Activity {
 
     private void requestMicrophonePermissionIfNeeded(){
         if(android.os.Build.VERSION.SDK_INT<23||checkSelfPermission(Manifest.permission.RECORD_AUDIO)==PackageManager.PERMISSION_GRANTED){
+            requestNotificationPermissionIfNeeded();
             Toast.makeText(this,"အသံနဲ့ စာရိုက်နိုင်ပါပြီ။ ကီးဘုတ်ပေါ်က 🎙 ကိုနှိပ်ပါ။",Toast.LENGTH_LONG).show();return;
         }
         requestPermissions(new String[]{Manifest.permission.RECORD_AUDIO},7102);
+    }
+    private void requestNotificationPermissionIfNeeded(){
+        if(android.os.Build.VERSION.SDK_INT>=33
+                &&checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS)!=PackageManager.PERMISSION_GRANTED){
+            requestPermissions(new String[]{Manifest.permission.POST_NOTIFICATIONS},7103);
+        }
     }
     @Override public void onRequestPermissionsResult(int requestCode,String[] permissions,int[] grantResults){
         super.onRequestPermissionsResult(requestCode,permissions,grantResults);
         if(requestCode==7102){
             boolean granted=grantResults.length>0&&grantResults[0]==PackageManager.PERMISSION_GRANTED;
             Toast.makeText(this,granted?"မိုက်ခရိုဖုန်းခွင့်ပြုချက် ရပါပြီ။":"မိုက်ခရိုဖုန်းခွင့်ပြုချက် မရသေးပါ။",Toast.LENGTH_LONG).show();
+            if(granted)requestNotificationPermissionIfNeeded();
         }
     }
     private Button makeButton(String text){
