@@ -327,11 +327,12 @@ public class MayMiImeService extends InputMethodService {
         }
     }
 
-    private String currentLanguageModeKey(){
-        if(paliMode)return "pali";
-        if(myanglishMode)return "myanglish";
-        return english?"english":"myanmar";
+    private LanguageMode currentLanguageMode(){
+        if(paliMode)return LanguageMode.PALI;
+        if(myanglishMode)return LanguageMode.MYANGLISH;
+        return english?LanguageMode.ENGLISH:LanguageMode.MYANMAR;
     }
+    private String currentLanguageModeKey(){return currentLanguageMode().name().toLowerCase(java.util.Locale.ROOT);}
     private void clearLanguageComposingState(){
         InputConnection ic=getCurrentInputConnection();
         clearPendingPreposed(ic);
@@ -2008,61 +2009,59 @@ public class MayMiImeService extends InputMethodService {
 
     private void refreshCandidates(){
         if(candidates==null)return;
-        int requestId=dictionaryRequestSequence.incrementAndGet();
+        final int requestId=dictionaryRequestSequence.incrementAndGet();
+        final LanguageMode mode=currentLanguageMode();
         candidates.removeAllViews();
-        List<String> found=new ArrayList<>();
-        // Suggestions are user-configurable. When the composing buffer is empty,
-        // continue a known Pali/Buddhist phrase from the text immediately before the cursor.
         if(!suggestionsEnabled||privateInputField)return;
-        // English QWERTY has no Myanmar/Myanglish dictionary suggestions.
-        // Keep the candidate strip clean until an English suggestion engine exists.
-        if(english&&!myanglishMode)return;
+        if(mode==LanguageMode.ENGLISH)return; // English dictionary is intentionally empty until an English corpus is installed.
+
         if(typedBuffer.isEmpty()){
-            InputConnection ic=getCurrentInputConnection();
-            CharSequence before=ic==null?null:ic.getTextBeforeCursor(256,0);
-            if(paliPhrasePredictor!=null){
-                paliPhrasePredictor.nextWordsAsync(before, next -> {
-                    if(requestId!=dictionaryRequestSequence.get()||candidates==null||!typedBuffer.isEmpty())return;
+            if(mode==LanguageMode.PALI){
+                InputConnection ic=getCurrentInputConnection();
+                CharSequence before=ic==null?null:ic.getTextBeforeCursor(256,0);
+                if(paliPhrasePredictor!=null)paliPhrasePredictor.nextWordsAsync(before,next->{
+                    if(requestId!=dictionaryRequestSequence.get()||currentLanguageMode()!=mode
+                            ||candidates==null||!typedBuffer.isEmpty())return;
                     if(!next.isEmpty())renderCandidateWords(next);
                 });
             }
             return;
         }
-        if(myanglishMode){
+
+        if(mode==LanguageMode.MYANGLISH){
             List<String> phonetic=myanglishDictionary==null?new ArrayList<>():myanglishDictionary.suggestions(typedBuffer,3);
-            if(phonetic.isEmpty())
-                phonetic.addAll(MyanglishDictionary.transliterationCandidates(typedBuffer));
+            if(phonetic.isEmpty())phonetic.addAll(MyanglishDictionary.transliterationCandidates(typedBuffer));
             if(!phonetic.isEmpty())renderCandidateWords(phonetic);
             requestMyanglishAssetSuggestions(typedBuffer,phonetic,requestId);
             return;
         }
 
-        // Exact official orthography correction always occupies the primary slot.
-        String orthographyCorrection=(!english&&!myanglishMode&&myanmarSpellChecker!=null)
-                ?myanmarSpellChecker.correct(typedBuffer):null;
-        if(orthographyCorrection!=null)found.add(orthographyCorrection);
-        // The visible key layout here is the Myanmar keyboard.
-        // Pali mode belongs to the handwriting panel and must not leak
-        // into Myanmar keyboard suggestions after returning from handwriting.
-        addPrefixMatches(myanmarWords,myanmarLoaded,typedBuffer,found,3);
-        // Use the complete packaged Pali lexicon for live prefix suggestions.
-        // The phrase file remains a small fallback for curated religious terms
-        // while the larger offline lexicon is loading or unavailable.
-        if(found.size()<3){
-            addPrefixMatches(paliWords,paliLoaded,typedBuffer,found,3);
+        if(mode==LanguageMode.PALI){
+            List<String> pali=new ArrayList<>();
+            addPrefixMatches(paliWords,paliLoaded,typedBuffer,pali,3);
+            if(pali.isEmpty()&&typedBuffer.length()>=1)pali.add(typedBuffer);
+            renderCandidateWords(pali);
+            requestPaliPrefixSuggestions(typedBuffer,pali,requestId);
+            return;
         }
+
+        // MYANMAR mode: Burmese lexicon and Myanmar spellcheck only.
+        String correction=myanmarSpellChecker==null?null:myanmarSpellChecker.correct(typedBuffer);
+        if(correction!=null)foundAddIfAbsent(found,correction);
+        addPrefixMatches(myanmarWords,myanmarLoaded,typedBuffer,found,3);
         for(String word:WORDS){
             if(found.size()>=3)break;
-            if(!word.equals(typedBuffer)&&(word.startsWith(typedBuffer)||word.contains(typedBuffer))&&!found.contains(word))found.add(word);
+            if(!word.equals(typedBuffer)&&word.startsWith(typedBuffer)&&!found.contains(word))found.add(word);
         }
         if(found.isEmpty())found.add(typedBuffer);
         renderCandidateWords(found);
         requestMyanmarDictionarySuggestions(typedBuffer,found,requestId);
-        requestPaliPrefixSuggestions(typedBuffer,found,requestId);
     }
 
+    private void foundAddIfAbsent(List<String> values,String value){if(value!=null&&!values.contains(value))values.add(value);}
+
     private void requestMyanmarDictionarySuggestions(String prefix,List<String> fallback,int requestId){
-        if(english||prefix==null||prefix.isEmpty()||dictionaryDb==null)return;
+        if(currentLanguageMode()!=LanguageMode.MYANMAR||prefix==null||prefix.isEmpty()||dictionaryDb==null)return;
         final List<String> fallbackCopy=new ArrayList<>(fallback);
         // This query serves the visible Myanmar keyboard only. Pali handwriting
         // candidates are ranked separately against the Pali lexicon.
@@ -2077,7 +2076,7 @@ public class MayMiImeService extends InputMethodService {
                 }
                 final List<OfflineDictionaryDb.Entry> results=entries;
                 handler.post(()->{
-                    if(requestId!=dictionaryRequestSequence.get()||candidates==null||!prefix.equals(typedBuffer))return;
+                    if(requestId!=dictionaryRequestSequence.get()||currentLanguageMode()!=LanguageMode.MYANMAR||candidates==null||!prefix.equals(typedBuffer))return;
                     List<String> dictionaryWords=new ArrayList<>();
                     for(OfflineDictionaryDb.Entry entry:results){
                         if(entry!=null&&entry.script!=null&&!dictionaryWords.contains(entry.script))dictionaryWords.add(entry.script);
@@ -2088,10 +2087,6 @@ public class MayMiImeService extends InputMethodService {
                         if(correction!=null&&!dictionaryWords.contains(correction))dictionaryWords.add(0,correction);
                         for(String value:assets.spellcheckPrefix(prefix,3))
                             if(!dictionaryWords.contains(value))dictionaryWords.add(value);
-                        if(dictionaryWords.size()<3){
-                            for(String value:assets.paliPrefix(prefix,3-dictionaryWords.size()))
-                                if(!dictionaryWords.contains(value))dictionaryWords.add(value);
-                        }
                     }
                     List<String> merged=MyanmarSuggestionMerger.merge(
                             prefix,dictionaryWords,fallbackCopy,3);
@@ -2107,8 +2102,8 @@ public class MayMiImeService extends InputMethodService {
         if(prefix==null||prefix.isEmpty()||paliPhrasePredictor==null)return;
         final List<String> fallbackCopy=new ArrayList<>(fallback);
         paliPhrasePredictor.suggestAsync(prefix, results -> {
-            if(requestId!=dictionaryRequestSequence.get()||candidates==null
-                    ||!prefix.equals(typedBuffer)||english||myanglishMode)return;
+            if(requestId!=dictionaryRequestSequence.get()||currentLanguageMode()!=LanguageMode.PALI||candidates==null
+                    ||!prefix.equals(typedBuffer))return;
             List<String> merged=new ArrayList<>();
             for(String value:results)if(!merged.contains(value))merged.add(value);
             for(String value:fallbackCopy)if(!merged.contains(value))merged.add(value);
@@ -2139,7 +2134,7 @@ public class MayMiImeService extends InputMethodService {
     }
 
     private void requestMyanglishAssetSuggestions(String prefix,List<String> fallback,int requestId){
-        if(prefix==null||prefix.isEmpty()||assetDictionaryDb==null)return;
+        if(currentLanguageMode()!=LanguageMode.PALI||prefix==null||prefix.isEmpty()||assetDictionaryDb==null)return;
         final List<String> fallbackCopy=new ArrayList<>(fallback);
         try{
             dictionaryExecutor.execute(()->{
@@ -2148,8 +2143,8 @@ public class MayMiImeService extends InputMethodService {
                 catch(Exception ignored){indexed=new ArrayList<>();}
                 final List<String> results=indexed;
                 handler.post(()->{
-                    if(requestId!=dictionaryRequestSequence.get()||candidates==null
-                            ||!myanglishMode||!prefix.equals(typedBuffer))return;
+                    if(requestId!=dictionaryRequestSequence.get()||currentLanguageMode()!=LanguageMode.MYANGLISH||candidates==null
+                            ||!prefix.equals(typedBuffer))return;
                     List<String> merged=new ArrayList<>();
                     for(String value:results)if(!merged.contains(value))merged.add(value);
                     for(String value:fallbackCopy)if(!merged.contains(value))merged.add(value);
@@ -2169,7 +2164,7 @@ public class MayMiImeService extends InputMethodService {
             display.add(words.get(0));
             if(words.size()>2)display.add(words.get(2));
         }
-        if(!myanglishMode&&myanmarSpellChecker!=null){
+        if(currentLanguageMode()==LanguageMode.MYANMAR&&myanmarSpellChecker!=null){
             String corrected=myanmarSpellChecker.correct(typedBuffer);
             if(corrected!=null&&display.contains(corrected)){
                 display=new ArrayList<>(display);
