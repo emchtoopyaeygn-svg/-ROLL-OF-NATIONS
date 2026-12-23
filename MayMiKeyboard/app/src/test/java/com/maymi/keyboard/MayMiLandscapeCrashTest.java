@@ -123,8 +123,22 @@ public class MayMiLandscapeCrashTest {
         // Accept that small wrapper allowance, but reject unrelated full-height panels.
         boolean compactPositiveRow = rowHeight > 0
                 && rowHeight <= expectedHeight + Math.max(1, expectedHeight / 10);
-        if (compactPositiveRow && countMeasuredKeyLabels(candidateRow) >= 5) {
-            return true;
+        if (compactPositiveRow) {
+            // Robolectric can measure the panel while leaving weighted row children
+            // at zero width until that row receives its own exact-width layout pass.
+            int rowWidth = candidateRow.getMeasuredWidth();
+            if (rowWidth <= 0 && candidateRow.getParent() instanceof View) {
+                rowWidth = ((View) candidateRow.getParent()).getMeasuredWidth();
+            }
+            if (rowWidth > 0) {
+                candidateRow.measure(
+                        View.MeasureSpec.makeMeasureSpec(rowWidth, View.MeasureSpec.EXACTLY),
+                        View.MeasureSpec.makeMeasureSpec(rowHeight, View.MeasureSpec.EXACTLY));
+                candidateRow.layout(0, 0, rowWidth, rowHeight);
+                if (countMeasuredKeyLabels(candidateRow) >= 5) {
+                    return true;
+                }
+            }
         }
 
         for (int i = 0; i < candidateRow.getChildCount(); i++) {
