@@ -81,8 +81,7 @@ public class MayMiImeService extends InputMethodService {
     private LinearLayout panel, candidates;
     private FrameLayout keyboardRoot;
     private String typedBuffer="";
-    private boolean hasPendingThawetho=false;
-    private boolean hasPendingYayit=false;
+    private final MyanmarPreposedInputState preposedInputState=new MyanmarPreposedInputState();
     private PopupWindow previewPopup, alternatePopup;
     private final Handler handler=new Handler(Looper.getMainLooper());
     private final Handler handwritingHandler=new Handler(Looper.getMainLooper());
@@ -1500,8 +1499,8 @@ public class MayMiImeService extends InputMethodService {
         return cp>=0x1000&&cp<=0x1021;
     }
     private void clearPendingPreposed(InputConnection ic){
-        boolean hadPreview=hasPendingThawetho||hasPendingYayit;
-        hasPendingThawetho=false;hasPendingYayit=false;
+        boolean hadPreview=preposedInputState.hasPending();
+        preposedInputState.cancel();
         if(hadPreview&&ic!=null){
             ic.setComposingText("",1);
             ic.finishComposingText();
@@ -1511,23 +1510,22 @@ public class MayMiImeService extends InputMethodService {
         InputConnection ic=getCurrentInputConnection();if(ic==null)return;
         if(!english&&!myanglishMode){
             if("\u1031".equals(value)){
-                hasPendingThawetho=true;
-                ic.setComposingText("\u1031",1);
+                preposedInputState.pressThawetho();
+                ic.setComposingText(preposedInputState.preview(),1);
                 refreshCandidates();return;
             }
             if("\u103C".equals(value)){
                 int last=typedBuffer.isEmpty()?-1:typedBuffer.codePointBefore(typedBuffer.length());
                 if(!(last>=0x1000&&last<=0x1021)){
-                    hasPendingYayit=true;
-                    ic.setComposingText("\u103C",1);
+                    preposedInputState.pressYayit();
+                    ic.setComposingText(preposedInputState.preview(),1);
                     refreshCandidates();return;
                 }
             }
-            if(hasPendingThawetho||hasPendingYayit){
-                if(isMyanmarBaseKey(value)){
-                    String preposed=(hasPendingYayit?"\u103C":"")+(hasPendingThawetho?"\u1031":"");
+            if(preposedInputState.hasPending()){
+                if(MyanmarPreposedInputState.isBase(value)){
+                    value=preposedInputState.consumeForBase(value);
                     clearPendingPreposed(ic);
-                    value=value+preposed;
                 }else{
                     // Cancel pending signs at boundaries and before any unrelated input.
                     clearPendingPreposed(ic);
@@ -1593,7 +1591,7 @@ public class MayMiImeService extends InputMethodService {
     private void finishWith(String value){typeText(value);}
     private void backspace(){
         InputConnection ic=getCurrentInputConnection();if(ic==null)return;
-        if(hasPendingThawetho||hasPendingYayit){
+        if(preposedInputState.hasPending()){
             clearPendingPreposed(ic);
             refreshCandidates();return;
         }
