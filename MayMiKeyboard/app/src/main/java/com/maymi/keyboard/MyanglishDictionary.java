@@ -136,6 +136,20 @@ public final class MyanglishDictionary {
         return source.get(compact(query));
     }
 
+    /** Returns the best full romanized dictionary phrase for a typed prefix. */
+    public String romanizedCompletion(String raw){
+        String normalized=normalize(raw);
+        if(normalized.isEmpty())return "";
+        if(entries.containsKey(normalized))return normalized;
+        String query=compact(normalized);
+        String best=null;
+        for(String alias:entries.keySet()){
+            String candidate=compact(alias);
+            if(candidate.startsWith(query)&&(best==null||candidate.length()<compact(best).length()))best=alias;
+        }
+        return best==null?normalized:best;
+    }
+
     public String exact(String raw){
         String found=exactFromEntries(entries,raw);
         if(found!=null)return found;
