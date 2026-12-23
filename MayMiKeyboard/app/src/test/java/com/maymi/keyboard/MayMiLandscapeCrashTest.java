@@ -71,8 +71,13 @@ public class MayMiLandscapeCrashTest {
             java.lang.reflect.Method keyDp = MayMiImeService.class.getDeclaredMethod("keyDp", int.class);
             keyDp.setAccessible(true);
             int expectedRowHeight = (Integer) keyDp.invoke(service, 34);
-            assertTrue("compact 34dp character row must render with measurable key labels",
-                    hasCompactCharacterRow(panel, expectedRowHeight));
+            boolean compactRowFound = hasCompactCharacterRow(panel, expectedRowHeight);
+            assertTrue("compact 34dp character row must render with measurable key labels; "
+                            + "expectedRowHeight=" + expectedRowHeight
+                            + ", root=" + root.getMeasuredWidth() + "x" + root.getMeasuredHeight()
+                            + ", panel=" + panel.getMeasuredWidth() + "x" + panel.getMeasuredHeight()
+                            + ", tree=" + describeTree(panel),
+                    compactRowFound);
 
         } finally {
             controller.destroy();
@@ -147,6 +152,33 @@ public class MayMiLandscapeCrashTest {
             }
         }
         return false;
+    }
+
+    private static String describeTree(View view) {
+        StringBuilder out = new StringBuilder();
+        describeTree(view, out, 0);
+        return out.toString();
+    }
+
+    private static void describeTree(View view, StringBuilder out, int depth) {
+        if (depth > 5) return;
+        for (int i = 0; i < depth; i++) out.append('.');
+        ViewGroup.LayoutParams params = view.getLayoutParams();
+        out.append(view.getClass().getSimpleName())
+                .append("{visibility=").append(view.getVisibility())
+                .append(", measured=").append(view.getMeasuredWidth()).append('x')
+                .append(view.getMeasuredHeight())
+                .append(", lp=").append(params == null ? "null" : params.width + "x" + params.height);
+        if (view instanceof TextView) {
+            out.append(", text=").append(((TextView) view).getText());
+        }
+        out.append("};");
+        if (view instanceof ViewGroup) {
+            ViewGroup group = (ViewGroup) view;
+            for (int i = 0; i < group.getChildCount(); i++) {
+                describeTree(group.getChildAt(i), out, depth + 1);
+            }
+        }
     }
 
     private static int countMeasuredKeyLabels(View view) {
