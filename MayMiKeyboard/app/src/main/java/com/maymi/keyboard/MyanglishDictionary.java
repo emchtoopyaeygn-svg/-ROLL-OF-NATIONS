@@ -136,6 +136,19 @@ public final class MyanglishDictionary {
         return source.get(compact(query));
     }
 
+    /** Returns every romanized alias whose space-insensitive key starts with the typed prefix.
+     * Asset insertion order is retained so canonical spellings stay ahead of variants.
+     */
+    public List<String> prefixAliases(String raw){
+        List<String> result=new ArrayList<>();
+        String query=compact(raw);
+        if(query.isEmpty())return result;
+        for(String alias:entries.keySet()){
+            if(compact(alias).startsWith(query))result.add(alias);
+        }
+        return result;
+    }
+
     /** Returns the best full romanized dictionary phrase for a typed prefix. */
     public String romanizedCompletion(String raw){
         String normalized=normalize(raw);
