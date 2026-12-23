@@ -2165,8 +2165,8 @@ public class MayMiImeService extends InputMethodService {
         }
         if(myanglishMode){
             if(value.matches("[A-Za-z]+")){
-                typedBuffer+=value.toLowerCase(java.util.Locale.ROOT);
-                myanglishPhraseBuffer+=value.toLowerCase(java.util.Locale.ROOT);
+                typedBuffer+=value;
+                myanglishPhraseBuffer+=value;
                 ic.setComposingText(typedBuffer,1);
             }else if(" ".equals(value)){
                 // Commit the literal separator, never a dictionary replacement.
