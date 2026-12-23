@@ -38,7 +38,7 @@ public class MayMiCrashSafetyTest {
 
     @Test public void lifecycleAndEveryVisibleKeyboardControlSurviveTouch() {
         MayMiImeService service=Robolectric.buildService(MayMiImeService.class).create().get();
-        service.onCreate();
+        // Robolectric's create() invokes the real Service.onCreate lifecycle callback.
         View root=service.onCreateInputView();
         assertNotNull(root);
         service.onStartInputView(new EditorInfo(),false);
