@@ -670,6 +670,7 @@ public class MayMiImeService extends InputMethodService {
         delete.setContentDescription("Backspace");
         bottom.addView(delete,new LinearLayout.LayoutParams(dp(42),dp(36)));
         delete.setOnTouchListener((view,event)->{
+            try{
             if(event.getActionMasked()==MotionEvent.ACTION_DOWN){
                 view.setPressed(true);view.setTranslationY(dp(2));stopDeleteRepeat();deletePressed=true;
                 deleteDownTime=android.os.SystemClock.uptimeMillis();backspace();
@@ -685,6 +686,7 @@ public class MayMiImeService extends InputMethodService {
                 stopDeleteRepeat();return true;
             }
             return true;
+            }catch(Throwable t){logImeFailure("Backspace touch",t);stopDeleteRepeat();view.setPressed(false);view.setTranslationY(0f);return true;}
         });
         panel.addView(bottom,new LinearLayout.LayoutParams(-1,keyDp(43)));
     }
@@ -887,6 +889,7 @@ public class MayMiImeService extends InputMethodService {
         p.setMargins(dp(1),keyDp(2),dp(1),keyDp(2));row.addView(v,p);v.setContentDescription(description);
         if("Backspace".equals(description)){
             v.setOnTouchListener((view,event)->{
+                try{
                 if(event.getActionMasked()==MotionEvent.ACTION_DOWN){
                     stopDeleteRepeat();deletePressed=true;deleteDownTime=android.os.SystemClock.uptimeMillis();backspace();
                     deleteRepeatTask=new Runnable(){public void run(){
@@ -899,6 +902,7 @@ public class MayMiImeService extends InputMethodService {
                 }
                 if(event.getActionMasked()==MotionEvent.ACTION_UP||event.getActionMasked()==MotionEvent.ACTION_CANCEL){view.setPressed(false);view.setTranslationY(0f);stopDeleteRepeat();return true;}
                 return true;
+                }catch(Throwable t){logImeFailure("Action-row Backspace touch",t);stopDeleteRepeat();view.setPressed(false);view.setTranslationY(0f);return true;}
             });
         }else{
             bindActionKey(v,action);
@@ -920,6 +924,7 @@ public class MayMiImeService extends InputMethodService {
         final float swipeThreshold=dp(42),cursorStep=dp(12);
         final long[] downAt={0};
         v.setOnTouchListener((view,event)->{
+            try{
             switch(event.getActionMasked()){
                 case MotionEvent.ACTION_DOWN:
                     downX[0]=event.getX();downY[0]=event.getY();lastCursorX[0]=event.getX();
@@ -961,6 +966,7 @@ public class MayMiImeService extends InputMethodService {
                     view.setPressed(false);view.setScaleX(1f);view.setScaleY(1f);view.setTranslationY(0f);return true;
                 default:return true;
             }
+            }catch(Throwable t){logImeFailure("Spacebar touch",t);view.setPressed(false);view.setScaleX(1f);view.setScaleY(1f);view.setTranslationY(0f);safeRebuildAfterFailure();return true;}
         });
     }
     private void addBottomIcon(LinearLayout row,int icon,String description,float weight,Runnable action){
@@ -1202,6 +1208,7 @@ public class MayMiImeService extends InputMethodService {
         p.setMargins(dp(2),keyDp(1),dp(2),keyDp(1));row.addView(v,p);
         if("⌫".equals(label)){
             v.setOnTouchListener((view,event)->{
+                try{
                 int actionType=event.getActionMasked();
                 if(actionType==MotionEvent.ACTION_DOWN){
                     stopDeleteRepeat();
@@ -1241,6 +1248,7 @@ public class MayMiImeService extends InputMethodService {
                 }
                 if(actionType==MotionEvent.ACTION_CANCEL){view.setPressed(false);view.setScaleX(1f);view.setScaleY(1f);view.setTranslationY(0f);hidePreview();}
                 return true;
+                }catch(Throwable t){logImeFailure("Bottom key touch:"+label,t);stopDeleteRepeat();view.setPressed(false);view.setScaleX(1f);view.setScaleY(1f);view.setTranslationY(0f);safeRebuildAfterFailure();return true;}
             });
         }
     }
