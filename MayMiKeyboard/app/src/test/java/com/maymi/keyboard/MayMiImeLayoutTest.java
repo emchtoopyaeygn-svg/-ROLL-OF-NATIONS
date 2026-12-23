@@ -37,7 +37,7 @@ public class MayMiImeLayoutTest {
             setBoolean(service, "shift", true);
             invokeRebuild(service);
 
-            LinearLayout panel = (LinearLayout) ((ViewGroup) root).getChildAt(0);
+            LinearLayout panel = (LinearLayout) getField(service, "panel");
             LinearLayout row = (LinearLayout) panel.getChildAt(6);
             String[] expected = {"ဍ", "ဏ္ဍ", "ဋ", "၎", "ဩ", "ဪ", "ဦ", "ဧ", "ဤ"};
             float[] weights = {1.0f, 1.15f, 0.92f, 0.92f, 1.0f, 1.25f, 0.92f, 0.92f, 0.92f};
