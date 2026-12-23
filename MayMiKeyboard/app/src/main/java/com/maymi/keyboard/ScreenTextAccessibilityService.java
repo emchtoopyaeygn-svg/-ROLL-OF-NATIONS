@@ -234,7 +234,16 @@ public final class ScreenTextAccessibilityService extends AccessibilityService {
                 } else if (bubbleDragged) {
                     float targetX = event.getRawX();
                     float targetY = event.getRawY();
-                    snapBubbleToNearestEdge(targetX, targetY);
+                    int screenWidth = getResources().getDisplayMetrics().widthPixels;
+                    if (targetX < dp(70) || targetX > screenWidth - dp(70)) {
+                        snapBubbleToNearestEdge(targetX, targetY);
+                    } else {
+                        bubbleDockedRight = false;
+                        bubbleParams.gravity = Gravity.TOP | Gravity.LEFT;
+                        bubbleParams.x = Math.max(0, Math.round(targetX - dp(19)));
+                        bubbleParams.y = Math.max(dp(64), Math.round(targetY - dp(19)));
+                        try { windowManager.updateViewLayout(gameBubble, bubbleParams); } catch (Exception ignored) {}
+                    }
                     requestCapture(true, targetX, targetY);
                 } else {
                     float targetX = bubbleParams.x + dp(19);
@@ -358,7 +367,9 @@ public final class ScreenTextAccessibilityService extends AccessibilityService {
     }
 
     private void restoreBubbleAfterCapture() {
-        if (gameBubble != null) gameBubble.setVisibility(View.VISIBLE);
+        main.post(() -> {
+            if (gameBubble != null) gameBubble.setVisibility(View.VISIBLE);
+        });
     }
 
     private void captureGameWindow() {
