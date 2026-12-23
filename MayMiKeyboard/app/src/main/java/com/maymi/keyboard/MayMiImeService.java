@@ -2180,6 +2180,7 @@ public class MayMiImeService extends InputMethodService {
             return;
         }
         voiceListening=false;
+        cancelVoiceMaxTimeout();
         finishVoiceCaptureFeedback();
         stopVoiceVisualFeedback();
         showVoiceStatus("အသံကို စာသားပြောင်းနေပါတယ်…");
@@ -2240,9 +2241,10 @@ public class MayMiImeService extends InputMethodService {
                 @Override public void onBufferReceived(byte[] buffer){}
                 @Override public void onEndOfSpeech(){
                     if(session==voiceSessionId){
+                        voiceListening=false;
                         finishVoiceCaptureFeedback();
-                        // Keep the session active until final results arrive so Mic tap
-                        // can still manually stop/commit the pending transcript.
+                        stopVoiceVisualFeedback();
+                        // Keep the session active until final results arrive.
                         showVoiceStatus("ပြောထားတဲ့အသံကို စာသားပြောင်းနေပါတယ်…");
                     }
                 }
