@@ -31,8 +31,8 @@ public class MyanmarComposingBufferTest {
     }
 
     @Test public void eMovesAfterTheThirdConsonantInTwoConsonantSequences() {
-        assertEquals("မနမေ", compose("မန\\u1031မ"));
-        assertEquals("သမရေ", compose("သမ\\u1031ရ"));
+        assertEquals("မနမေ", compose("မန\u1031မ"));
+        assertEquals("သမရေ", compose("သမ\u1031ရ"));
     }
 
     private String compose(String input) {
