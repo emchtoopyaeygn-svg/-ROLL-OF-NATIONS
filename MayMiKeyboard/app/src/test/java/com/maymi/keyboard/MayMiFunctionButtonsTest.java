@@ -17,7 +17,7 @@ import org.robolectric.annotation.Config;
 import java.lang.reflect.Field;
 
 @RunWith(RobolectricTestRunner.class)
-@Config(sdk = 28)
+@Config(sdk = 33)
 public class MayMiFunctionButtonsTest {
     private static View find(View root,String textOrDescription){
         if(root==null)return null;
