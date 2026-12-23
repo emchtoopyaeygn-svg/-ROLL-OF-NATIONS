@@ -357,7 +357,7 @@ public final class ScreenTextAccessibilityService extends AccessibilityService {
             Toast.makeText(this, "Screenshot ဘာသာပြန်ရန် Android 11 နှင့်အထက် လိုအပ်ပါတယ်။", Toast.LENGTH_LONG).show();
             return;
         }
-        if (captureInFlight || !isMlbbForeground()) return;
+        if (!autoTranslateEnabled || captureInFlight || !isMlbbForeground()) return;
         seenLines.clear();
         captureInFlight = true;
         lastCaptureAt = System.currentTimeMillis();
