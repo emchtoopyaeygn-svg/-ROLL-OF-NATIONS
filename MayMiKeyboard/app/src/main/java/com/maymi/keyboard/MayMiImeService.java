@@ -2925,6 +2925,7 @@ public class MayMiImeService extends InputMethodService {
             candidates.setLayoutParams(params);
         }
         candidates.setAlpha(visible?1f:0f);
+        candidates.setVisibility(visible?View.VISIBLE:View.GONE);
     }
 
     private void renderQuickPhraseChips(){
