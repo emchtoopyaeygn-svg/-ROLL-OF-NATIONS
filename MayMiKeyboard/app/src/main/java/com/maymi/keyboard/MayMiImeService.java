@@ -279,7 +279,7 @@ public class MayMiImeService extends InputMethodService {
 
     @Override public void onCreate(){
         super.onCreate();
-        EmojiCompat.init(new BundledEmojiCompatConfig(this));
+        if(!EmojiCompat.isConfigured())EmojiCompat.init(new BundledEmojiCompatConfig(this));
         activeInstance=new WeakReference<>(this);
         dictionaryDb=new OfflineDictionaryDb(this);
         assetDictionaryDb=new DictionaryDatabaseHelper(this);
