@@ -93,7 +93,7 @@ public final class VoiceFeedbackSound {
                 envelope = Math.min(envelope, fadeOut);
             }
             double phase = 2.0 * Math.PI * frequency * i / SAMPLE_RATE;
-            double value = Math.sin(phase) * envelope * VOLUME;
+            double value = Math.sin(phase) * envelope;
             output[offset + i] = (short) Math.round(value * Short.MAX_VALUE);
         }
     }
