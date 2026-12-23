@@ -56,6 +56,7 @@ object MayMiOfflineVoice {
                     file.parentFile?.mkdirs()
                     VoiceModelDownloadWorker.enqueue(context.applicationContext)
                     post{listener.onStatus("အသံမော်ဒယ် နောက်ခံမှာ ဒေါင်းလုဒ်လုပ်နေပါတယ်။ ရာခိုင်နှုန်းကို Keyboard မှာ ကြည့်နိုင်ပါတယ်။")}
+                    post{listener.onError("အသံမော်ဒယ် ဒေါင်းလုဒ်ပြီးမှ အသုံးပြုနိုင်ပါမယ်။")}
                     return@execute
                 }
                 if(stopFlag.get()) return@execute
@@ -76,6 +77,7 @@ object MayMiOfflineVoice {
                 val pcm=File(context.cacheDir,"maymi-voice.wav")
                 val partialPcm=ByteArrayOutputStream()
                 FileOutputStream(pcm).use { out ->
+                    out.write(ByteArray(44))
                     val buffer=ByteArray(8192)
                     var total=0
                     var lastPartialAt=0
@@ -113,6 +115,7 @@ object MayMiOfflineVoice {
                                     val partialFile=File(context.cacheDir,"maymi-voice-partial.wav")
                                     try{
                                         FileOutputStream(partialFile).use { partialOut ->
+                                            partialOut.write(ByteArray(44))
                                             partialOut.write(snapshot)
                                             partialOut.fd.sync()
                                         }
