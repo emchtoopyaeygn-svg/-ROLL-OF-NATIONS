@@ -2645,6 +2645,7 @@ public class MayMiImeService extends InputMethodService {
         for(int i=0;i<3;i++){
             final String replacement=labels[i];
             TextView slot=new TextView(this);
+            boolean dark=bg==Color.rgb(22,22,24);
             slot.setText(replacement);slot.setTextSize(12);slot.setTypeface(Typeface.DEFAULT,Typeface.BOLD);
             slot.setTextColor(dark?Color.WHITE:Color.rgb(28,28,30));slot.setGravity(Gravity.CENTER);slot.setSingleLine(true);
             slot.setEllipsize(android.text.TextUtils.TruncateAt.END);
