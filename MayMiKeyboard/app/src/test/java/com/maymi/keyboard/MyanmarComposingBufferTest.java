@@ -45,6 +45,51 @@ public class MyanmarComposingBufferTest {
         assertEquals("ရေရောလား", composing.toString());
     }
 
+    @Test public void eAfterOpenVowelSyllableMovesAfterTheNextBase() {
+        StringBuilder composing = new StringBuilder();
+        boolean pending = MyanmarComposingBuffer.append(composing, "လာ", false);
+        pending = MyanmarComposingBuffer.append(composing, "\u1031", pending);
+        assertTrue(pending);
+        pending = MyanmarComposingBuffer.append(composing, "မ", pending);
+        assertFalse(pending);
+        assertEquals("လာမေ", composing.toString());
+    }
+
+    @Test public void reordersEAfterMedialsAndStackedConsonants() {
+        StringBuilder composing = new StringBuilder();
+        boolean pending = MyanmarComposingBuffer.append(composing, "\u1031", false);
+        pending = MyanmarComposingBuffer.append(composing, "ပ", pending);
+        pending = MyanmarComposingBuffer.append(composing, "\u103C", pending);
+        pending = MyanmarComposingBuffer.append(composing, "ာင်း", pending);
+        assertEquals("ပြောင်း", composing.toString());
+
+        composing.setLength(0);
+        pending = MyanmarComposingBuffer.append(composing, "\u1031", false);
+        pending = MyanmarComposingBuffer.append(composing, "က", pending);
+        pending = MyanmarComposingBuffer.append(composing, "\u103B", pending);
+        pending = MyanmarComposingBuffer.append(composing, "ျာင်း", pending);
+        assertEquals("ကျောင်း", composing.toString());
+    }
+
+    @Test public void nonBaseCharacterCancelsPendingEReordering() {
+        StringBuilder composing = new StringBuilder();
+        boolean pending = MyanmarComposingBuffer.append(composing, "\u1031", false);
+        pending = MyanmarComposingBuffer.append(composing, " ", pending);
+        assertFalse(pending);
+        pending = MyanmarComposingBuffer.append(composing, "မ", pending);
+        assertEquals("ေ မ", composing.toString());
+    }
+
+    @Test public void backspaceAfterEAllowsNextBaseToBeReordered() {
+        StringBuilder composing = new StringBuilder();
+        boolean pending = MyanmarComposingBuffer.append(composing, "\u1031", false);
+        MyanmarComposingBuffer.backspace(composing);
+        pending = composing.toString().endsWith("\u1031");
+        pending = MyanmarComposingBuffer.append(composing, "\u1031", pending);
+        pending = MyanmarComposingBuffer.append(composing, "မ", pending);
+        assertEquals("မေ", composing.toString());
+    }
+
     @Test public void composingBufferDoesNotDuplicateCharacters() {
         StringBuilder composing = new StringBuilder();
         boolean pending = false;
