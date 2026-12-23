@@ -45,8 +45,8 @@ public class MayMiLandscapeCrashTest {
             assertTrue("keyboard panel must contain its normal controls",
                     panel instanceof ViewGroup && ((ViewGroup) panel).getChildCount() > 0);
             assertNoRecoveryPlaceholder(panel);
-            assertTrue("landscape keyboard root must remain visible",
-                    root.getVisibility() == View.VISIBLE);
+            assertEquals("keyboard panel must remain visible inside the IME host",
+                    View.VISIBLE, panel.getVisibility());
 
             View candidates = getField(service, "candidates");
             assertEquals("idle landscape suggestion strip must collapse to 0dp",
