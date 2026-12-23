@@ -11,6 +11,13 @@ public class MyanmarDirectCommitPolicyTest {
         for (int i = 0; i < input.length();) {
             int cp = input.codePointAt(i);
             String unit = new String(Character.toChars(cp));
+            if (Character.isWhitespace(cp) || cp == 0x104A || cp == 0x104B) {
+                editor.append(unit);
+                active.setLength(0);
+                pendingE = false;
+                i += Character.charCount(cp);
+                continue;
+            }
             if (MyanmarDirectCommitPolicy.startsNewSyllable(active, unit, pendingE)) {
                 active.setLength(0);
                 pendingE = false;
@@ -33,7 +40,7 @@ public class MyanmarDirectCommitPolicyTest {
         assertEquals("သုံး", simulateDirectCommit("သုံး"));
     }
     @Test public void directCommitPreservesKinziAndStacking() {
-        assertEquals("သင်္ကေတ", simulateDirectCommit("သင်္ကေတ"));
+        assertEquals("သင်္ကေတ", simulateDirectCommit("သင်္ေကတ"));
     }
     @Test public void directCommitPreservesPreviouslyReportedSyllableSequence() {
         assertEquals("ခုနကဆို", simulateDirectCommit("ခုနကဆို"));
