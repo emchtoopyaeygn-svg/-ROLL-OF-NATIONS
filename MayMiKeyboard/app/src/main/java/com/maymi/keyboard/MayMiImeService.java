@@ -88,7 +88,10 @@ public class MayMiImeService extends InputMethodService {
     private final Handler handler=new Handler(Looper.getMainLooper());
     private final Handler handwritingHandler=new Handler(Looper.getMainLooper());
     private boolean deletePressed=false;
+    private long deleteDownTime=0;
     private Runnable deleteRepeatTask;
+    private boolean privateInputField=false;
+    private long lastSpaceTapTime=0;
     private final List<String> paliWords=new ArrayList<>();
     private final List<String> myanmarWords=new ArrayList<>();
     private volatile boolean paliLoaded=false;
@@ -383,7 +386,37 @@ public class MayMiImeService extends InputMethodService {
     @Override public void onStartInputView(android.view.inputmethod.EditorInfo info,boolean restarting){
         super.onStartInputView(info,restarting);
         clearPendingPreposed(getCurrentInputConnection());
-        typedBuffer=""; refreshCandidates(); attachVoiceDownloadObserver();
+        privateInputField=isPasswordInput(info);
+        typedBuffer="";
+        shift=english&&!myanglishMode&&!privateInputField&&isEnglishSentenceStart();
+        englishCapsLock=false;lastEnglishShiftTap=0;
+        lastSpaceTapTime=0;
+        if(privateInputField&&candidates!=null)candidates.removeAllViews();
+        refreshCandidates(); attachVoiceDownloadObserver();
+    }
+    private boolean isPasswordInput(android.view.inputmethod.EditorInfo info){
+        if(info==null)return false;
+        int inputClass=info.inputType&android.text.InputType.TYPE_MASK_CLASS;
+        int variation=info.inputType&android.text.InputType.TYPE_MASK_VARIATION;
+        return (inputClass==android.text.InputType.TYPE_CLASS_TEXT&&
+                (variation==android.text.InputType.TYPE_TEXT_VARIATION_PASSWORD||
+                 variation==android.text.InputType.TYPE_TEXT_VARIATION_WEB_PASSWORD))||
+               (inputClass==android.text.InputType.TYPE_CLASS_NUMBER&&
+                variation==android.text.InputType.TYPE_NUMBER_VARIATION_PASSWORD);
+    }
+    private boolean isEnglishSentenceStart(){
+        if(!english||myanglishMode||privateInputField)return false;
+        InputConnection ic=getCurrentInputConnection();
+        if(ic==null)return true;
+        CharSequence before=ic.getTextBeforeCursor(4,0);
+        if(before==null||before.length()==0)return true;
+        String text=before.toString();
+        return text.endsWith(". ")||text.endsWith("! ")||text.endsWith("? ");
+    }
+    private void updateEnglishAutoCaps(){
+        if(!english||myanglishMode||privateInputField)return;
+        boolean shouldShift=isEnglishSentenceStart();
+        if(shouldShift!=shift&&!englishCapsLock){shift=shouldShift;rebuild();}
     }
     @Override public void onFinishInputView(boolean finishingInput){
         handwritingHandler.removeCallbacksAndMessages(null);
@@ -628,9 +661,16 @@ public class MayMiImeService extends InputMethodService {
         v.setOnClickListener(w->action.run());
         if("Backspace".equals(description)){
             v.setOnTouchListener((view,event)->{
-                if(event.getActionMasked()==MotionEvent.ACTION_DOWN){stopDeleteRepeat();deletePressed=true;backspace();
-                    deleteRepeatTask=new Runnable(){public void run(){if(!deletePressed)return;backspace();handler.postDelayed(this,65);}};
-                    handler.postDelayed(deleteRepeatTask,420);return true;}
+                if(event.getActionMasked()==MotionEvent.ACTION_DOWN){
+                    stopDeleteRepeat();deletePressed=true;deleteDownTime=android.os.SystemClock.uptimeMillis();backspace();
+                    deleteRepeatTask=new Runnable(){public void run(){
+                        if(!deletePressed)return;
+                        long held=android.os.SystemClock.uptimeMillis()-deleteDownTime;
+                        if(held>=600)deleteWordBeforeCursor();else backspace();
+                        handler.postDelayed(this,held>=600?90:65);
+                    }};
+                    handler.postDelayed(deleteRepeatTask,65);return true;
+                }
                 if(event.getActionMasked()==MotionEvent.ACTION_UP||event.getActionMasked()==MotionEvent.ACTION_CANCEL){stopDeleteRepeat();return true;}
                 return true;
             });
@@ -643,27 +683,51 @@ public class MayMiImeService extends InputMethodService {
         p.setMargins(dp(2),keyDp(1),dp(2),keyDp(1));row.addView(v,p);
         final float[] downX={0f};
         final float swipeThreshold=dp(42);
+        final float[] downX={0f},downY={0f},lastCursorX={0f};
+        final boolean[] trackpad={false};
+        final float swipeThreshold=dp(42),cursorStep=dp(12);
+        final long[] downAt={0};
         v.setOnTouchListener((view,event)->{
             switch(event.getActionMasked()){
                 case MotionEvent.ACTION_DOWN:
-                    downX[0]=event.getX();
+                    downX[0]=event.getX();downY[0]=event.getY();lastCursorX[0]=event.getX();
+                    downAt[0]=android.os.SystemClock.uptimeMillis();trackpad[0]=false;
                     if(vibrationEnabled)view.performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP);
-                    view.setScaleX(.98f);view.setScaleY(.98f);
+                    view.setScaleX(.98f);view.setScaleY(.98f);return true;
+                case MotionEvent.ACTION_MOVE:
+                    float dx=event.getX()-downX[0];
+                    if(!trackpad[0]&&android.os.SystemClock.uptimeMillis()-downAt[0]>=150
+                            &&Math.abs(dx)<swipeThreshold&&Math.abs(event.getY()-downY[0])<dp(24)){
+                        trackpad[0]=true;lastCursorX[0]=event.getX();
+                    }
+                    if(trackpad[0]){
+                        float movement=event.getX()-lastCursorX[0];
+                        int steps=(int)(movement/cursorStep);
+                        if(steps!=0){
+                            InputConnection ic=getCurrentInputConnection();
+                            if(ic!=null){int keyCode=steps<0?android.view.KeyEvent.KEYCODE_DPAD_LEFT:android.view.KeyEvent.KEYCODE_DPAD_RIGHT;
+                                for(int i=0;i<Math.abs(steps);i++)ic.sendDownUpKeyEvents(keyCode);}
+                            lastCursorX[0]+=steps*cursorStep;
+                        }
+                    }
                     return true;
                 case MotionEvent.ACTION_UP:
                     float delta=event.getX()-downX[0];
+                    long held=android.os.SystemClock.uptimeMillis()-downAt[0];
                     view.setScaleX(1f);view.setScaleY(1f);
-                    if(Math.abs(delta)>=swipeThreshold){
-                        switchInputMode(delta>0?1:-1);
+                    if(trackpad[0])return true;
+                    if(held<150&&Math.abs(delta)>=swipeThreshold){switchInputMode(delta>0?1:-1);}
+                    else if(held>=150&&Math.abs(delta)>=swipeThreshold){
+                        InputConnection ic=getCurrentInputConnection();
+                        if(ic!=null){int keyCode=delta<0?android.view.KeyEvent.KEYCODE_DPAD_LEFT:android.view.KeyEvent.KEYCODE_DPAD_RIGHT;
+                            int steps=Math.max(1,(int)(Math.abs(delta)/cursorStep));for(int i=0;i<steps;i++)ic.sendDownUpKeyEvents(keyCode);}
                     }else{
-                        tapAction.run();
+                        if(english&&!myanglishMode)typeText(" ");else tapAction.run();
                     }
                     return true;
                 case MotionEvent.ACTION_CANCEL:
-                    view.setScaleX(1f);view.setScaleY(1f);
-                    return true;
-                default:
-                    return true;
+                    view.setScaleX(1f);view.setScaleY(1f);return true;
+                default:return true;
             }
         });
     }
@@ -882,11 +946,28 @@ public class MayMiImeService extends InputMethodService {
         }
     }
     private void stopDeleteRepeat(){
-        deletePressed=false;
+        deletePressed=false;deleteDownTime=0;
         if(deleteRepeatTask!=null){
             handler.removeCallbacks(deleteRepeatTask);
             deleteRepeatTask=null;
         }
+    }
+    private void deleteWordBeforeCursor(){
+        InputConnection ic=getCurrentInputConnection();if(ic==null)return;
+        if(myanglishMode&&!typedBuffer.isEmpty()){
+            int end=typedBuffer.length();
+            while(end>0&&Character.isWhitespace(typedBuffer.codePointBefore(end)))end-=Character.charCount(typedBuffer.codePointBefore(end));
+            while(end>0&&!Character.isWhitespace(typedBuffer.codePointBefore(end)))end-=Character.charCount(typedBuffer.codePointBefore(end));
+            typedBuffer=typedBuffer.substring(0,end);
+            ic.setComposingText(typedBuffer,1);refreshCandidates();return;
+        }
+        CharSequence before=ic.getTextBeforeCursor(256,0);
+        if(before==null||before.length()==0)return;
+        int end=before.length();
+        while(end>0&&Character.isWhitespace(Character.codePointBefore(before,end)))end-=Character.charCount(Character.codePointBefore(before,end));
+        while(end>0&&!Character.isWhitespace(Character.codePointBefore(before,end)))end-=Character.charCount(Character.codePointBefore(before,end));
+        int count=Character.codePointCount(before,end,before.length());
+        if(count>0){deleteBeforeCodePoints(ic,count);typedBuffer="";refreshCandidates();}
     }
     private TextView key(String label,boolean function,int size){
         TextView v=new TextView(this); v.setText(label); v.setTextSize(size); v.setTextColor(ink);
@@ -1690,8 +1771,20 @@ public class MayMiImeService extends InputMethodService {
         if(english&&!myanglishMode){
             // Standard English is committed verbatim: no Myanglish dictionary,
             // composing underline, phonetic fallback, or Myanmar autocorrection.
+            if(" ".equals(value)&&!privateInputField){
+                long now=android.os.SystemClock.uptimeMillis();
+                if(lastSpaceTapTime>0&&now-lastSpaceTapTime<=300){
+                    CharSequence before=ic.getTextBeforeCursor(1,0);
+                    if(before!=null&&before.length()==1&&before.charAt(0)==' '){
+                        ic.deleteSurroundingText(1,0);ic.commitText(". ",1);
+                        lastSpaceTapTime=0;typedBuffer="";shift=true;rebuild();refreshCandidates();return;
+                    }
+                }
+                lastSpaceTapTime=now;
+            }else if(!value.isEmpty())lastSpaceTapTime=0;
             ic.commitText(value,1);
             typedBuffer="";
+            if(" ".equals(value)||"\n".equals(value)||".".equals(value)||"!".equals(value)||"?".equals(value))updateEnglishAutoCaps();
             refreshCandidates();
             return;
         }
@@ -1921,7 +2014,7 @@ public class MayMiImeService extends InputMethodService {
         List<String> found=new ArrayList<>();
         // Suggestions are user-configurable. When the composing buffer is empty,
         // continue a known Pali/Buddhist phrase from the text immediately before the cursor.
-        if(!suggestionsEnabled)return;
+        if(!suggestionsEnabled||privateInputField)return;
         // English QWERTY has no Myanmar/Myanglish dictionary suggestions.
         // Keep the candidate strip clean until an English suggestion engine exists.
         if(english&&!myanglishMode)return;
