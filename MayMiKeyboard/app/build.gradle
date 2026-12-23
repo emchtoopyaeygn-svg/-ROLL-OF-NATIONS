@@ -8,7 +8,15 @@ android {
         sourceCompatibility JavaVersion.VERSION_17
         targetCompatibility JavaVersion.VERSION_17
     }
-    testOptions { unitTests.includeAndroidResources = true }
+    testOptions {
+        unitTests {
+            includeAndroidResources = true
+            all {
+                systemProperty 'robolectric.offline', 'false'
+                systemProperty 'robolectric.dependency.repo.url', 'https://repo1.maven.org/maven2'
+            }
+        }
+    }
     defaultConfig {
         applicationId 'com.htookeyboard'
         minSdk 24
