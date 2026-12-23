@@ -2357,7 +2357,7 @@ public class MayMiImeService extends InputMethodService {
                     CharSequence before=ic.getTextBeforeCursor(1,0);
                     if(before!=null&&before.length()==1&&before.charAt(0)==' '){
                         ic.deleteSurroundingText(1,0);safeCommitText(ic,". ",1);
-                        lastSpaceTapTime=0;typedBuffer="";shift=true;rebuild();refreshCandidates();return;
+                        lastSpaceTapTime=0;typedBuffer="";activeWordBuffer.setLength(0);shift=true;rebuild();refreshCandidates();return;
                     }
                 }
                 lastSpaceTapTime=now;
