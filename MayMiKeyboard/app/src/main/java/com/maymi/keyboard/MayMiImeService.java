@@ -173,7 +173,7 @@ public class MayMiImeService extends InputMethodService {
         {"ဆ","တ","န","မ","အ","ပ","က","င","သ","စ"},
         {"ေ","ျ","ိ","်","ါ","့","ြ","ု","ူ","း"},
         {"ဖ","ထ","ခ","လ","ဘ","ည","ာ","ယ","ဥ"},
-        {"ဇ","ဌ","ဃ","ဠ","ဟ","ရ","ဝ"}
+        {"ဇ","ဌ","ဃ","ဠ","ဟ","ရ","ဝ","ဂ"}
     };
     private static final String[][] MM_SHIFT = {
         {"၁","၂","၃","၄","၅","၆","၇","၈","၉","၀"},
@@ -537,9 +537,9 @@ public class MayMiImeService extends InputMethodService {
 
         // Bottom navigation: Myanmar modes expose both Burmese punctuation marks.
         LinearLayout bottom=new LinearLayout(this); bottom.setGravity(Gravity.CENTER);
-        String symbolLabel=symbols?(english?"ABC":"ကခဂ"):(english?"123":"?၁၂၃");
+        String symbolLabel=symbols?(english?"ABC":"ကခဂ"):(english?"123":"၁၂၃");
         String spaceLabel=english?"English":"မြန်မာ";
-        addBottom(bottom,symbolLabel,1.3f,()->{symbols=!symbols;shift=false;rebuild();});
+        addBottom(bottom,symbolLabel,1.4f,()->{symbols=!symbols;shift=false;rebuild();});
         addBottomIcon(bottom,R.drawable.ic_keyboard_emoji,"Emoji",1.0f,this::showEmojiPicker);
         addBottomIcon(bottom,R.drawable.ic_keyboard_globe,"ဘာသာစကားပြောင်းရန်",1.0f,this::cycleInputMode);
         addSpacebarKey(bottom,spaceLabel,3.2f,()->{
