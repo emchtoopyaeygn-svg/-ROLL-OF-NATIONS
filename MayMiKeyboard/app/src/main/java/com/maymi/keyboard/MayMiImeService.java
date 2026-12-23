@@ -386,7 +386,7 @@ public class MayMiImeService extends InputMethodService {
         }
         typedBuffer="";
         activeWordBuffer.setLength(0);activeSyllableBuilder.setLength(0);hasPendingThawetho=false;characterKeyUpGate.reset();lastRenderedSuggestionKey="";
-        myanglishPhraseBuffer="";
+        
         lastAutoCorrectOriginal="";lastAutoCorrectCorrected="";lastAutoCorrectTerminator="";
         lastTextKeyProcessAt=0;
         privateInputField=isPasswordInput(info);
@@ -407,7 +407,7 @@ public class MayMiImeService extends InputMethodService {
         boolean directCommitCallback=android.os.SystemClock.uptimeMillis()-lastDirectMyanmarCommitAt<directCommitGrace;
         boolean manualCursorMove=moved&&Math.abs(newSelStart-oldSelStart)>1&&!directCommitCallback;
         if(manualCursorMove){
-            typedBuffer="";activeWordBuffer.setLength(0);activeSyllableBuilder.setLength(0);hasPendingThawetho=false;myanglishPhraseBuffer="";
+            typedBuffer="";activeWordBuffer.setLength(0);activeSyllableBuilder.setLength(0);hasPendingThawetho=false;
             latestQueryId.incrementAndGet();dictionaryRequestSequence.incrementAndGet();
             refreshCandidates();
         }
@@ -1463,7 +1463,7 @@ public class MayMiImeService extends InputMethodService {
 
     private void closePaliPanelToMyanmar(){
         english=false;
-        myanglishMode=false;
+        
         symbols=false;
         shift=false;
         englishCapsLock=false;
@@ -1582,7 +1582,7 @@ public class MayMiImeService extends InputMethodService {
         modes.addView(back,backParams);
         back.setOnClickListener(v->{
             exitHandwritingMode();
-            english=false;myanglishMode=false;paliMode=false;handwriting=false;
+            english=false;paliMode=false;handwriting=false;
             symbols=false;shift=false;englishCapsLock=false;lastEnglishShiftTap=0;
             rebuild();
         });
@@ -1646,7 +1646,7 @@ public class MayMiImeService extends InputMethodService {
         icon.setOnClickListener(v->action.run());
     }
     private void setHandwritingStatus(String message){
-        if(message!=null&&("en-US".equals(handwritingLanguage)||"myanglish".equals(handwritingLanguage))){
+        if(message!=null&&"en-US".equals(handwritingLanguage)){
             if(message.contains("ရေးနေပါတယ်"))message="Writing...";
             else if(message.contains("ဖတ်နေပါတယ်"))message="Recognizing handwriting...";
             else if(message.contains("စာလုံးမတွေ့"))message="No text found. Try another stroke.";
@@ -2293,7 +2293,7 @@ public class MayMiImeService extends InputMethodService {
             playKeySound(AudioManager.FX_KEYPRESS_RETURN);ic.performEditorAction(action);}
         else typeText("\n");
         typedBuffer="";activeWordBuffer.setLength(0);
-        if(myanglishMode)myanglishPhraseBuffer="";
+        
     }
     private void chooseCandidate(String word){
         lastTextKeyProcessAt=android.os.SystemClock.uptimeMillis();
@@ -2302,7 +2302,7 @@ public class MayMiImeService extends InputMethodService {
             word=MyanmarSpellChecker.normalizeAndValidate(word);
             if(word.isEmpty())return;
         }
-        if(myanglishMode){chooseMyanglishEquivalent(word);return;}
+        
         if(currentLanguageMode()==LanguageMode.ENGLISH){
             int count=typedBuffer.codePointCount(0,typedBuffer.length());
             if(count>0)deleteBeforeCodePoints(ic,count);
