@@ -597,8 +597,8 @@ public class MayMiImeService extends InputMethodService {
             tab.setIncludeFontPadding(false);
             tab.setContentDescription(EmojiPickerData.CATEGORY_NAMES[i]);
             tab.setBackground(i==selectedEmojiCategory
-                    ?round(darkThemeActive()?Color.rgb(65,69,91):Color.rgb(185,191,213),dp(18))
-                    :borderlessSelectableBackground());
+                    ?round(liquidGlassTheme?functionBg:(darkThemeActive()?Color.rgb(65,69,91):Color.rgb(185,191,213)),dp(18))
+                    :(liquidGlassTheme?round(functionBg,dp(18)):borderlessSelectableBackground()));
             LinearLayout.LayoutParams tabParams=new LinearLayout.LayoutParams(0,dp(36),1f);
             tabParams.setMargins(dp(1),0,dp(1),0);
             icons.addView(tab,tabParams);
@@ -611,8 +611,8 @@ public class MayMiImeService extends InputMethodService {
                 for(int j=0;j<icons.getChildCount();j++){
                     View child=icons.getChildAt(j);
                     child.setBackground(j==category
-                            ?round(darkThemeActive()?Color.rgb(65,69,91):Color.rgb(185,191,213),dp(18))
-                            :borderlessSelectableBackground());
+                            ?round(liquidGlassTheme?functionBg:(darkThemeActive()?Color.rgb(65,69,91):Color.rgb(185,191,213)),dp(18))
+                            :(liquidGlassTheme?round(functionBg,dp(18)):borderlessSelectableBackground()));
                 }
             });
         }
@@ -620,7 +620,7 @@ public class MayMiImeService extends InputMethodService {
         ImageView delete=new ImageView(this);
         delete.setImageResource(R.drawable.ic_keyboard_backspace);
         delete.setColorFilter(ink);delete.setScaleType(ImageView.ScaleType.CENTER_INSIDE);
-        delete.setBackground(borderlessSelectableBackground());
+        delete.setBackground(liquidGlassTheme?round(functionBg,dp(10)):borderlessSelectableBackground());
         delete.setContentDescription("Backspace");
         bottom.addView(delete,new LinearLayout.LayoutParams(dp(42),dp(36)));
         delete.setOnTouchListener((view,event)->{
@@ -2739,7 +2739,7 @@ public class MayMiImeService extends InputMethodService {
             TextView slot=new TextView(this);
             boolean dark=bg==Color.rgb(22,22,24);
             slot.setText(replacement);slot.setTextSize(12);slot.setTypeface(Typeface.DEFAULT,Typeface.BOLD);
-            slot.setTextColor(dark?Color.WHITE:Color.rgb(28,28,30));slot.setGravity(Gravity.CENTER);slot.setSingleLine(true);
+            slot.setTextColor(liquidGlassTheme?Color.WHITE:(dark?Color.WHITE:Color.rgb(28,28,30)));slot.setGravity(Gravity.CENTER);slot.setSingleLine(true);
             slot.setEllipsize(android.text.TextUtils.TruncateAt.END);
             slot.setPadding(dp(5),0,dp(5),0);
             GradientDrawable surface=new GradientDrawable();
