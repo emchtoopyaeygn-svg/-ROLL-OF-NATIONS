@@ -378,6 +378,7 @@ public class MayMiImeService extends InputMethodService {
         myanglishPhraseBuffer="";
         lastAutoCorrectOriginal="";lastAutoCorrectCorrected="";lastAutoCorrectTerminator="";
         lastTextKeyProcessAt=0;lastTextKeyValue="";
+        privateInputField=isPasswordInput(info);
         shift=english&&!myanglishMode&&!privateInputField&&isEnglishSentenceStart();
         englishCapsLock=false;lastEnglishShiftTap=0;
         lastSpaceTapTime=0;
@@ -2250,12 +2251,12 @@ public class MayMiImeService extends InputMethodService {
     }
     private void typeText(String value){
         if(value==null)return;
+        InputConnection ic=getCurrentInputConnection();if(ic==null)return;
         long keyEventTime=android.os.SystemClock.uptimeMillis();
         if(value.equals(lastTextKeyValue)&&keyEventTime-lastTextKeyProcessAt>=0
                 &&keyEventTime-lastTextKeyProcessAt<40)return;
         lastTextKeyValue=value;
         lastTextKeyProcessAt=keyEventTime;
-        InputConnection ic=getCurrentInputConnection();if(ic==null)return;
         if(!english&&!myanglishMode){
             if("\u1031".equals(value)){
                 preposedInputState.pressThawetho();
