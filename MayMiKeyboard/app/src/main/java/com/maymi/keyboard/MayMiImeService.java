@@ -2356,7 +2356,7 @@ public class MayMiImeService extends InputMethodService {
             refreshCandidates();return;
         }
         if(!english&&!value.trim().isEmpty()){
-            String combined=MyanmarSpellChecker.normalizeAndValidate(typedBuffer+value);
+            String combined=MyanmarSpellChecker.normalizeAndValidate(activeWordBuffer.toString()+value);
             if(combined.isEmpty())return;
             if(!typedBuffer.isEmpty()){
                 deleteBeforeCodePoints(ic,typedBuffer.codePointCount(0,typedBuffer.length()));
@@ -2597,7 +2597,7 @@ public class MayMiImeService extends InputMethodService {
             if(mode==LanguageMode.MYANGLISH)return;
             if(mode==LanguageMode.PALI){
                 InputConnection ic=getCurrentInputConnection();
-                CharSequence before=ic==null?null:ic.getTextBeforeCursor(256,0);
+                CharSequence before=ic==null?null:ic.getTextBeforeCursor(24,0);
                 if(paliPhrasePredictor!=null)paliPhrasePredictor.nextWordsAsync(before,next->{
                     if(requestId!=dictionaryRequestSequence.get()||currentLanguageMode()!=mode
                             ||candidates==null||!typedBuffer.isEmpty())return;
@@ -2699,19 +2699,27 @@ public class MayMiImeService extends InputMethodService {
                 }
                 if(myId!=latestQueryId.get()||serviceDestroyed)return;
                 final List<OfflineDictionaryDb.Entry> results=entries;
+                DictionaryDatabaseHelper assets=assetDictionaryDb;
+                String assetCorrection=null;
+                List<String> assetSpellings=new ArrayList<>();
+                if(assets!=null){
+                    if(myId!=latestQueryId.get()||serviceDestroyed)return;
+                    assetCorrection=assets.findCorrection(prefix);
+                    if(myId!=latestQueryId.get()||serviceDestroyed)return;
+                    assetSpellings=assets.spellcheckPrefix(prefix,3);
+                }
+                final String correctionResult=assetCorrection;
+                final List<String> spellingResults=assetSpellings;
+                if(myId!=latestQueryId.get()||serviceDestroyed)return;
                 handler.post(()->{
                     if(requestId!=latestQueryId.get()||requestId!=dictionaryRequestSequence.get()||currentLanguageMode()!=LanguageMode.MYANMAR||candidates==null||!prefix.equals(typedBuffer))return;
                     List<String> dictionaryWords=new ArrayList<>();
                     for(OfflineDictionaryDb.Entry entry:results){
                         if(entry!=null&&entry.script!=null&&!dictionaryWords.contains(entry.script))dictionaryWords.add(entry.script);
                     }
-                    DictionaryDatabaseHelper assets=assetDictionaryDb;
-                    if(assets!=null){
-                        String correction=assets.findCorrection(prefix);
-                        if(correction!=null&&!dictionaryWords.contains(correction))dictionaryWords.add(0,correction);
-                        for(String value:assets.spellcheckPrefix(prefix,3))
-                            if(!dictionaryWords.contains(value))dictionaryWords.add(value);
-                    }
+                    if(correctionResult!=null&&!dictionaryWords.contains(correctionResult))dictionaryWords.add(0,correctionResult);
+                    for(String value:spellingResults)
+                        if(!dictionaryWords.contains(value))dictionaryWords.add(value);
                     filterPaliCandidates(dictionaryWords);
                     List<String> excludedPali;
                     synchronized(paliWords){excludedPali=new ArrayList<>(paliWords);}
@@ -2806,7 +2814,9 @@ public class MayMiImeService extends InputMethodService {
                 String myanmar=myanglishDictionary==null?null:myanglishDictionary.exact(romanized);
                 if(myId!=latestQueryId.get()||serviceDestroyed)return;
                 String englishMeaning=null;
+                if(myId!=latestQueryId.get()||serviceDestroyed)return;
                 OfflineDictionaryDb.Entry entry=dictionaryDb==null?null:dictionaryDb.findRoman(romanized,"my");
+                if(myId!=latestQueryId.get()||serviceDestroyed)return;
                 if(entry==null&&dictionaryDb!=null)entry=dictionaryDb.findRoman(phrase,"my");
                 if(entry!=null){
                     if(myanmar==null||myanmar.isEmpty())myanmar=entry.script;
@@ -2818,6 +2828,7 @@ public class MayMiImeService extends InputMethodService {
                 }
                 if(myanmar==null||myanmar.isEmpty())myanmar=phrase;
                 if(englishMeaning==null||englishMeaning.trim().isEmpty()){
+                    if(myId!=latestQueryId.get()||serviceDestroyed)return;
                     OfflineDictionaryDb.Entry translation=dictionaryDb==null?null:dictionaryDb.findMyanmarTranslation(myanmar);
                     if(translation!=null)englishMeaning=translation.englishMeaning;
                 }
