@@ -163,7 +163,7 @@ public final class ScreenTextAccessibilityService extends AccessibilityService {
         resultText.setTextColor(Color.WHITE);
         resultText.setTextSize(14);
         resultText.setTypeface(null, Typeface.BOLD);
-        resultText.setMaxWidth(dp(240));
+        resultText.setMaxWidth(dp(220));
         resultText.setPadding(0, 0, dp(5), 0);
         card.addView(resultText, new LinearLayout.LayoutParams(0, -2, 1f));
 
