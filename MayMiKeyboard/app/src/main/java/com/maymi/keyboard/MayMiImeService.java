@@ -162,9 +162,9 @@ public class MayMiImeService extends InputMethodService {
     private android.widget.ProgressBar handwritingProgress;
     private long lastDirectMyanmarCommitAt=0L;
     private boolean browserOrAutocompleteField=false;
-    private int bg=Color.rgb(22,22,24), keyBg=Color.rgb(44,44,46),
-        functionBg=Color.rgb(58,58,62), ink=Color.WHITE, muted=Color.rgb(198,205,218),
-        accent=Color.rgb(171,181,255);
+    private int bg=Color.rgb(17,19,24), keyBg=Color.rgb(43,45,52),
+        functionBg=Color.rgb(49,63,86), ink=Color.WHITE, muted=Color.rgb(190,197,210),
+        accent=Color.rgb(181,197,232);
 
     // Frozen/Zawgyi-Old inspired QWERTY map. Values are Unicode, not Zawgyi bytes.
     // All 33 Myanmar basic consonants are directly accessible on the main page.
@@ -305,8 +305,8 @@ public class MayMiImeService extends InputMethodService {
             bg=0xCC121622;keyBg=0x33FFFFFF;functionBg=0x2660A5FA;
             ink=Color.WHITE;muted=Color.rgb(218,226,240);accent=Color.rgb(151,204,255);
         }else if(dark){
-            bg=Color.rgb(22,22,24);keyBg=Color.rgb(44,44,46);functionBg=Color.rgb(58,58,62);
-            ink=Color.WHITE;muted=Color.rgb(198,205,218);accent=Color.rgb(171,181,255);
+            bg=Color.rgb(17,19,24);keyBg=Color.rgb(43,45,52);functionBg=Color.rgb(49,63,86);
+            ink=Color.WHITE;muted=Color.rgb(190,197,210);accent=Color.rgb(181,197,232);
         }else{
             bg=Color.rgb(209,211,217);keyBg=Color.WHITE;functionBg=Color.rgb(245,246,249);
             ink=Color.rgb(35,36,42);muted=Color.rgb(78,81,92);accent=Color.rgb(88,101,164);
@@ -534,7 +534,7 @@ public class MayMiImeService extends InputMethodService {
         // row, preserving the same 4-row body height as Myanmar.
         if(english||symbols){
             View rowSpacer=new View(this);
-            panel.addView(rowSpacer,new LinearLayout.LayoutParams(-1,dp(isLandscape()?37:52)));
+            panel.addView(rowSpacer,new LinearLayout.LayoutParams(-1,dp(isLandscape()?20:18)));
         }
 
         // Bottom navigation: Myanmar modes expose both Burmese punctuation marks.
@@ -1330,11 +1330,12 @@ public class MayMiImeService extends InputMethodService {
      */
     private android.graphics.drawable.Drawable create3DKeyBackground(
             int baseColor,int lipColor,int topHighlightColor,boolean pressed){
-        final int radius=dp(10);
+        final int radius=dp(8);
         final boolean lightMode=ink!=Color.WHITE&&!liquidGlassTheme;
-        final int base=lightMode?0xFFA3A8B5:0xFF0B0E17;
-        final int faceTop=lightMode?0xFFFFFFFF:0xFF2E364A;
-        final int faceBottom=lightMode?0xFFF2F4F8:0xFF1F2534;
+        final boolean actionKey=baseColor==functionBg;
+        final int base=lightMode?0xFFA3A8B5:0xFF0D0F14;
+        final int faceTop=lightMode?0xFFFFFFFF:(actionKey?0xFF35445F:0xFF34363E);
+        final int faceBottom=lightMode?0xFFF2F4F8:(actionKey?0xFF26344B:0xFF252830);
 
         // One dark depth shell, with no outline, sits beneath the raised glass face.
         GradientDrawable depth=new GradientDrawable();
@@ -1345,7 +1346,7 @@ public class MayMiImeService extends InputMethodService {
         GradientDrawable face=new GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM,
                 new int[]{faceTop,faceBottom});
         face.setCornerRadius(radius);
-        face.setStroke(Math.max(1,dp(0.8f)),0x38FFFFFF);
+        face.setStroke(Math.max(1,dp(0.65f)),0x2EFFFFFF);
 
         LayerDrawable layers=new LayerDrawable(new android.graphics.drawable.Drawable[]{depth,face});
         if(pressed){
@@ -1353,7 +1354,7 @@ public class MayMiImeService extends InputMethodService {
             layers.setLayerInset(1,0,dp(2.5f),0,dp(1));
         }else{
             layers.setLayerInset(0,0,0,0,0);
-            layers.setLayerInset(1,0,0,0,dp(3.5f));
+            layers.setLayerInset(1,0,0,0,dp(2.5f));
         }
         return layers;
     }
@@ -2895,8 +2896,8 @@ public class MayMiImeService extends InputMethodService {
                     liquidGlassTheme
                             ?new int[]{0x443E5275,0x33212A3B}
                             :new int[]{0x553D5B88,0x332A3C59});
-            glassChip.setCornerRadius(dp(12));
-            glassChip.setStroke(Math.max(1,dp(0.6f)),0x38FFFFFF);
+            glassChip.setCornerRadius(dp(9));
+            glassChip.setStroke(Math.max(1,dp(0.55f)),0x2EFFFFFF);
             chip.setBackground(glassChip);
             if(chip.getCurrentTextColor()==Color.WHITE)
                 chip.setShadowLayer(dp(1.2f),0,dp(1),0xB3000000);
