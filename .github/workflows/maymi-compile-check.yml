@@ -30,12 +30,24 @@ jobs:
       - uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: '8.9'
-      - name: Run unit tests, compile Java/resources and Android Lint (no APK)
+      - name: Run unit tests, compile Java/resources and Android Lint
         working-directory: MayMiKeyboard
         run: |
           if ! gradle --no-daemon :app:testDebugUnitTest :app:compileDebugJavaWithJavac :app:lintDebug; then
             cat app/build/intermediates/lint_intermediate_text_report/debug/lintReportDebug/lint-results-debug.txt || true
             exit 1
           fi
+      - name: Assemble debug APK
+        working-directory: MayMiKeyboard
+        run: gradle --no-daemon :app:assembleDebug
+      - name: Verify APK exists
+        run: test -s MayMiKeyboard/app/build/outputs/apk/debug/app-debug.apk
+      - name: Upload debug APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: MayMi-Keyboard-debug
+          path: MayMiKeyboard/app/build/outputs/apk/debug/app-debug.apk
+          if-no-files-found: error
+          retention-days: 14
 
 # Re-run compile verification after Myanglish source fix.
