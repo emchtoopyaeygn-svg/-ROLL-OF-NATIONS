@@ -7,7 +7,8 @@ final class MyanmarDirectCommitPolicy {
     static boolean startsNewSyllable(CharSequence active, String next, boolean pendingE) {
         if (active == null || active.length() == 0 || next == null || next.isEmpty()) return false;
         int cp = next.codePointAt(0);
-        if (cp == 0x1031) return true;
+        if (cp == 0x1031) return hasVowelMark(active)
+                || endsWith(active, 0x103A) || endsWith(active, 0x1037) || endsWith(active, 0x1038);
         if (!isMyanmarBase(cp) || pendingE || endsWith(active, 0x1039)) return false;
         if (endsWith(active, 0x103A) || endsWith(active, 0x1037) || endsWith(active, 0x1038)) return true;
         return countBases(active) > 1 && hasVowelMark(active);
