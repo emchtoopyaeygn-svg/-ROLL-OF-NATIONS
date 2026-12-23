@@ -21,15 +21,17 @@ jobs:
         with:
           distribution: 'temurin'
           java-version: '17'
+          cache: gradle
 
       - name: Set up Gradle 8.9
         uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: '8.9'
+          cache-disabled: false
 
       - name: Generate Gradle wrapper
         working-directory: MayMiKeyboard
-        run: gradle --no-daemon wrapper --gradle-version 8.9 --distribution-type bin
+        run: gradle --no-daemon --max-workers=2 wrapper --gradle-version 8.9 --distribution-type bin
 
       - name: Make Gradle wrapper executable
         working-directory: MayMiKeyboard
@@ -37,7 +39,7 @@ jobs:
 
       - name: Run unit tests
         working-directory: MayMiKeyboard
-        run: ./gradlew --no-daemon testDebugUnitTest
+        run: ./gradlew --no-daemon --max-workers=2 testDebugUnitTest assembleDebug
 
       - name: Upload unit test diagnostics
         if: always()
@@ -52,11 +54,6 @@ jobs:
 
       # GitHub Actions runs subsequent steps only after this test step succeeds.
       # A failing test therefore prevents APK assembly and artifact upload.
-      - name: Assemble debug APK
-        if: success()
-        working-directory: MayMiKeyboard
-        run: ./gradlew --no-daemon assembleDebug
-
       - name: Verify APK exists
         if: success()
         working-directory: MayMiKeyboard
