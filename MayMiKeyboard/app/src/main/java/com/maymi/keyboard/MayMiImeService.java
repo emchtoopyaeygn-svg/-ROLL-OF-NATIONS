@@ -1525,7 +1525,8 @@ public class MayMiImeService extends InputMethodService {
             if(preposedInputState.hasPending()){
                 if(MyanmarPreposedInputState.isBase(value)){
                     value=preposedInputState.consumeForBase(value);
-                    clearPendingPreposed(ic);
+                    ic.setComposingText("",1);
+                    ic.finishComposingText();
                 }else{
                     // Cancel pending signs at boundaries and before any unrelated input.
                     clearPendingPreposed(ic);
