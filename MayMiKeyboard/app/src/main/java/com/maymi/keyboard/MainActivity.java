@@ -36,7 +36,7 @@ public class MainActivity extends Activity {
     private android.widget.ScrollView settingsScroll;
     private EditText unlockCodeInput;
     private LinearLayout premiumCard;
-    private TextView keyboardSetupStatus;
+    private TextView keyboardEnabledStatus, keyboardSelectedStatus;
     private Button enableKeyboardButton, selectKeyboardButton, overlayPermissionButton, accessibilityPermissionButton;
     private TextView premiumStatus;
     private static final String PREMIUM_CODE="PeaceOverEverything25101997";
@@ -90,9 +90,11 @@ public class MainActivity extends Activity {
         Button choose=selectKeyboardButton;
         choose.setOnClickListener(v->((InputMethodManager)getSystemService(Context.INPUT_METHOD_SERVICE)).showInputMethodPicker());
         LinearLayout.LayoutParams chooseParams=match();chooseParams.topMargin=dp(7);setup.addView(choose,chooseParams);
-        keyboardSetupStatus=label("",12,Color.rgb(160,210,180),true);
-        keyboardSetupStatus.setPadding(dp(2),dp(9),0,0);setup.addView(keyboardSetupStatus);
-        updateKeyboardSetupStatus(keyboardSetupStatus);
+        keyboardEnabledStatus=label("",12,Color.rgb(148,163,184),true);
+        keyboardEnabledStatus.setPadding(dp(2),dp(9),0,0);setup.addView(keyboardEnabledStatus);
+        keyboardSelectedStatus=label("",12,Color.rgb(148,163,184),true);
+        keyboardSelectedStatus.setPadding(dp(2),dp(3),0,0);setup.addView(keyboardSelectedStatus);
+        updateKeyboardSetupStatus();
 
         root.addView(sectionTitle(ui(R.string.section_appearance)));
         LinearLayout themeCard=card(root);
@@ -256,17 +258,15 @@ public class MainActivity extends Activity {
 
     private boolean isKeyboardEnabled(){
         InputMethodManager imm=(InputMethodManager)getSystemService(INPUT_METHOD_SERVICE);
-        String own=getPackageName()+"/"+MayMiImeService.class.getName();
         if(imm==null)return false;
         for(android.view.inputmethod.InputMethodInfo info:imm.getEnabledInputMethodList())
-            if(own.equals(info.getId()))return true;
+            if(getPackageName().equals(info.getPackageName()))return true;
         return false;
     }
 
     private boolean isKeyboardSelected(){
-        String own=getPackageName()+"/"+MayMiImeService.class.getName();
         String current=Settings.Secure.getString(getContentResolver(),Settings.Secure.DEFAULT_INPUT_METHOD);
-        return own.equals(current);
+        return current!=null&&current.startsWith(getPackageName()+"/");
     }
 
     private boolean isScreenAccessibilityEnabled(){
@@ -284,13 +284,21 @@ public class MainActivity extends Activity {
         SetupStatusBadge.apply(selectKeyboardButton,isKeyboardSelected(),density);
         SetupStatusBadge.apply(overlayPermissionButton,android.os.Build.VERSION.SDK_INT<23||Settings.canDrawOverlays(this),density);
         SetupStatusBadge.apply(accessibilityPermissionButton,isScreenAccessibilityEnabled(),density);
-        if(keyboardSetupStatus!=null)updateKeyboardSetupStatus(keyboardSetupStatus);
+        updateKeyboardSetupStatus();
     }
 
-    private void updateKeyboardSetupStatus(TextView status){
+    private void updateKeyboardSetupStatus(){
         boolean enabled=isKeyboardEnabled(),selected=isKeyboardSelected();
-        status.setText((enabled?ui(R.string.status_enabled):ui(R.string.status_not_enabled))+"     "+(selected?ui(R.string.status_selected):ui(R.string.status_not_selected)));
-        status.setTextColor(enabled&&selected?Color.rgb(145,225,180):Color.rgb(185,185,195));
+        if(keyboardEnabledStatus!=null){
+            keyboardEnabledStatus.setText((enabled?"● ":"○ ")+ui(enabled?R.string.status_enabled:R.string.status_not_enabled));
+            keyboardEnabledStatus.setTextColor(enabled?Color.rgb(34,197,94):Color.rgb(148,163,184));
+            keyboardEnabledStatus.setShadowLayer(enabled?dp(5):0,0,0,enabled?0xAA22C55E:Color.TRANSPARENT);
+        }
+        if(keyboardSelectedStatus!=null){
+            keyboardSelectedStatus.setText((selected?"● ":"○ ")+ui(selected?R.string.status_selected:R.string.status_not_selected));
+            keyboardSelectedStatus.setTextColor(selected?Color.rgb(34,197,94):Color.rgb(148,163,184));
+            keyboardSelectedStatus.setShadowLayer(selected?dp(5):0,0,0,selected?0xAA22C55E:Color.TRANSPARENT);
+        }
     }
 
     private LinearLayout card(LinearLayout parent){
@@ -311,6 +319,11 @@ public class MainActivity extends Activity {
     private TextView sectionTitle(String title){
         TextView t=label(title,14,Color.rgb(171,181,255),true);
         t.setPadding(dp(2),dp(9),0,dp(8));return t;
+    }
+
+    @Override public void onWindowFocusChanged(boolean hasFocus){
+        super.onWindowFocusChanged(hasFocus);
+        if(hasFocus)updateSetupButtonStates();
     }
 
     @Override protected void onResume(){
