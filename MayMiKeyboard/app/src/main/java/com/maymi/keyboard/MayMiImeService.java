@@ -2651,7 +2651,7 @@ public class MayMiImeService extends InputMethodService {
             slot.setEllipsize(android.text.TextUtils.TruncateAt.END);
             slot.setPadding(dp(5),0,dp(5),0);
             GradientDrawable surface=new GradientDrawable();
-            boolean dark=bg==Color.rgb(22,22,24);
+
             surface.setColor(dark?Color.rgb(44,44,46):Color.WHITE);
             surface.setCornerRadius(dp(7));
             surface.setStroke(dp(1),dark?Color.rgb(105,105,112):Color.rgb(166,168,176));
