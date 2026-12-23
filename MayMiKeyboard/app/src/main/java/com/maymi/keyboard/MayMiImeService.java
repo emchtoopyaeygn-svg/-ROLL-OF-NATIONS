@@ -1279,6 +1279,7 @@ public class MayMiImeService extends InputMethodService {
         choices.setBackground(liquidGlassTheme?round(Color.WHITE,dp(12)):round(Color.rgb(48,50,58),dp(12)));
         for(String option:options){
             TextView t=new TextView(this);t.setText(option);t.setTextSize(19);t.setTextColor(Color.WHITE);
+            if(liquidGlassTheme)t.setShadowLayer(dp(3),0,dp(1),0xCC000000);
             t.setGravity(Gravity.CENTER);t.setPadding(dp(9),dp(7),dp(9),dp(7));
             choices.addView(t);t.setOnClickListener(v->{typeText(option);alternatePopup.dismiss();alternatePopup=null;});
         }
@@ -1340,6 +1341,7 @@ public class MayMiImeService extends InputMethodService {
         TextView title=new TextView(this);
         title.setText("ပါဠ်ဆင့် စာလုံးများ");
         title.setTextColor(accent);
+        if(liquidGlassTheme)title.setShadowLayer(dp(3),0,dp(1),0xCC000000);
         title.setTextSize(15);
         title.setTypeface(Typeface.DEFAULT_BOLD);
         title.setGravity(Gravity.CENTER_VERTICAL);
@@ -2750,8 +2752,9 @@ public class MayMiImeService extends InputMethodService {
             slot.setPadding(dp(5),0,dp(5),0);
             GradientDrawable surface=new GradientDrawable();
             if(liquidGlassTheme){
-                surface.setColor(0x33FFFFFF);
-                surface.setStroke(dp(1),0x59FFFFFF);
+                surface.setColor(0x26FFFFFF);
+                surface.setStroke(dp(1),0x73FFFFFF);
+                slot.setShadowLayer(dp(3),0,dp(1),0xCC000000);
             }else{
                 surface.setColor(dark?Color.rgb(44,44,46):Color.WHITE);
                 surface.setStroke(dp(1),dark?Color.rgb(105,105,112):Color.rgb(166,168,176));
