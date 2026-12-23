@@ -11,6 +11,7 @@ final class MyanmarDirectCommitPolicy {
                 || endsWith(active, 0x103A) || endsWith(active, 0x1037) || endsWith(active, 0x1038);
         if (!isMyanmarBase(cp) || pendingE || endsWith(active, 0x1039)) return false;
         if (endsWith(active, 0x103A) || endsWith(active, 0x1037) || endsWith(active, 0x1038)) return true;
+        if (countBases(active) > 1 && endsWith(active, 0x1031)) return true;
         return countBases(active) > 1 && hasVowelMark(active);
     }
 
