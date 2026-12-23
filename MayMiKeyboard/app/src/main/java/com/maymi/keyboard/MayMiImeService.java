@@ -2640,13 +2640,23 @@ public class MayMiImeService extends InputMethodService {
             activeWordBuffer.setLength(0);
         }
         int prevLen=activeSyllableBuilder.length();
+        String preservedPrefix=null;
+        if(MyanmarDirectCommitPolicy.shouldPromoteTrailingBase(activeSyllableBuilder,cp)){
+            int split=MyanmarDirectCommitPolicy.lastBaseStart(activeSyllableBuilder);
+            preservedPrefix=activeSyllableBuilder.substring(0,split);
+            String trailingBase=activeSyllableBuilder.substring(split);
+            activeSyllableBuilder.setLength(0);
+            activeSyllableBuilder.append(trailingBase);
+        }
+        int replaceLength=preservedPrefix==null?activeSyllableBuilder.length():prevLen;
         hasPendingThawetho=MyanmarComposingBuffer.append(activeSyllableBuilder,value,hasPendingThawetho);
         String updated=activeSyllableBuilder.toString();
         typedBuffer=updated;
         activeWordBuffer.setLength(0);activeWordBuffer.append(updated);
         ic.beginBatchEdit();
         try{
-            if(prevLen>0)ic.deleteSurroundingText(prevLen,0);
+            if(replaceLength>0)ic.deleteSurroundingText(replaceLength,0);
+            if(preservedPrefix!=null)ic.commitText(preservedPrefix,1);
             ic.commitText(updated,1);
             lastDirectMyanmarCommitAt=android.os.SystemClock.uptimeMillis();
         }finally{ic.endBatchEdit();}
