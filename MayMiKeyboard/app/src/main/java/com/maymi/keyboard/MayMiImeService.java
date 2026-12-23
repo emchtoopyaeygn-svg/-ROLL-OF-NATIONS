@@ -1296,7 +1296,7 @@ public class MayMiImeService extends InputMethodService {
         language.setTypeface(Typeface.DEFAULT_BOLD);
         language.setContentDescription("မြန်မာကီးဘုတ်သို့ ပြန်သွားရန်");
         addPaliBottomView(bottom,language,1.05f);
-        language.setOnClickListener(v->closePaliPanel());
+        language.setOnClickListener(v->closePaliPanelToMyanmar());
 
         TextView space=key("ပါဠိ",true,15);
         space.setTypeface(Typeface.DEFAULT_BOLD);
@@ -1321,6 +1321,15 @@ public class MayMiImeService extends InputMethodService {
         }
         rebuild();
         refreshCandidates();
+    }
+
+    private void closePaliPanelToMyanmar(){
+        english=false;
+        myanglishMode=false;
+        symbols=false;
+        shift=false;
+        englishCapsLock=false;
+        closePaliPanel();
     }
 
     private void addPaliBottomView(LinearLayout row,View view,float weight){
