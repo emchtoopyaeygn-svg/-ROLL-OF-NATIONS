@@ -187,6 +187,7 @@ public class MayMiImeService extends InputMethodService {
     private boolean voiceSessionCommitted=false;
     private boolean hasActiveVoiceComposing=false;
     private long voiceRecognitionStartedAt=0L;
+    private long lastDirectMyanmarCommitAt=0L;
     private Observer<List<WorkInfo>> voiceDownloadObserver;
     private int bg=Color.rgb(22,22,24), keyBg=Color.rgb(44,44,46),
         functionBg=Color.rgb(58,58,62), ink=Color.WHITE, muted=Color.rgb(198,205,218),
@@ -438,12 +439,9 @@ public class MayMiImeService extends InputMethodService {
         super.onUpdateSelection(oldSelStart,oldSelEnd,newSelStart,newSelEnd,candidatesStart,candidatesEnd);
         long now=android.os.SystemClock.uptimeMillis();
         boolean moved=oldSelStart!=newSelStart||oldSelEnd!=newSelEnd;
-        boolean outsideComposingSpan=ImeComposingSelectionGuard.isOutsideActiveSpan(
-                newSelStart,candidatesStart,candidatesEnd);
-        if(moved&&outsideComposingSpan
-                &&(!typedBuffer.isEmpty()||activeWordBuffer.length()>0||myanglishPhraseBuffer.length()>0)){
-            InputConnection ic=getCurrentInputConnection();
-            if(ic!=null){try{ic.finishComposingText();}catch(RuntimeException ignored){}}
+        boolean directCommitCallback=android.os.SystemClock.uptimeMillis()-lastDirectMyanmarCommitAt<450L;
+        boolean manualCursorMove=moved&&Math.abs(newSelStart-oldSelStart)>1&&!directCommitCallback;
+        if(manualCursorMove){
             typedBuffer="";activeWordBuffer.setLength(0);activeSyllableBuilder.setLength(0);hasPendingThawetho=false;myanglishPhraseBuffer="";
             latestQueryId.incrementAndGet();dictionaryRequestSequence.incrementAndGet();
             refreshCandidates();
@@ -2630,22 +2628,39 @@ public class MayMiImeService extends InputMethodService {
         return value!=null&&value.length()==1&&isMyanmarBaseChar(value.charAt(0));
     }
     private void appendMyanmarComposingText(String value,InputConnection ic){
-        if(activeSyllableBuilder.length()==0){
-            try{ic.finishComposingText();}catch(RuntimeException ignored){}
+        if(value==null||value.isEmpty())return;
+        int cp=value.codePointAt(0);
+        boolean newBase=isMyanmarBaseKey(value)&&activeSyllableBuilder.length()>0
+                &&!hasPendingThawetho&&!activeSyllableEndsWithStackMarker();
+        if(newBase){
+            // The previous syllable is already committed. Never keep it in the
+            // replacement window for the next syllable.
+            activeSyllableBuilder.setLength(0);
+            typedBuffer="";
+            activeWordBuffer.setLength(0);
         }
+        int prevLen=activeSyllableBuilder.length();
         hasPendingThawetho=MyanmarComposingBuffer.append(activeSyllableBuilder,value,hasPendingThawetho);
-        typedBuffer=activeSyllableBuilder.toString();
-        activeWordBuffer.setLength(0);activeWordBuffer.append(typedBuffer);
-        ic.setComposingText(activeSyllableBuilder.toString(),1);
+        String updated=activeSyllableBuilder.toString();
+        typedBuffer=updated;
+        activeWordBuffer.setLength(0);activeWordBuffer.append(updated);
+        ic.beginBatchEdit();
+        try{
+            if(prevLen>0)ic.deleteSurroundingText(prevLen,0);
+            ic.commitText(updated,1);
+            lastDirectMyanmarCommitAt=android.os.SystemClock.uptimeMillis();
+        }finally{ic.endBatchEdit();}
+    }
+    private boolean activeSyllableEndsWithStackMarker(){
+        if(activeSyllableBuilder.length()==0)return false;
+        int cp=Character.codePointBefore(activeSyllableBuilder,activeSyllableBuilder.length());
+        return cp==0x1039;
     }
     private void finishMyanmarComposing(InputConnection ic,String terminator){
         if(ic==null)return;
         if(activeSyllableBuilder.length()>0){
             typedBuffer=activeSyllableBuilder.toString();
-            ic.finishComposingText();
             if(autoCorrectEnabled)applyMyanmarAutoCorrection(ic,terminator);
-        }else{
-            ic.finishComposingText();
         }
         activeSyllableBuilder.setLength(0);
         hasPendingThawetho=false;
@@ -2778,10 +2793,17 @@ public class MayMiImeService extends InputMethodService {
         lastTextKeyProcessAt=android.os.SystemClock.uptimeMillis();
         InputConnection ic=getCurrentInputConnection();if(ic==null)return;
         if(currentLanguageMode()==LanguageMode.MYANMAR&&activeSyllableBuilder.length()>0){
+            int prevLen=activeSyllableBuilder.length();
             String remaining=MyanmarComposingBuffer.backspace(activeSyllableBuilder);
             hasPendingThawetho=remaining.endsWith("\u1031");
             typedBuffer=remaining;activeWordBuffer.setLength(0);activeWordBuffer.append(remaining);
-            ic.setComposingText(remaining,1);refreshCandidates();return;
+            ic.beginBatchEdit();
+            try{
+                ic.deleteSurroundingText(prevLen,0);
+                if(!remaining.isEmpty())ic.commitText(remaining,1);
+                lastDirectMyanmarCommitAt=android.os.SystemClock.uptimeMillis();
+            }finally{ic.endBatchEdit();}
+            refreshCandidates();return;
         }
         if(preposedInputState.hasPending()){
             clearPendingPreposed(ic);
