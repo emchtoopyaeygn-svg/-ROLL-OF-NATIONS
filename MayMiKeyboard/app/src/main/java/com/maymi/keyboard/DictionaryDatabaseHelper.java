@@ -316,6 +316,20 @@ public final class DictionaryDatabaseHelper extends SQLiteOpenHelper {
         return count;
     }
 
+    /** Load the small offline English lexicon for in-memory typo correction. */
+    public java.util.Map<String,Integer> loadEnglishWordFrequencies() {
+        java.util.Map<String,Integer> words = new java.util.HashMap<>();
+        try (Cursor c = getReadableDatabase().rawQuery(
+                "SELECT word,frequency FROM dictionary WHERE category='ENGLISH'",
+                null)) {
+            while (c.moveToNext()) {
+                String word=c.getString(0);
+                if(word!=null)words.put(word.toLowerCase(Locale.ROOT),c.getInt(1));
+            }
+        }
+        return words;
+    }
+
     /** Case-insensitive prefix lookup, frequency ranked; call only from the suggestion worker. */
     public List<String> englishPrefix(String prefix, int limit) {
         List<String> result = new ArrayList<>();
