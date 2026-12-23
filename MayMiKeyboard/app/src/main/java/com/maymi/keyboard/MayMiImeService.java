@@ -105,7 +105,8 @@ public class MayMiImeService extends InputMethodService {
     private String typedBuffer="";
     private String myanglishPhraseBuffer="";
     private final MyanmarPreposedInputState preposedInputState=new MyanmarPreposedInputState();
-    private PopupWindow previewPopup, alternatePopup;
+    private PopupWindow previewPopup;
+    private TextView previewBubble;
     private final Handler handler=new Handler(Looper.getMainLooper());
     private final Handler suggestionHandler=new Handler(Looper.getMainLooper());
     private Runnable pendingSuggestionRunnable;
@@ -1313,11 +1314,10 @@ public class MayMiImeService extends InputMethodService {
     private int keyDp(float value){return dp(value*keyboardHeightScale());}
     private void dismissKeyPopups(){
         if(previewPopup!=null){try{previewPopup.dismiss();}catch(Exception ignored){}}
-        if(alternatePopup!=null){try{alternatePopup.dismiss();}catch(Exception ignored){}alternatePopup=null;}
     }
     private void initializePreviewPopup(){
         if(previewPopup!=null)return;
-        TextView bubble=new TextView(this);bubble.setTextSize(27);bubble.setTextColor(liquidGlassTheme?Color.WHITE:Color.rgb(30,31,36));bubble.setGravity(Gravity.CENTER);
+        TextView bubble=new TextView(this);previewBubble=bubble;bubble.setTextSize(27);bubble.setTextColor(liquidGlassTheme?Color.WHITE:Color.rgb(30,31,36));bubble.setGravity(Gravity.CENTER);
         if(liquidGlassTheme){
             GradientDrawable glass=new GradientDrawable();
             glass.setColor(0xB3FFFFFF);
@@ -1326,6 +1326,13 @@ public class MayMiImeService extends InputMethodService {
         }else bubble.setBackground(round(Color.WHITE,dp(12)));
         previewPopup=new PopupWindow(bubble,dp(58),dp(62),false);
         previewPopup.setBackgroundDrawable(new ColorDrawable(Color.TRANSPARENT));previewPopup.setElevation(dp(8));
+        previewPopup.setOnDismissListener(()->{
+            if(previewBubble!=null&&previewPopup!=null&&previewPopup.getContentView()!=previewBubble){
+                previewPopup.setContentView(previewBubble);
+                previewPopup.setFocusable(false);
+                previewPopup.setWidth(dp(58));previewPopup.setHeight(dp(62));
+            }
+        });
     }
     private void showPreview(View anchor,String value){
         if(!popupEnabled)return;
@@ -1345,7 +1352,7 @@ public class MayMiImeService extends InputMethodService {
     }
     private void hidePreview(){if(previewPopup!=null){try{previewPopup.dismiss();}catch(Exception ignored){}}}
     private void showAlternates(View anchor,String base){
-        hidePreview(); if(alternatePopup!=null)alternatePopup.dismiss();
+        hidePreview();initializePreviewPopup();
         String[] options=alternates(base);
         LinearLayout choices=new LinearLayout(this);choices.setPadding(dp(5),dp(5),dp(5),dp(5));
         choices.setBackground(liquidGlassTheme?round(Color.WHITE,dp(12)):round(Color.rgb(48,50,58),dp(12)));
@@ -1353,11 +1360,12 @@ public class MayMiImeService extends InputMethodService {
             TextView t=new TextView(this);t.setText(option);t.setTextSize(19);t.setTextColor(Color.WHITE);
             if(liquidGlassTheme)t.setShadowLayer(dp(3),0,dp(1),0xCC000000);
             t.setGravity(Gravity.CENTER);t.setPadding(dp(9),dp(7),dp(9),dp(7));
-            choices.addView(t);t.setOnClickListener(v->{typeText(option);alternatePopup.dismiss();alternatePopup=null;});
+            choices.addView(t);t.setOnClickListener(v->{typeText(option);if(previewPopup!=null&&previewPopup.isShowing())previewPopup.dismiss();});
         }
-        alternatePopup=new PopupWindow(choices,-2,-2,true);alternatePopup.setBackgroundDrawable(new ColorDrawable(Color.TRANSPARENT));
-        alternatePopup.setElevation(dp(9));int[] pos=new int[2];anchor.getLocationOnScreen(pos);
-        try{alternatePopup.showAtLocation(panel,Gravity.NO_GRAVITY,Math.max(0,pos[0]-dp(35)),Math.max(dp(2),pos[1]-dp(62)));}
+        previewPopup.setContentView(choices);previewPopup.setFocusable(true);
+        previewPopup.setWidth(-2);previewPopup.setHeight(-2);previewPopup.setElevation(dp(9));
+        int[] pos=new int[2];anchor.getLocationOnScreen(pos);
+        try{previewPopup.showAtLocation(panel,Gravity.NO_GRAVITY,Math.max(0,pos[0]-dp(35)),Math.max(dp(2),pos[1]-dp(62)));}
         catch(Exception ignored){}
     }
     private String[] alternates(String key){
