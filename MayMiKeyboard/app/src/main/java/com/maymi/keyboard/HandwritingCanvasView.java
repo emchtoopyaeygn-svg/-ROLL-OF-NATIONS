@@ -18,6 +18,7 @@ public final class HandwritingCanvasView extends View {
     private final Paint inkPaint=new Paint(Paint.ANTI_ALIAS_FLAG);
     private final Paint backgroundPaint=new Paint(Paint.ANTI_ALIAS_FLAG);
     private final Paint guidePaint=new Paint(Paint.ANTI_ALIAS_FLAG);
+    private final Paint borderPaint=new Paint(Paint.ANTI_ALIAS_FLAG);
     private final List<Ink.Stroke> strokes=new ArrayList<>();
     private final List<Path> paths=new ArrayList<>();
     private final List<Ink.Stroke> redoStrokes=new ArrayList<>();
@@ -38,24 +39,33 @@ public final class HandwritingCanvasView extends View {
     public HandwritingCanvasView(Context context){
         super(context);
         setLayerType(View.LAYER_TYPE_SOFTWARE,null);
-        inkPaint.setColor(Color.rgb(36,47,66));
+        inkPaint.setColor(Color.rgb(15,23,42));
         inkPaint.setStyle(Paint.Style.STROKE);
-        inkPaint.setStrokeWidth(7f);
+        inkPaint.setStrokeWidth(8f);
         inkPaint.setStrokeCap(Paint.Cap.ROUND);
         inkPaint.setStrokeJoin(Paint.Join.ROUND);
-        backgroundPaint.setColor(Color.rgb(244,246,250));
+        backgroundPaint.setColor(Color.rgb(248,250,252));
         backgroundPaint.setStyle(Paint.Style.FILL);
-        guidePaint.setColor(Color.rgb(218,225,236));
+        guidePaint.setColor(Color.rgb(203,213,225));
         guidePaint.setStrokeWidth(1.5f);
         guidePaint.setStyle(Paint.Style.STROKE);
+        borderPaint.setColor(Color.rgb(203,213,225));
+        borderPaint.setStrokeWidth(dp(1));
+        borderPaint.setStyle(Paint.Style.STROKE);
         guidePaint.setPathEffect(new DashPathEffect(new float[]{dp(5),dp(4)},0));
         setBackgroundColor(Color.TRANSPARENT);
         setFocusable(true);
     }
     public void setThemeColors(int foreground,int surface){
-        inkPaint.setColor(foreground);
-        backgroundPaint.setColor(surface==Color.rgb(22,22,24)?Color.rgb(38,39,43):Color.rgb(248,249,252));
-        guidePaint.setColor(surface==Color.rgb(22,22,24)?Color.rgb(91,94,104):Color.rgb(178,184,198));
+        boolean liquid=surface==0xCC141B29;
+        boolean dark=liquid||surface==Color.rgb(22,22,24);
+        inkPaint.setColor(dark?Color.WHITE:Color.rgb(15,23,42));
+        inkPaint.setStrokeWidth(8f);
+        inkPaint.setStrokeCap(Paint.Cap.ROUND);
+        inkPaint.setStrokeJoin(Paint.Join.ROUND);
+        backgroundPaint.setColor(liquid?0xCC141B29:(dark?Color.rgb(28,34,48):Color.rgb(248,250,252)));
+        guidePaint.setColor(dark?0x66FFFFFF:Color.rgb(203,213,225));
+        borderPaint.setColor(dark?0x4DFFFFFF:Color.rgb(203,213,225));
         invalidate();
     }
     @Override public boolean dispatchTouchEvent(MotionEvent event){
@@ -69,8 +79,8 @@ public final class HandwritingCanvasView extends View {
         canvas.drawLine(dp(12),mid,getWidth()-dp(12),mid,guidePaint);
         for(Path path:paths)canvas.drawPath(path,inkPaint);
         if(activePath!=null)canvas.drawPath(activePath,inkPaint);
-        guidePaint.setColor(Color.rgb(210,218,229));
-        canvas.drawRoundRect(new RectF(1,1,getWidth()-1,getHeight()-1),14,14,guidePaint);
+        float inset=dp(0.5f);
+        canvas.drawRoundRect(new RectF(inset,inset,getWidth()-inset,getHeight()-inset),14,14,borderPaint);
     }
     private float dp(float value){return value*getResources().getDisplayMetrics().density;}
     private void addPoint(float x,float y,long time){
