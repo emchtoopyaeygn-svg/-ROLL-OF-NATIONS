@@ -1050,9 +1050,8 @@ public class MayMiImeService extends InputMethodService {
         label.setTextSize(12);
         label.setTypeface(Typeface.create("sans-serif-medium",Typeface.NORMAL));
         tab.addView(label);
-        LinearLayout.LayoutParams p=new LinearLayout.LayoutParams(0,keyDp(36),1f);
-        p.setMargins(dp(2),dp(1),dp(2),dp(1));
-        row.addView(tab,p);
+        styleToolbarLabel(label);
+        row.addView(tab,mainToolbarTabParams());
         tab.setContentDescription("လက်ရေးထည့်သွင်းမှု");
         tab.setOnClickListener(v->{stopVoiceTyping();exitHandwritingMode();handwriting=true;isHandwritingMode=true;
             handwritingLanguage=myanglishMode?"myanglish":(english?"en-US":"my");rebuild();});
@@ -1062,12 +1061,10 @@ public class MayMiImeService extends InputMethodService {
         mic.setImageResource(R.drawable.ic_gboard_mic);
         mic.setColorFilter(ink);
         mic.setScaleType(ImageView.ScaleType.CENTER_INSIDE);
-        mic.setPadding(dp(9),dp(4),dp(9),dp(4));
+        mic.setPadding(dp(4),0,dp(4),0);
         mic.setBackground(round(functionBg,dp(9)));
         mic.setContentDescription("အသံဖြင့် စာရိုက်ရန်");
-        LinearLayout.LayoutParams p=new LinearLayout.LayoutParams(0,dp(36),1f);
-        p.setMargins(dp(2),dp(1),dp(2),dp(1));
-        row.addView(mic,p);
+        row.addView(mic,mainToolbarTabParams());
         mic.setOnClickListener(v->startVoiceTyping());
     }
     private void addSettingsShortcut(LinearLayout row){
@@ -1079,8 +1076,8 @@ public class MayMiImeService extends InputMethodService {
         GradientDrawable surface=round(functionBg,dp(12));
         settings.setBackground(surface);
         settings.setContentDescription("ကီးဘုတ် ဆက်တင်များ ဖွင့်ရန်");
-        LinearLayout.LayoutParams params=new LinearLayout.LayoutParams(dp(36),dp(36));
-        params.setMargins(dp(4),0,dp(1),0);
+        LinearLayout.LayoutParams params=new LinearLayout.LayoutParams(dp(38),dp(38),0f);
+        params.setMargins(dp(2),0,dp(2),0);
         row.addView(settings,params);
         settings.setOnClickListener(v->{
             if(vibrationEnabled)v.performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP);
@@ -1110,10 +1107,9 @@ public class MayMiImeService extends InputMethodService {
         if(liquidGlassTheme)label.setShadowLayer(dp(3),0,dp(1),0xCC000000);
         label.setTextSize(11);
         label.setTypeface(Typeface.create("sans-serif-medium",Typeface.NORMAL));
+        styleToolbarLabel(label);
         tab.addView(label);
-        LinearLayout.LayoutParams p=new LinearLayout.LayoutParams(0,dp(36),1f);
-        p.setMargins(dp(2),dp(1),dp(2),dp(1));
-        row.addView(tab,p);
+        row.addView(tab,mainToolbarTabParams());
         tab.setContentDescription("စာသားနှင့် Screenshot ဘာသာပြန်ရန်");
         tab.setOnClickListener(v->{
             stopVoiceTyping();
@@ -1145,9 +1141,24 @@ public class MayMiImeService extends InputMethodService {
         row.addView(icon,p);
         icon.setOnClickListener(v->action.run());
     }
+    private LinearLayout.LayoutParams mainToolbarTabParams(){
+        LinearLayout.LayoutParams params=new LinearLayout.LayoutParams(0,dp(38),1f);
+        params.setMargins(dp(2),0,dp(2),0);
+        return params;
+    }
+    private void styleToolbarLabel(TextView label){
+        label.setGravity(Gravity.CENTER);
+        label.setPadding(dp(4),0,dp(4),0);
+        label.setMaxLines(1);
+        label.setSingleLine(true);
+        androidx.core.widget.TextViewCompat.setAutoSizeTextTypeUniformWithConfiguration(
+                label,10,13,1,android.util.TypedValue.COMPLEX_UNIT_SP);
+    }
     private void addFunction(LinearLayout row,String label,Runnable action,float weight){
-        TextView v=key(label,true,label.length()>3?11:15); LinearLayout.LayoutParams p=new LinearLayout.LayoutParams(0,keyDp(29),weight);
-        p.setMargins(dp(2),0,dp(2),0); row.addView(v,p); v.setOnClickListener(w->action.run());
+        TextView v=key(label,true,13);
+        styleToolbarLabel(v);
+        row.addView(v,mainToolbarTabParams());
+        v.setOnClickListener(w->action.run());
     }
     private void addKeyRow(String[] keys,int rowIndex,int rowCount){
         LinearLayout row=new LinearLayout(this); row.setGravity(Gravity.CENTER);
