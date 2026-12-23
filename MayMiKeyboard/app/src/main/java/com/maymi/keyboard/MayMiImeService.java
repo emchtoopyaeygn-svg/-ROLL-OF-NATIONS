@@ -2227,6 +2227,15 @@ public class MayMiImeService extends InputMethodService {
             @Override public void onRmsChanged(float rmsdB){
                 if(session==voiceSessionId)updateVoiceRms(rmsdB);
             }
+            @Override public void onPartialText(String text){
+                if(session!=voiceSessionId||text==null||text.trim().isEmpty())return;
+                voiceLiveTranscript=text.trim();
+                InputConnection ic=getCurrentInputConnection();
+                if(ic!=null){
+                    try{ic.setComposingText(voiceLiveTranscript,1);}catch(RuntimeException ignored){}
+                }
+                showVoiceStatus("ကြားရသည်: "+voiceLiveTranscript);
+            }
             @Override public void onCandidates(List<String> values){
                 if(session!=voiceSessionId)return;
                 String finalText=values==null||values.isEmpty()?"":values.get(0);
