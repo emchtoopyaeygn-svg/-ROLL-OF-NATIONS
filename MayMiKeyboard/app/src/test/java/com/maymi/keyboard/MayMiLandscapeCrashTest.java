@@ -40,6 +40,9 @@ public class MayMiLandscapeCrashTest {
             assertNull("Android extract editor must not create the white OK bar",
                     service.onCreateExtractTextView());
 
+            assertEquals("test must exercise landscape resource configuration",
+                    Configuration.ORIENTATION_LANDSCAPE,
+                    service.getResources().getConfiguration().orientation);
             View panel = getField(service, "panel");
             assertNotNull("keyboard panel must remain attached", panel);
             assertTrue("keyboard panel must contain its normal controls",
@@ -51,9 +54,13 @@ public class MayMiLandscapeCrashTest {
             View candidates = getField(service, "candidates");
             assertEquals("idle landscape suggestion strip must collapse to 0dp",
                     0, candidates.getLayoutParams().height);
+            setBoolean(service, "english", true);
+            setBoolean(service, "symbols", false);
+            setBoolean(service, "shift", false);
+            invokeRebuild(service);
             float density = service.getResources().getDisplayMetrics().density;
             boolean foundCharacterRow = hasCompactCharacterRow(panel, Math.round(34 * density), service);
-            assertTrue("a compact 34dp character row must be present", foundCharacterRow);
+            assertTrue("English landscape character rows must use 34dp height and 17sp labels", foundCharacterRow);
         } finally {
             controller.destroy();
         }
@@ -108,6 +115,18 @@ public class MayMiLandscapeCrashTest {
             if (hasCompactCharacterRow(group.getChildAt(i), expectedHeight, service)) return true;
         }
         return false;
+    }
+
+    private static void setBoolean(Object target, String name, boolean value) throws Exception {
+        java.lang.reflect.Field field = target.getClass().getDeclaredField(name);
+        field.setAccessible(true);
+        field.setBoolean(target, value);
+    }
+
+    private static void invokeRebuild(Object target) throws Exception {
+        java.lang.reflect.Method method = target.getClass().getDeclaredMethod("rebuild");
+        method.setAccessible(true);
+        method.invoke(target);
     }
 
 }
