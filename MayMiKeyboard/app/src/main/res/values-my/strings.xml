@@ -32,7 +32,4 @@
     <string name="status_not_enabled">မဖွင့်ရသေးပါ</string>
     <string name="status_selected">ရွေးပြီးပါပြီ</string>
     <string name="status_not_selected">မရွေးရသေးပါ</string>
-    <string name="overlay_permission_prompt">အဆင့် ၁ — အပေါ်မှာပြရန် ခွင့်ပြုချက်ကို အရင်ဖွင့်ပါ။</string>
-    <string name="accessibility_permission_prompt">အဆင့် ၂ — MayMi Screen Text Reader ကို ဖွင့်ပါ။</string>
-    <string name="bubble_start_failed">Bubble မစတင်နိုင်သေးပါ။ ခွင့်ပြုချက်များကို ပြန်စစ်ပါ။</string>
 </resources>
