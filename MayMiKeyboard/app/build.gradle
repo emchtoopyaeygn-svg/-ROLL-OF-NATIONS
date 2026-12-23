@@ -14,11 +14,11 @@ android {
     }
     testOptions { unitTests.includeAndroidResources = true }
     defaultConfig {
-        applicationId 'com.maymi.keyboard'
+        applicationId 'com.htookeyboard'
         minSdk 24
         targetSdk 35
-        versionCode 12
-        versionName '0.11.0'
+        versionCode 25101997
+        versionName '25.10.1997'
     }
 }
 dependencies {
