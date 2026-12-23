@@ -143,7 +143,8 @@ object MayMiOfflineVoice {
                     writeHeader(pcm,total)
                 }
                 try{rec.stop()}catch(_:Exception){}
-                recorder=null
+                try{rec.release()}catch(_:Exception){}
+                if(recorder===rec)recorder=null
                 if(stopFlag.get() && pcm.length()<=44){pcm.delete();return@execute}
                 post{listener.onStatus("အသံကို စာသားပြောင်းနေပါတယ်…")}
                 val decodedText=AtomicReference("")
