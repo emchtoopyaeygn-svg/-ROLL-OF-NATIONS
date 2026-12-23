@@ -2242,7 +2242,8 @@ public class MayMiImeService extends InputMethodService {
         }catch(Exception error){
             if(session==voiceSessionId){
                 destroySpeechRecognizer();
-                startOfflineVoiceTyping(session);
+                finishVoiceSession(session,"");
+                showVoiceStatus("Android အသံဝန်ဆောင်မှု မစတင်နိုင်ပါ။ ထပ်စမ်းကြည့်ပါ။");
             }
         }
     }
