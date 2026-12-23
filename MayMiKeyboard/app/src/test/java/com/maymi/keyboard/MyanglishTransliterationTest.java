@@ -9,6 +9,21 @@ import static org.junit.Assert.assertEquals;
 public class MyanglishTransliterationTest {
 
     @Test
+    public void compactShortcutsResolveToTheSameMyanmarOutput() {
+        Map<String, String> dictionary = new HashMap<>();
+        dictionary.put("mglp", "မင်္ဂလာပါ");
+        dictionary.put("kzt", "ကျေးဇူးတင်ပါတယ်");
+        dictionary.put("nkl", "နေကောင်းလား");
+
+        assertEquals("မင်္ဂလာပါ",
+                MyanglishDictionary.exactFromEntries(dictionary, "MGLP"));
+        assertEquals("ကျေးဇူးတင်ပါတယ်",
+                MyanglishDictionary.exactFromEntries(dictionary, "kzt"));
+        assertEquals("နေကောင်းလား",
+                MyanglishDictionary.exactFromEntries(dictionary, "nkl"));
+    }
+
+    @Test
     public void dictionaryLookupIgnoresCaseAndSpaces() {
         Map<String, String> dictionary = new HashMap<>();
         dictionary.put("mingalarpar", "မင်္ဂလာပါ");
