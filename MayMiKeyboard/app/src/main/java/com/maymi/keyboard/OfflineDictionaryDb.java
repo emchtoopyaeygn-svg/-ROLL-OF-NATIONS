@@ -17,7 +17,7 @@ import java.util.Locale;
  */
 public final class OfflineDictionaryDb extends SQLiteOpenHelper {
     private static final String DB_NAME = "maymi_lexicon.db";
-    private static final int DB_VERSION = 5;
+    private static final int DB_VERSION = 6;
     public static final String STARTER_LICENSE_STATUS = "PENDING_REVIEW_NOT_FOR_REDISTRIBUTION";
     private static final String TABLE = "lexicon";
 
@@ -47,8 +47,6 @@ public final class OfflineDictionaryDb extends SQLiteOpenHelper {
         db.execSQL("CREATE INDEX lexicon_english_idx ON " + TABLE
                 + "(english_meaning)");
         db.execSQL("CREATE VIRTUAL TABLE lexicon_fts USING fts4(language, roman_key, script_text, english_meaning, tokenize=unicode61)");
-        db.execSQL("CREATE TABLE translation_cache (source_text TEXT NOT NULL, source_lang TEXT NOT NULL, target_lang TEXT NOT NULL, translated_text TEXT NOT NULL, created_at INTEGER NOT NULL, PRIMARY KEY(source_text, source_lang, target_lang))");
-        db.execSQL("CREATE INDEX translation_cache_recent_idx ON translation_cache(created_at)");
         seed(db);
     }
 
@@ -62,10 +60,9 @@ public final class OfflineDictionaryDb extends SQLiteOpenHelper {
         if (oldVersion < 3) db.execSQL("CREATE INDEX IF NOT EXISTS lexicon_english_idx ON " + TABLE + "(english_meaning)");
         if (oldVersion < 4) {
             db.execSQL("CREATE VIRTUAL TABLE IF NOT EXISTS lexicon_fts USING fts4(language, roman_key, script_text, english_meaning, tokenize=unicode61)");
-            db.execSQL("CREATE TABLE IF NOT EXISTS translation_cache (source_text TEXT NOT NULL, source_lang TEXT NOT NULL, target_lang TEXT NOT NULL, translated_text TEXT NOT NULL, created_at INTEGER NOT NULL, PRIMARY KEY(source_text, source_lang, target_lang))");
-            db.execSQL("CREATE INDEX IF NOT EXISTS translation_cache_recent_idx ON translation_cache(created_at)");
             db.execSQL("INSERT INTO lexicon_fts(language,roman_key,script_text,english_meaning) SELECT language,roman_key,script_text,english_meaning FROM " + TABLE);
         }
+        if (oldVersion < 6) db.execSQL("DROP TABLE IF EXISTS translation_cache");
         seed(db);
     }
 
@@ -184,75 +181,16 @@ public final class OfflineDictionaryDb extends SQLiteOpenHelper {
     }
 
     /** Cached full-sentence translations are stored locally for repeat offline use. */
-    public String getCachedTranslation(String source, String from, String to) {
-        try (Cursor c = getReadableDatabase().query("translation_cache",
-                new String[]{"translated_text"}, "source_text=? AND source_lang=? AND target_lang=?",
-                new String[]{source, from, to}, null, null, null, "1")) {
-            return c.moveToFirst() ? c.getString(0) : null;
-        }
-    }
 
-    public void putCachedTranslation(String source, String from, String to, String translated) {
-        if (source == null || translated == null || source.length() > 2000 || translated.length() > 4000) return;
-        ContentValues values = new ContentValues();
-        values.put("source_text", source); values.put("source_lang", from);
-        values.put("target_lang", to); values.put("translated_text", translated);
-        values.put("created_at", System.currentTimeMillis());
-        getWritableDatabase().insertWithOnConflict("translation_cache", null, values, SQLiteDatabase.CONFLICT_REPLACE);
-    }
 
     /** Searches both Myanmar and Pali starter entries for backward compatibility. */
-    public Entry findRoman(String text) {
-        return findRoman(text, null);
-    }
 
     /** Searches only the requested language code ("my" or "pi") when supplied. */
-    public Entry findRoman(String text, String language) {
-        String normalizedLanguage = normalizeLanguageCode(language);
-        if (language != null && normalizedLanguage.isEmpty()) return null;
-        String normalized = normalizeKey(text);
-        if (normalized.isEmpty()) return null;
-        Entry exact = queryOne("roman_key=?", new String[]{normalized}, normalizedLanguage.isEmpty() ? null : normalizedLanguage);
-        if (exact != null) return exact;
-        String compact = compactKey(normalized);
-        return compact.isEmpty() ? null
-                : queryOne("compact_key=?", new String[]{compact}, normalizedLanguage.isEmpty() ? null : normalizedLanguage);
-    }
 
-    private Entry findFts(String query, String language, String column) {
-        String safe = query == null ? "" : query.trim().replace("\"", "");
-        if (safe.isEmpty()) return null;
-        String match = column + " : \"" + safe + "\"";
-        try (Cursor cursor = getReadableDatabase().rawQuery(
-                "SELECT lexicon.language,lexicon.roman_key,lexicon.script_text,lexicon.english_meaning,lexicon.source,lexicon.license,lexicon.confidence FROM lexicon_fts "
-                + "JOIN " + TABLE + " USING(language,roman_key,script_text) WHERE lexicon_fts MATCH ? AND lexicon.language=? LIMIT 1",
-                new String[]{match, language})) {
-            if (!cursor.moveToFirst()) return null;
-            return new Entry(cursor.getString(0), cursor.getString(1), cursor.getString(2),
-                    cursor.getString(3), cursor.getString(4), cursor.getString(5), cursor.getFloat(6));
-        } catch (Exception ignored) {
-            return null;
-        }
-    }
 
     /** Looks up a built-in English phrase and returns its Myanmar script translation. */
-    public Entry findEnglish(String text) {
-        String normalized = normalizeKey(text);
-        if (normalized.isEmpty()) return null;
-        Entry exact = queryOne("roman_key=?", new String[]{normalized}, "en");
-        if (exact != null) return exact;
-        String compact = compactKey(normalized);
-        Entry compactMatch = compact.isEmpty() ? null
-                : queryOne("compact_key=?", new String[]{compact}, "en");
-        return compactMatch != null ? compactMatch : findFts(normalized, "en", "roman_key");
-    }
 
     /** Looks up a Myanmar phrase and returns its built-in English meaning. */
-    public Entry findMyanmarTranslation(String text) {
-        String normalized = normalizeMyanmarLookupKey(text);
-        if (normalized.isEmpty()) return null;
-        return queryOne("script_text=?", new String[]{normalized}, "my");
-    }
 
     /** Searches both Myanmar and Pali starter entries for backward compatibility. */
     public Entry findMyanmar(String text) {
