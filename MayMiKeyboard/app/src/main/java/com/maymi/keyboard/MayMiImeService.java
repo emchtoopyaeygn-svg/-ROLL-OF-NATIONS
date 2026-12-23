@@ -2109,7 +2109,7 @@ public class MayMiImeService extends InputMethodService {
     }
 
     private void requestPaliPrefixSuggestions(String prefix,List<String> fallback,int requestId){
-        if(prefix==null||prefix.isEmpty()||paliPhrasePredictor==null)return;
+        if(currentLanguageMode()!=LanguageMode.PALI||prefix==null||prefix.isEmpty()||paliPhrasePredictor==null)return;
         final List<String> fallbackCopy=new ArrayList<>(fallback);
         paliPhrasePredictor.suggestAsync(prefix, results -> {
             if(requestId!=dictionaryRequestSequence.get()||currentLanguageMode()!=LanguageMode.PALI||candidates==null
@@ -2122,7 +2122,7 @@ public class MayMiImeService extends InputMethodService {
     }
 
     private void requestPaliContinuations(CharSequence before,List<String> fallback,int requestId){
-        if(assetDictionaryDb==null||before==null)return;
+        if(currentLanguageMode()!=LanguageMode.PALI||assetDictionaryDb==null||before==null)return;
         final String context=before.toString();
         final List<String> fallbackCopy=new ArrayList<>(fallback);
         try{
@@ -2132,7 +2132,7 @@ public class MayMiImeService extends InputMethodService {
                 catch(Exception ignored){indexed=new ArrayList<>();}
                 final List<String> results=indexed;
                 handler.post(()->{
-                    if(requestId!=dictionaryRequestSequence.get()||candidates==null
+                    if(requestId!=dictionaryRequestSequence.get()||currentLanguageMode()!=LanguageMode.PALI||candidates==null
                             ||!typedBuffer.isEmpty())return;
                     List<String> merged=new ArrayList<>();
                     for(String value:results)if(!merged.contains(value))merged.add(value);
@@ -2144,7 +2144,7 @@ public class MayMiImeService extends InputMethodService {
     }
 
     private void requestMyanglishAssetSuggestions(String prefix,List<String> fallback,int requestId){
-        if(currentLanguageMode()!=LanguageMode.PALI||prefix==null||prefix.isEmpty()||assetDictionaryDb==null)return;
+        if(currentLanguageMode()!=LanguageMode.MYANGLISH||prefix==null||prefix.isEmpty()||assetDictionaryDb==null)return;
         final List<String> fallbackCopy=new ArrayList<>(fallback);
         try{
             dictionaryExecutor.execute(()->{
@@ -2187,7 +2187,7 @@ public class MayMiImeService extends InputMethodService {
             String word=display.get(i);
             boolean primary=myanglishMode?i==(display.size()==1?0:1):i==display.size()/2;
             TextView t=new TextView(this);
-            boolean orthographyMatch=!myanglishMode&&myanmarSpellChecker!=null
+            boolean orthographyMatch=currentLanguageMode()==LanguageMode.MYANMAR&&myanmarSpellChecker!=null
                     &&word.equals(myanmarSpellChecker.correct(typedBuffer));
             t.setText((orthographyMatch?"✓ ":"")+word);t.setTextSize(13);
             t.setTextColor(primary?Color.WHITE:ink);
