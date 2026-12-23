@@ -215,6 +215,8 @@ public class MayMiImeService extends InputMethodService {
         "ဗ္ဗျ","ဗ္ဘျ","မ္ဗျ","မ္ဘျ","မ္မျ","ဿျ","္"
     };
 
+    @Override public boolean onEvaluateFullscreenMode(){return false;}
+
     @Override public void onCreate(){
         try{onCreateInternal();}catch(Throwable t){logImeFailure("onCreate",t);}
     }
@@ -369,7 +371,7 @@ public class MayMiImeService extends InputMethodService {
         initializePreviewPopup();
         keyboardRoot=new FrameLayout(this);
         keyboardRoot.setBackground(liquidGlassTheme?liquidPanelBackground():new ColorDrawable(bg));
-        keyboardRoot.setPadding(0,0,0,dp(14));
+        keyboardRoot.setPadding(0,0,0,dp(isLandscape()?4:14));
         int screenWidthDp=getResources().getConfiguration().screenWidthDp;
         if(screenWidthDp<=0)screenWidthDp=Math.round(getResources().getDisplayMetrics().widthPixels/getResources().getDisplayMetrics().density);
         int contentWidth=dp(Math.min(screenWidthDp,520));
@@ -378,7 +380,7 @@ public class MayMiImeService extends InputMethodService {
         keyboardRoot.addView(panel,contentParams);
         ViewCompat.setOnApplyWindowInsetsListener(keyboardRoot,(view,insets)->{
             int navigationBottom=insets.getInsets(WindowInsetsCompat.Type.navigationBars()).bottom;
-            view.setPadding(0,0,0,Math.max(dp(14),navigationBottom));
+            view.setPadding(0,0,0,Math.max(dp(isLandscape()?4:14),navigationBottom));
             return insets;
         });
         ViewCompat.requestApplyInsets(keyboardRoot);
@@ -498,14 +500,14 @@ public class MayMiImeService extends InputMethodService {
         addPaliFunction(top);
         addHandwritingFunction(top);
         addSettingsShortcut(top);
-        panel.addView(top,new LinearLayout.LayoutParams(-1,dp(42)));
+        panel.addView(top,new LinearLayout.LayoutParams(-1,dp(isLandscape()?32:42)));
 
         candidates=new LinearLayout(this);
         candidates.setGravity(Gravity.CENTER_VERTICAL);
         candidates.setPadding(0,dp(3),0,dp(3));
         candidates.setClipToPadding(false);
         candidates.setClipChildren(false);
-        panel.addView(candidates,new LinearLayout.LayoutParams(-1,dp(42)));
+        panel.addView(candidates,new LinearLayout.LayoutParams(-1,dp(isLandscape()?32:42)));
         refreshCandidates();
 
         if(symbols){
@@ -532,7 +534,7 @@ public class MayMiImeService extends InputMethodService {
         // row, preserving the same 4-row body height as Myanmar.
         if(english||symbols){
             View rowSpacer=new View(this);
-            panel.addView(rowSpacer,new LinearLayout.LayoutParams(-1,dp(52)));
+            panel.addView(rowSpacer,new LinearLayout.LayoutParams(-1,dp(isLandscape()?37:52)));
         }
 
         // Bottom navigation: Myanmar modes expose both Burmese punctuation marks.
@@ -552,7 +554,7 @@ public class MayMiImeService extends InputMethodService {
             addBottom(bottom,".",1.0f,()->finishWith("."));
         }
         addBottomIcon(bottom,R.drawable.ic_keyboard_enter,"Enter",1.5f,this::enterAction);
-        panel.addView(bottom,new LinearLayout.LayoutParams(-1,dp(48)));
+        panel.addView(bottom,new LinearLayout.LayoutParams(-1,dp(isLandscape()?34:48)));
     }
     private void addMainRowGap(){
         View gap=new View(this);
@@ -766,11 +768,11 @@ public class MayMiImeService extends InputMethodService {
         LinearLayout row=new LinearLayout(this);row.setGravity(Gravity.CENTER);
         for(String value:MM[0]){
             TextView v=key(value,false,19);
-            LinearLayout.LayoutParams p=new LinearLayout.LayoutParams(0,dp(52),1f);
+            LinearLayout.LayoutParams p=new LinearLayout.LayoutParams(0,dp(isLandscape()?34:52),1f);
             p.setMargins(dp(1.5f),0,dp(1.5f),0);row.addView(v,p);
             bindCharacterKey(v,()->typeText(value),value);
         }
-        panel.addView(row,new LinearLayout.LayoutParams(-1,dp(52)));
+        panel.addView(row,new LinearLayout.LayoutParams(-1,dp(isLandscape()?37:52)));
     }
     private void addMyanmarShiftNumberRow(){
         LinearLayout row=new LinearLayout(this);row.setGravity(Gravity.CENTER);
@@ -1304,6 +1306,7 @@ public class MayMiImeService extends InputMethodService {
     }
     private TextView key(String label,boolean function,int size){
         TextView v=new TextView(this); v.setText(label); int targetTextSize=english?19:21;
+        if(isLandscape()&&size>=16)targetTextSize=17;
         v.setTextSize(targetTextSize);
         v.setTextColor(ink);
         v.setGravity(Gravity.CENTER); v.setSingleLine(true); v.setMaxLines(1);
@@ -1314,7 +1317,7 @@ public class MayMiImeService extends InputMethodService {
         }
         v.setPadding(dp(2),0,dp(2),0);
         androidx.core.widget.TextViewCompat.setAutoSizeTextTypeUniformWithConfiguration(
-                v,english?14:16,english?19:21,1,android.util.TypedValue.COMPLEX_UNIT_SP);
+                v,isLandscape()?17:(english?14:16),isLandscape()?17:(english?19:21),1,android.util.TypedValue.COMPLEX_UNIT_SP);
         v.setIncludeFontPadding(false); v.setBackground(createKeyBackground(function));
         // Flat surfaces avoid dozens of simultaneous hardware elevation layers.
         // Character keys use bindCharacterKey's single ACTION_UP listener.
@@ -1415,7 +1418,8 @@ public class MayMiImeService extends InputMethodService {
         float cap=screenHeightDp*(landscape?0.48f:0.36f);
         return Math.min(1f,Math.max(0.45f,(cap-44f)/289f));
     }
-    private int keyDp(float value){return dp(value*keyboardHeightScale());}
+    private boolean isLandscape(){return getResources().getConfiguration().orientation==android.content.res.Configuration.ORIENTATION_LANDSCAPE;}
+    private int keyDp(float value){return dp(isLandscape()?value:value*keyboardHeightScale());}
     private void dismissKeyPopups(){
         if(previewPopup!=null){try{previewPopup.dismiss();}catch(Exception ignored){}}
     }
@@ -2612,6 +2616,10 @@ public class MayMiImeService extends InputMethodService {
         }
         if(prefix.isEmpty()){
             if(candidates.getChildCount()>0){candidates.removeAllViews();lastRenderedSuggestionKey="";}
+            if(isLandscape()){
+                setCandidatesStripVisible(false);
+                return;
+            }
             if(mode==LanguageMode.MYANMAR&&!symbols){
                 setCandidatesStripVisible(true);
                 renderQuickPhraseChips();
@@ -2856,7 +2864,7 @@ public class MayMiImeService extends InputMethodService {
 
     private void setCandidatesStripVisible(boolean visible){
         if(candidates==null)return;
-        int targetHeight=visible?dp(42):0;
+        int targetHeight=visible?dp(isLandscape()?32:42):0;
         ViewGroup.LayoutParams params=candidates.getLayoutParams();
         if(params!=null&&params.height!=targetHeight){
             params.height=targetHeight;
