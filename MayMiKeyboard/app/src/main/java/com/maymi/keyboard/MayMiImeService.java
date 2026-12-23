@@ -549,7 +549,7 @@ public class MayMiImeService extends InputMethodService {
             List<String> recent=new ArrayList<>();
             String saved=keyboardPrefs==null?"":keyboardPrefs.getString("emoji_recent","");
             if(saved!=null&&!saved.isEmpty()){
-                for(String item:saved.split("\\u001F"))if(!item.isEmpty())recent.add(item);
+                for(String item:saved.split(String.valueOf((char)31)))if(!item.isEmpty())recent.add(item);
             }
             return recent;
         }
@@ -568,6 +568,16 @@ public class MayMiImeService extends InputMethodService {
             saved.append(item);
         }
         keyboardPrefs.edit().putString("emoji_recent",saved.toString()).apply();
+    }
+
+    private void commitEmoji(String emoji){
+        InputConnection ic=getCurrentInputConnection();
+        if(ic==null)return;
+        clearPendingPreposed(ic);
+        ic.finishComposingText();
+        ic.commitText(emoji,1);
+        typedBuffer="";
+        playKeySound(AudioManager.FX_KEYPRESS_STANDARD);
     }
 
     private void buildEmojiPanel(){
@@ -644,7 +654,7 @@ public class MayMiImeService extends InputMethodService {
             holder.emoji.setContentDescription(emoji);
             holder.emoji.setOnClickListener(v->{
                 rememberEmoji(emoji);
-                typeText(emoji);
+                commitEmoji(emoji);
                 if(selectedEmojiCategory==0){
                     items=emojiItemsForCategory(0);
                     notifyDataSetChanged();
