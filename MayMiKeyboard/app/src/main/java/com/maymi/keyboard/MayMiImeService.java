@@ -29,6 +29,9 @@ import android.media.AudioManager;
 import android.speech.RecognitionListener;
 import android.speech.RecognizerIntent;
 import android.speech.SpeechRecognizer;
+import androidx.lifecycle.Observer;
+import androidx.work.WorkInfo;
+import androidx.work.WorkManager;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
@@ -114,6 +117,7 @@ public class MayMiImeService extends InputMethodService {
     private android.widget.ProgressBar handwritingProgress;
     private boolean voiceListening=false;
     private int voiceSessionId=0;
+    private Observer<List<WorkInfo>> voiceDownloadObserver;
     private int bg=Color.rgb(22,22,24), keyBg=Color.rgb(44,44,46),
         functionBg=Color.rgb(58,58,62), ink=Color.WHITE, muted=Color.rgb(198,205,218),
         accent=Color.rgb(171,181,255);
@@ -338,7 +342,7 @@ public class MayMiImeService extends InputMethodService {
         return keyboardRoot;
     }
     @Override public void onStartInputView(android.view.inputmethod.EditorInfo info,boolean restarting){
-        super.onStartInputView(info,restarting); typedBuffer=""; refreshCandidates();
+        super.onStartInputView(info,restarting); attachVoiceDownloadObserver(); typedBuffer=""; refreshCandidates();
     }
     @Override public void onFinishInputView(boolean finishingInput){
         handwritingHandler.removeCallbacksAndMessages(null);
@@ -348,8 +352,35 @@ public class MayMiImeService extends InputMethodService {
         if(handwriting)finishHandwritingInput();
         closeHandwritingRecognizer();
         dismissKeyPopups();
-        stopDeleteRepeat();stopVoiceTyping();
+        stopDeleteRepeat();stopVoiceTyping();detachVoiceDownloadObserver();
         super.onFinishInputView(finishingInput);
+    }
+    private void attachVoiceDownloadObserver(){
+        if(voiceDownloadObserver!=null)return;
+        voiceDownloadObserver=workInfos->{
+            if(candidates==null||workInfos==null||workInfos.isEmpty())return;
+            WorkInfo info=workInfos.get(0);
+            if(info.getState()==WorkInfo.State.ENQUEUED){
+                showVoiceStatus("အသံမော်ဒယ် ဒေါင်းလုဒ်စတင်ရန် စောင့်နေပါတယ်...");
+            }else if(info.getState()==WorkInfo.State.RUNNING){
+                int percent=info.getProgress().getInt(VoiceModelDownloadWorker.PROGRESS_KEY,0);
+                showVoiceStatus("အသံမော်ဒယ် ဒေါင်းလုဒ်လုပ်နေပါတယ်... "+percent+"%");
+            }else if(info.getState()==WorkInfo.State.SUCCEEDED){
+                showVoiceStatus("အသံမော်ဒယ် ဒေါင်းလုဒ်ပြီးပါပြီ။ အသံခလုတ်ကို ထပ်နှိပ်ပါ။");
+            }else if(info.getState()==WorkInfo.State.FAILED){
+                showVoiceStatus("အသံမော်ဒယ် ဒေါင်းလုဒ်မအောင်မြင်ပါ။ ပြန်စမ်းနိုင်ပါတယ်။");
+            }
+        };
+        WorkManager.getInstance(getApplicationContext())
+                .getWorkInfosForUniqueWorkLiveData(VoiceModelDownloadWorker.UNIQUE_WORK_NAME)
+                .observeForever(voiceDownloadObserver);
+    }
+    private void detachVoiceDownloadObserver(){
+        if(voiceDownloadObserver==null)return;
+        WorkManager.getInstance(getApplicationContext())
+                .getWorkInfosForUniqueWorkLiveData(VoiceModelDownloadWorker.UNIQUE_WORK_NAME)
+                .removeObserver(voiceDownloadObserver);
+        voiceDownloadObserver=null;
     }
     private void rebuild(){
         if(panel==null)return; panel.removeAllViews(); panel.setBackgroundColor(bg);
