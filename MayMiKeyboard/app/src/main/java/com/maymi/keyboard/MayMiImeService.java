@@ -460,19 +460,23 @@ public class MayMiImeService extends InputMethodService {
             addMyanmarActionRow();
         }
 
-        // Gboard-like six-control navigation row with the requested proportions.
+        // Bottom navigation: Myanmar modes expose both Burmese punctuation marks.
         LinearLayout bottom=new LinearLayout(this); bottom.setGravity(Gravity.CENTER);
         String symbolLabel=symbols?(english?"ABC":"ကခဂ"):(english?"123":"?၁၂၃");
         String spaceLabel=myanglishMode?"Myanglish":(english?"English":"မြန်မာ");
-        String punctuation=english?".":"၊";
-        addBottom(bottom,symbolLabel,1.4f,()->{symbols=!symbols;shift=false;rebuild();});
-        addBottomIcon(bottom,R.drawable.ic_keyboard_emoji,"Emoji",1.1f,this::showEmojiPicker);
-        addBottomIcon(bottom,R.drawable.ic_keyboard_globe,"ဘာသာစကားပြောင်းရန်",1.1f,this::cycleInputMode);
-        addSpacebarKey(bottom,spaceLabel,3.6f,()->{
+        addBottom(bottom,symbolLabel,1.3f,()->{symbols=!symbols;shift=false;rebuild();});
+        addBottomIcon(bottom,R.drawable.ic_keyboard_emoji,"Emoji",1.0f,this::showEmojiPicker);
+        addBottomIcon(bottom,R.drawable.ic_keyboard_globe,"ဘာသာစကားပြောင်းရန်",1.0f,this::cycleInputMode);
+        addSpacebarKey(bottom,spaceLabel,3.2f,()->{
             if(myanglishMode)finishMyanglishWord();else finishWith(" ");
         });
-        addBottom(bottom,punctuation,1.2f,()->finishWith(punctuation));
-        addBottomIcon(bottom,R.drawable.ic_keyboard_enter,"Enter",1.6f,this::enterAction);
+        if(!english){
+            addPunctuationBottom(bottom,"၊",1.0f);
+            addBottom(bottom,"။",1.0f,()->finishWith("။"));
+        }else{
+            addBottom(bottom,".",1.0f,()->finishWith("."));
+        }
+        addBottomIcon(bottom,R.drawable.ic_keyboard_enter,"Enter",1.5f,this::enterAction);
         panel.addView(bottom,new LinearLayout.LayoutParams(-1,keyDp(43)));
     }
     private void showEmojiPicker(){
@@ -1108,6 +1112,11 @@ public class MayMiImeService extends InputMethodService {
             v.setOnClickListener(w->action.run());
         }
     }
+    private void addPunctuationBottom(LinearLayout row,String value,float weight){
+        addBottom(row,value,weight,()->finishWith(value));
+        View keyView=row.getChildAt(row.getChildCount()-1);
+        keyView.setOnLongClickListener(v->{showAlternates(v,value);return true;});
+    }
     private void stopDeleteRepeat(){
         deletePressed=false;deleteDownTime=0;
         if(deleteRepeatTask!=null){
@@ -1241,6 +1250,7 @@ public class MayMiImeService extends InputMethodService {
         catch(Exception ignored){}
     }
     private String[] alternates(String key){
+        if(key.equals("၊"))return new String[]{"၊","။"};
         if(key.equals("ေ"))return new String[]{"ေ","ဲ","ံ","ိ","ီ","ု","ူ"};
         if(key.equals("်"))return new String[]{"်","့","း","္"};
         if(key.equals("ိ"))return new String[]{"ိ","ီ","ဲ"};
@@ -1319,24 +1329,24 @@ public class MayMiImeService extends InputMethodService {
         panel.addView(grid,new LinearLayout.LayoutParams(-1,0,1f));
 
         LinearLayout bottom=new LinearLayout(this);
-        bottom.setGravity(Gravity.CENTER_VERTICAL);
+        bottom.setGravity(Gravity.CENTER);
         bottom.setOrientation(LinearLayout.HORIZONTAL);
         bottom.setPadding(dp(1),dp(1),dp(1),dp(1));
 
-        TextView language=key("ကခဂ",true,14);
-        language.setTypeface(Typeface.DEFAULT_BOLD);
-        language.setContentDescription("မြန်မာကီးဘုတ်သို့ ပြန်သွားရန်");
-        addPaliBottomView(bottom,language,1.05f);
-        language.setOnClickListener(v->closePaliPanelToMyanmar());
-
+        addPaliBottomView(bottom,key("?၁၂၃",true,12),1.3f);
+        bottom.getChildAt(0).setContentDescription("သင်္ကေတများ ဖွင့်ရန်");
+        bottom.getChildAt(0).setOnClickListener(v->{paliMode=false;symbols=true;shift=false;rebuild();});
+        addPaliBottomIcon(bottom,R.drawable.ic_keyboard_emoji,"Emoji",1.0f,this::showEmojiPicker);
+        addPaliBottomIcon(bottom,R.drawable.ic_keyboard_globe,"ဘာသာစကားပြောင်းရန်",1.0f,this::cycleInputMode);
         TextView space=key("ပါဠိ",true,15);
         space.setTypeface(Typeface.DEFAULT_BOLD);
         space.setContentDescription("ပါဠိ စကားလုံးကြား အကွာအဝေး ထည့်ရန်");
-        addPaliBottomView(bottom,space,2.15f);
+        addPaliBottomView(bottom,space,3.2f);
         space.setOnClickListener(v->finishWith(" "));
-
-        addPaliBottomIcon(bottom,R.drawable.ic_backspace_24,"Backspace",0.8f,this::backspace);
-        addPaliBottomIcon(bottom,R.drawable.ic_return_24,"Enter",0.8f,this::enterAction);
+        addPaliPunctuationBottom(bottom,"၊",1.0f);
+        addPaliBottomView(bottom,key("။",true,15),1.0f);
+        bottom.getChildAt(bottom.getChildCount()-1).setOnClickListener(v->finishWith("။"));
+        addPaliBottomIcon(bottom,R.drawable.ic_return_24,"Enter",1.5f,this::enterAction);
         panel.addView(bottom,new LinearLayout.LayoutParams(-1,dp(44)));
     }
 
@@ -1367,6 +1377,13 @@ public class MayMiImeService extends InputMethodService {
         LinearLayout.LayoutParams params=new LinearLayout.LayoutParams(0,dp(40),weight);
         params.setMargins(dp(2),dp(1),dp(2),dp(1));
         row.addView(view,params);
+    }
+
+    private void addPaliPunctuationBottom(LinearLayout row,String value,float weight){
+        TextView punctuation=key(value,true,15);
+        addPaliBottomView(row,punctuation,weight);
+        punctuation.setOnClickListener(v->finishWith(value));
+        punctuation.setOnLongClickListener(v->{showAlternates(v,value);return true;});
     }
 
     private void addPaliBottomIcon(LinearLayout row,int drawable,String description,float weight,Runnable action){
