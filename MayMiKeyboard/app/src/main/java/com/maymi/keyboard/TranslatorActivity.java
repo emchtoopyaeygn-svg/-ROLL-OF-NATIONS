@@ -143,19 +143,19 @@ public class TranslatorActivity extends Activity {
         LinearLayout actions = new LinearLayout(this);
         actions.setOrientation(LinearLayout.HORIZONTAL);
         actions.setGravity(Gravity.CENTER);
-        Button translate = button("ဘာသာပြန်");
+        Button translate = actionButton("ဘာသာပြန်");
         translate.setOnClickListener(v -> translateText());
         actions.addView(translate,new LinearLayout.LayoutParams(0,dp(52),1));
-        Button screenshot = button("Screenshot ဖတ်ရန်");
+        Button screenshot = actionButton("Screenshot ဖတ်ရန်");
         screenshot.setOnClickListener(v -> chooseScreenshot());
         LinearLayout.LayoutParams screenshotParams = new LinearLayout.LayoutParams(0,dp(52),1.25f);
         screenshotParams.leftMargin = dp(8);
         actions.addView(screenshot,screenshotParams);
-        Button scanGame=button("Scan Game Chat");
+        Button scanGame=actionButton("Scan Game Chat");
         scanGame.setOnClickListener(v->scanGameChat());
         LinearLayout.LayoutParams scanParams=new LinearLayout.LayoutParams(0,dp(52),1.15f);
         scanParams.leftMargin=dp(8);actions.addView(scanGame,scanParams);
-        Button readScreen=button("Read Screen Text");
+        Button readScreen=actionButton("Read Screen Text");
         readScreen.setOnClickListener(v->readScreenText());
         LinearLayout.LayoutParams readerParams=new LinearLayout.LayoutParams(0,dp(48),1.15f);
         readerParams.leftMargin=dp(8);actions.addView(readScreen,readerParams);
@@ -404,9 +404,15 @@ public class TranslatorActivity extends Activity {
     private Button button(String label) {
         Button b = new Button(this);
         b.setText(label);
-        b.setTextSize(12);
+        b.setTextSize(13);
         b.setAllCaps(false);
         b.setTextColor(Color.WHITE);
+        b.setBackground(round(Color.rgb(57,65,79)));
+        return b;
+    }
+
+    private Button actionButton(String label) {
+        Button b=button(label);
         b.setMinHeight(dp(52));
         b.setPadding(dp(6),dp(6),dp(6),dp(6));
         b.setMaxLines(2);
@@ -414,7 +420,6 @@ public class TranslatorActivity extends Activity {
         b.setIncludeFontPadding(false);
         androidx.core.widget.TextViewCompat.setAutoSizeTextTypeUniformWithConfiguration(
                 b,9,12,1,android.util.TypedValue.COMPLEX_UNIT_SP);
-        b.setBackground(round(Color.rgb(57,65,79)));
         return b;
     }
 
