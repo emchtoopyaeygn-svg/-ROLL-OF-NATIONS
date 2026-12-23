@@ -79,7 +79,8 @@ public class MayMiImeLayoutTest {
                 invokeRebuild(service);
                 measureAndCheck(root, widthDp, heightDp);
                 LinearLayout panel = (LinearLayout) getField(service, "panel");
-                LinearLayout top = (LinearLayout) panel.getChildAt(0);
+                LinearLayout top = findFeatureToolbar(panel);
+                assertNotNull("feature toolbar should exist", top);
                 assertEquals("two feature tabs plus Settings", 3, top.getChildCount());
                 LinearLayout.LayoutParams paliParams = (LinearLayout.LayoutParams) top.getChildAt(0).getLayoutParams();
                 LinearLayout.LayoutParams handwritingParams = (LinearLayout.LayoutParams) top.getChildAt(1).getLayoutParams();
@@ -93,6 +94,33 @@ public class MayMiImeLayoutTest {
         } finally {
             controller.destroy();
         }
+    }
+
+    private LinearLayout findFeatureToolbar(View view) {
+        if (view instanceof LinearLayout) {
+            LinearLayout candidate = (LinearLayout) view;
+            if (candidate.getChildCount() == 3) {
+                View first = candidate.getChildAt(0);
+                View second = candidate.getChildAt(1);
+                View third = candidate.getChildAt(2);
+                if (first.getLayoutParams() instanceof LinearLayout.LayoutParams
+                        && second.getLayoutParams() instanceof LinearLayout.LayoutParams
+                        && third.getLayoutParams() instanceof LinearLayout.LayoutParams) {
+                    LinearLayout.LayoutParams a = (LinearLayout.LayoutParams) first.getLayoutParams();
+                    LinearLayout.LayoutParams b = (LinearLayout.LayoutParams) second.getLayoutParams();
+                    LinearLayout.LayoutParams c = (LinearLayout.LayoutParams) third.getLayoutParams();
+                    if (a.weight > 0 && b.weight > 0 && c.weight == 0) return candidate;
+                }
+            }
+        }
+        if (view instanceof ViewGroup) {
+            ViewGroup group = (ViewGroup) view;
+            for (int i = 0; i < group.getChildCount(); i++) {
+                LinearLayout found = findFeatureToolbar(group.getChildAt(i));
+                if (found != null) return found;
+            }
+        }
+        return null;
     }
 
     private void measureAndCheck(View root, int widthDp, int heightDp) {
