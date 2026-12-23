@@ -25,7 +25,8 @@ final class MyanmarDirectCommitPolicy {
                 || !((nextCodePoint >= 0x102B && nextCodePoint <= 0x1032) || nextCodePoint == 0x1036)
                 || countBases(active) < 2) return false;
         int lastBase = lastBaseStart(active);
-        return lastBase > 0 && lastBase == active.length() - 1 && hasVowelMark(active.subSequence(0, lastBase));
+        if (lastBase <= 0 || lastBase != active.length() - 1) return false;
+        return !endsWith(active.subSequence(0, lastBase), 0x1039);
     }
 
     static int lastBaseStart(CharSequence value) {
