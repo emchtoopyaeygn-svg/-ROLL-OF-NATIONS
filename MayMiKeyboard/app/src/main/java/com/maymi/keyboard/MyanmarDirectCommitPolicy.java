@@ -20,6 +20,24 @@ final class MyanmarDirectCommitPolicy {
     private static boolean endsWith(CharSequence value, int cp) {
         return value.length() > 0 && Character.codePointBefore(value, value.length()) == cp;
     }
+    static boolean shouldPromoteTrailingBase(CharSequence active, int nextCodePoint) {
+        if (active == null || active.length() == 0
+                || !((nextCodePoint >= 0x102B && nextCodePoint <= 0x1032) || nextCodePoint == 0x1036)
+                || countBases(active) < 2) return false;
+        int lastBase = lastBaseStart(active);
+        return lastBase > 0 && lastBase == active.length() - 1 && hasVowelMark(active.subSequence(0, lastBase));
+    }
+
+    static int lastBaseStart(CharSequence value) {
+        int last = -1;
+        for (int i = 0; i < value.length();) {
+            int cp = Character.codePointAt(value, i);
+            if (isMyanmarBase(cp)) last = i;
+            i += Character.charCount(cp);
+        }
+        return last;
+    }
+
     private static int countBases(CharSequence value) {
         int count = 0;
         for (int i = 0; i < value.length();) {
