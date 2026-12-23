@@ -491,40 +491,49 @@ public final class ScreenTextAccessibilityService extends AccessibilityService {
                 });
     }
 
+    private String gamingPhraseTranslation(String source) {
+        String key = source.toLowerCase(Locale.ROOT).replaceAll("[^a-z0-9 ]", " ")
+                .replaceAll("\\s+", " ").trim();
+        if ("play po".equals(key)) return "ကစားပေးပါနော်";
+        if ("core mid".equals(key)) return "မစ်လမ်းက အဓိကကစားသမား";
+        if ("grind mmr".equals(key)) return "MMR တက်အောင် ကြိုးစားကစားမယ်";
+        if ("play".equals(key)) return "ကစားပါ";
+        if ("po".equals(key)) return "နော် (ယဉ်ကျေးစွာ ပြောဆိုသည့် အသုံးအနှုန်း)";
+        return null;
+    }
+
     private void translateNewLines(List<String> lines) {
         List<String> batch = new ArrayList<>(lines);
         translationExecutor.execute(() -> {
-            StringBuilder rendered = new StringBuilder();
+            List<String[]> rendered = new ArrayList<>();
             for (String source : batch) {
-                String translated = null;
+                String translated = gamingPhraseTranslation(source);
                 try {
-                    translated = dictionaryDb == null ? null : dictionaryDb.getCachedTranslation(source, "en", "my");
+                    if (translated == null && dictionaryDb != null)
+                        translated = dictionaryDb.getCachedTranslation(source, "auto", "my");
                     if (translated == null && dictionaryDb != null) {
                         OfflineDictionaryDb.Entry entry = dictionaryDb.findEnglish(source);
-                        if (entry != null && entry.script != null && !entry.script.trim().isEmpty()) {
+                        if (entry != null && entry.script != null && !entry.script.trim().isEmpty())
                             translated = entry.script;
-                        }
                     }
                     if (translated == null) {
                         translated = requestOnlineTranslation(source);
                         if (translated != null && dictionaryDb != null)
-                            dictionaryDb.putCachedTranslation(source, "en", "my", translated);
+                            dictionaryDb.putCachedTranslation(source, "auto", "my", translated);
                     }
-                } catch (Exception ignored) {
-                }
-                if (rendered.length() > 0) rendered.append("\n");
-                if (translated != null && !translated.trim().isEmpty()) rendered.append(translated);
-                else rendered.append(source).append("  ·  အင်တာနက်လိုနိုင်ပါတယ်");
+                } catch (Exception ignored) {}
+                if (translated == null || translated.trim().isEmpty())
+                    translated = "ဘာသာပြန်မရသေးပါ။ အင်တာနက်စစ်ပါ။";
+                rendered.add(new String[]{source, translated});
             }
-            final String display = rendered.toString();
-            main.post(() -> showTranslation(display));
+            main.post(() -> showTranslation(rendered));
         });
     }
 
     private String requestOnlineTranslation(String source) {
         try {
             String query = URLEncoder.encode(source, StandardCharsets.UTF_8.name());
-            String url = "https://translate.googleapis.com/translate_a/single?client=gtx&sl=en&tl=my&dt=t&q=" + query;
+            String url = "https://translate.googleapis.com/translate_a/single?client=gtx&sl=auto&tl=my&dt=t&q=" + query;
             Request request = new Request.Builder().url(url).get().header("Accept", "application/json").build();
             try (Response response = HTTP.newCall(request).execute()) {
                 if (!response.isSuccessful() || response.body() == null) return null;
