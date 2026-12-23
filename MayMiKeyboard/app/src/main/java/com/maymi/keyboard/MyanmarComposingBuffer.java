@@ -25,9 +25,12 @@ final class MyanmarComposingBuffer {
                 buffer.append(unit);
                 pendingThawetho = true;
             } else if (pendingThawetho && isMyanmarBaseCodePoint(cp)) {
-                boolean hadE = buffer.length() > 0
-                        && buffer.charAt(buffer.length() - 1) == '\u1031';
-                if (hadE) buffer.setLength(buffer.length() - 1);
+                // The pending E may have been re-sorted among the previous
+                // syllable's dependent marks (for example after an open vowel).
+                // Remove that exact pending sign wherever it sits in the suffix.
+                int eIndex = buffer.lastIndexOf("\u1031");
+                boolean hadE = eIndex >= 0;
+                if (hadE) buffer.deleteCharAt(eIndex);
                 boolean hadPendingRa = buffer.length() > 0
                         && buffer.charAt(buffer.length() - 1) == '\u103C'
                         && isPreposedRaPosition(buffer, buffer.length() - 1);
@@ -47,7 +50,10 @@ final class MyanmarComposingBuffer {
                 if (pendingThawetho) pendingThawetho = false;
             }
 
-            if (isCanonicalDependentMark(cp) || isMyanmarBaseCodePoint(cp)) {
+            // Do not sort a newly typed preposed E into the previous open
+            // syllable; keep it pending until its following base arrives.
+            if ((isCanonicalDependentMark(cp) && cp != 0x1031)
+                    || isMyanmarBaseCodePoint(cp)) {
                 reorderTrailingDependentMarks(buffer);
             }
             offset += Character.charCount(cp);
