@@ -527,6 +527,13 @@ public class MayMiImeService extends InputMethodService {
             addMyanmarActionRow();
         }
 
+        // Keep a four-row body in every language/symbol mode so switching modes
+        // never changes the keyboard's overall height.
+        if(english||symbols){
+            View rowSpacer=new View(this);
+            panel.addView(rowSpacer,new LinearLayout.LayoutParams(-1,dp(56)));
+        }
+
         // Bottom navigation: Myanmar modes expose both Burmese punctuation marks.
         LinearLayout bottom=new LinearLayout(this); bottom.setGravity(Gravity.CENTER);
         String symbolLabel=symbols?(english?"ABC":"ကခဂ"):(english?"123":"?၁၂၃");
@@ -1292,9 +1299,9 @@ public class MayMiImeService extends InputMethodService {
     private TextView key(String label,boolean function,int size){
         TextView v=new TextView(this); v.setText(label); int targetTextSize=english?19:21;
         v.setTextSize(targetTextSize);
-        v.setTypeface(Typeface.DEFAULT,Typeface.BOLD); v.setTextColor(ink);
+        v.setTextColor(ink);
         v.setGravity(Gravity.CENTER); v.setSingleLine(true); v.setMaxLines(1);
-        v.setEllipsize(null); v.setTypeface(Typeface.DEFAULT);
+        v.setEllipsize(null);
         if(liquidGlassTheme){v.setTextColor(0xFFFFFFFF);v.setTypeface(Typeface.DEFAULT,Typeface.BOLD);v.setShadowLayer(dp(1.5f),0,dp(1),0x99000000);}
         v.setPadding(dp(2),0,dp(2),0);
         androidx.core.widget.TextViewCompat.setAutoSizeTextTypeUniformWithConfiguration(
