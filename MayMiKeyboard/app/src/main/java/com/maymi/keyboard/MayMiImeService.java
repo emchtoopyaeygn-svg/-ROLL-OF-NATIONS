@@ -550,12 +550,10 @@ public class MayMiImeService extends InputMethodService {
 
         // Four evenly weighted feature tabs, with a compact settings shortcut pinned right.
         LinearLayout top=new LinearLayout(this); top.setGravity(Gravity.CENTER_VERTICAL);
-        addFunction(top,"ပါဠ်ဆင့်",this::showPaliPanel,1f);
+        addPaliFunction(top);
         addHandwritingFunction(top);
-        addVoiceFunction(top);
-        addTranslatorFunction(top);
         addSettingsShortcut(top);
-        panel.addView(top,new LinearLayout.LayoutParams(-1,keyDp(40)));
+        panel.addView(top,new LinearLayout.LayoutParams(-1,dp(44)));
 
         candidates=new LinearLayout(this);
         candidates.setGravity(Gravity.CENTER_VERTICAL);
@@ -1078,6 +1076,35 @@ public class MayMiImeService extends InputMethodService {
         typedBuffer="";refreshCandidates();
     }
 
+    private void addPaliFunction(LinearLayout row){
+        LinearLayout tab=new LinearLayout(this);
+        tab.setGravity(Gravity.CENTER);
+        tab.setOrientation(LinearLayout.HORIZONTAL);
+        tab.setBackground(toolbarKeyBackground());
+        TextView mark=new TextView(this);
+        mark.setText("က္က");
+        mark.setTextColor(ink);
+        mark.setTextSize(17);
+        mark.setTypeface(Typeface.create("sans-serif-medium",Typeface.BOLD));
+        mark.setGravity(Gravity.CENTER);
+        LinearLayout.LayoutParams markParams=new LinearLayout.LayoutParams(dp(22),dp(22));
+        markParams.setMargins(0,0,dp(5),0);
+        tab.addView(mark,markParams);
+        TextView label=new TextView(this);
+        label.setText("ပါဠ်ဆင့်");
+        label.setTextColor(ink);
+        label.setTextSize(12);
+        label.setTypeface(Typeface.create("sans-serif-medium",Typeface.NORMAL));
+        styleToolbarLabel(label);
+        tab.addView(label);
+        row.addView(tab,mainToolbarTabParams());
+        tab.setContentDescription("ပါဠ်ဆင့်စာလုံးများ ဖွင့်ရန်");
+        tab.setOnClickListener(v->{
+            if(vibrationEnabled)v.performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP);
+            playKeySound(AudioManager.FX_KEYPRESS_STANDARD);
+            showPaliPanel();
+        });
+    }
     private void addHandwritingFunction(LinearLayout row){
         LinearLayout tab=new LinearLayout(this);
         tab.setGravity(Gravity.CENTER);
@@ -1087,21 +1114,20 @@ public class MayMiImeService extends InputMethodService {
         pen.setImageResource(R.drawable.ic_gboard_handwriting);
         pen.setColorFilter(ink);
         pen.setScaleType(ImageView.ScaleType.FIT_CENTER);
-        LinearLayout.LayoutParams ip=new LinearLayout.LayoutParams(dp(16),dp(16));
-        ip.setMargins(0,0,dp(4),0);
+        LinearLayout.LayoutParams ip=new LinearLayout.LayoutParams(dp(20),dp(20));
+        ip.setMargins(0,0,dp(5),0);
         tab.addView(pen,ip);
         TextView label=new TextView(this);
         label.setText("လက်ရေး");
         label.setTextColor(ink);
-        if(liquidGlassTheme)label.setShadowLayer(dp(3),0,dp(1),0xCC000000);
         label.setTextSize(12);
         label.setTypeface(Typeface.create("sans-serif-medium",Typeface.NORMAL));
-        tab.addView(label);
         styleToolbarLabel(label);
+        tab.addView(label);
         row.addView(tab,mainToolbarTabParams());
         tab.setContentDescription("လက်ရေးထည့်သွင်းမှု");
-        tab.setOnClickListener(v->{stopVoiceTyping();exitHandwritingMode();handwriting=true;isHandwritingMode=true;
-            handwritingLanguage=myanglishMode?"myanglish":(english?"en-US":"my");rebuild();});
+        tab.setOnClickListener(v->{exitHandwritingMode();handwriting=true;isHandwritingMode=true;
+            handwritingLanguage=english?"en-US":"my";rebuild();});
     }
     private void addVoiceFunction(LinearLayout row){
         FrameLayout frame=new FrameLayout(this);
@@ -1219,8 +1245,8 @@ public class MayMiImeService extends InputMethodService {
         return d;
     }
     private LinearLayout.LayoutParams mainToolbarTabParams(){
-        LinearLayout.LayoutParams params=new LinearLayout.LayoutParams(0,dp(38),1f);
-        params.setMargins(dp(2),0,dp(2),0);
+        LinearLayout.LayoutParams params=new LinearLayout.LayoutParams(0,dp(42),1f);
+        params.setMargins(dp(3),dp(1),dp(3),dp(1));
         return params;
     }
     private void styleToolbarLabel(TextView label){
