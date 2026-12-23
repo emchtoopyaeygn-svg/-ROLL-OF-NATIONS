@@ -1,5 +1,5 @@
-name: MayMi Keyboard Compile Check
-# Source-only verification; deliberately does not assemble an APK.\n# Triggered after Android API compatibility adjustment.
+name: MayMi Keyboard Compile and Source Checks
+# Source-only verification; APK assembly requires separate manual approval.
 
 on:
   push:
@@ -37,17 +37,4 @@ jobs:
             cat app/build/intermediates/lint_intermediate_text_report/debug/lintReportDebug/lint-results-debug.txt || true
             exit 1
           fi
-      - name: Assemble debug APK
-        working-directory: MayMiKeyboard
-        run: gradle --no-daemon :app:assembleDebug
-      - name: Verify APK exists
-        run: test -s MayMiKeyboard/app/build/outputs/apk/debug/app-debug.apk
-      - name: Upload debug APK
-        uses: actions/upload-artifact@v4
-        with:
-          name: MayMi-Keyboard-debug
-          path: MayMiKeyboard/app/build/outputs/apk/debug/app-debug.apk
-          if-no-files-found: error
-          retention-days: 14
-
-# Re-run compile verification after Myanglish source fix.
+# APK assembly and artifact upload are intentionally excluded from this workflow.
