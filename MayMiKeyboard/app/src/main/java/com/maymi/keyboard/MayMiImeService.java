@@ -929,13 +929,13 @@ public class MayMiImeService extends InputMethodService {
             return;
         }
         String selected=myanglishDictionary==null?null:myanglishDictionary.exact(typedBuffer);
-        if(selected==null&&myanglishDictionary!=null){
-            List<String> closest=myanglishDictionary.suggestions(typedBuffer,1);
-            if(!closest.isEmpty())selected=closest.get(0);
-        }
-        if(selected==null)selected=MyanglishDictionary.transliterate(typedBuffer);
+        // Never guess a Myanmar conversion on Space. A fuzzy prefix or phonetic
+        // fallback may be shown as a candidate, but only an exact alias is committed
+        // automatically. Unknown English words (software, download, OK, names, etc.)
+        // remain exactly as typed until the user explicitly chooses a suggestion.
+        if(selected==null||selected.isEmpty())selected=typedBuffer;
         // commitText replaces the active composing span; it does not append beside it.
-        ic.commitText(selected==null||selected.isEmpty()?typedBuffer:selected,1);
+        ic.commitText(selected,1);
         ic.commitText(" ",1);
         typedBuffer="";refreshCandidates();
     }
