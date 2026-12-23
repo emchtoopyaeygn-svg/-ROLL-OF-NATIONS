@@ -1,4 +1,4 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="accessibility_service_description">အသုံးပြုသူက ဖွင့်ခွင့်ပြုထားချိန်တွင်သာ အခြားအက်ပ်များပေါ်ရှိ မြင်ရသော စာသားများကို ဖတ်ပြီး ဘာသာပြန်ရန် MayMi သို့ ပေးပို့ပါသည်။ Password များကို မဖတ်ပါ။</string>
+    <string name="accessibility_service_description">အသုံးပြုသူက Floating Bubble ကို ကိုယ်တိုင်နှိပ်သည့်အခါသာ ဂိမ်းမျက်နှာပြင် Screenshot ကို ဖတ်ပြီး မြင်ရသော English Chat စာသားကို ဘာသာပြန်ပါသည်။ Password များကို အလိုအလျောက် မဖတ်ပါ။</string>
 </resources>
