@@ -18,10 +18,10 @@ final class MyanmarComposingBuffer {
                     && buffer.charAt(buffer.length() - 1) == '\u1031';
 
             if (cp == 0x1031) {
-                int previous = buffer.length() == 0 ? -1
-                        : Character.codePointBefore(buffer, buffer.length());
                 buffer.append(unit);
-                pendingThawetho = previous < 0 || previous == 0x1031 || isSyllableFinal(previous);
+                // Visual-order E is always typed before its consonant;
+                // keep it pending until the next Myanmar base arrives.
+                pendingThawetho = true;
             } else if (pendingThawetho) {
                 if (cp <= Character.MAX_VALUE && isMyanmarBaseChar((char) cp)) {
                     if (endsWithE) buffer.setLength(buffer.length() - 1);
