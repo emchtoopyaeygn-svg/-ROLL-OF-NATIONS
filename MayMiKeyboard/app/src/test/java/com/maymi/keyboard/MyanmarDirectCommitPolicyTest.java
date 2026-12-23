@@ -22,9 +22,19 @@ public class MyanmarDirectCommitPolicyTest {
                 active.setLength(0);
                 pendingE = false;
             }
-            int previousLength = active.length();
+            int replaceLength = active.length();
+            String prefix = null;
+            if (MyanmarDirectCommitPolicy.shouldPromoteTrailingBase(active, cp)) {
+                int split = MyanmarDirectCommitPolicy.lastBaseStart(active);
+                prefix = active.substring(0, split);
+                String trailing = active.substring(split);
+                active.setLength(0);
+                active.append(trailing);
+            }
+            int previousLength = prefix == null ? active.length() : replaceLength;
             pendingE = MyanmarComposingBuffer.append(active, unit, pendingE);
             if (previousLength > 0) editor.setLength(editor.length() - previousLength);
+            if (prefix != null) editor.append(prefix);
             editor.append(active);
             i += Character.charCount(cp);
         }
