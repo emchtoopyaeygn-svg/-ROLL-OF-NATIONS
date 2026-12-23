@@ -1,20 +1,24 @@
 package com.maymi.keyboard;
 
-/** Suppresses duplicate ACTION_UP delivery for the same key within 45 milliseconds. */
+/** Ensures a character key inserts at most once for each DOWN/UP gesture. */
 final class CharacterKeyUpGate {
-    private long lastAt = Long.MIN_VALUE;
-    private String lastValue = "";
+    private String pressedValue = "";
+    private boolean awaitingUp = false;
 
-    boolean accept(String value, long nowMillis) {
-        if (value != null && value.equals(lastValue)
-                && nowMillis >= lastAt && nowMillis - lastAt < 45L) return false;
-        lastValue = value == null ? "" : value;
-        lastAt = nowMillis;
+    void onDown(String value) {
+        pressedValue = value == null ? "" : value;
+        awaitingUp = true;
+    }
+
+    boolean accept(String value) {
+        if (!awaitingUp || value == null || !value.equals(pressedValue)) return false;
+        awaitingUp = false;
+        pressedValue = "";
         return true;
     }
 
     void reset() {
-        lastAt = Long.MIN_VALUE;
-        lastValue = "";
+        pressedValue = "";
+        awaitingUp = false;
     }
 }
