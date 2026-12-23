@@ -169,6 +169,7 @@ public class MayMiImeService extends InputMethodService {
     private TextView handwritingStatus;
     private android.widget.ProgressBar handwritingProgress;
     private boolean voiceListening=false;
+    private boolean voiceSessionActive=false;
     private boolean voiceCaptureFeedbackActive=false;
     private int voiceSessionId=0;
     private ImageView voiceToolbarMic;
@@ -2166,15 +2167,39 @@ public class MayMiImeService extends InputMethodService {
         }
     }
     private void toggleVoiceTyping(){
-        voiceSessionId++;
-        if(voiceListening){
-            stopVoiceTyping();
-            voiceListening=false;
-            stopVoiceVisualFeedback();
-            showVoiceStatus("အသံဖမ်းခြင်း ရပ်လိုက်ပါပြီ။");
+        if(voiceSessionActive){
+            requestStopVoiceTyping();
             return;
         }
         startVoiceTyping();
+    }
+    private void requestStopVoiceTyping(){
+        if(!voiceSessionActive||voiceSessionCommitted)return;
+        if(!voiceListening){
+            showVoiceStatus("အသံကို စာသားပြောင်းနေပါတယ်…");
+            return;
+        }
+        voiceListening=false;
+        finishVoiceCaptureFeedback();
+        stopVoiceVisualFeedback();
+        showVoiceStatus("အသံကို စာသားပြောင်းနေပါတယ်…");
+        if(speechRecognizer!=null){
+            try{
+                speechRecognizer.stopListening();
+                final int session=voiceSessionId;
+                handler.postDelayed(()->{
+                    if(session==voiceSessionId&&!voiceSessionCommitted){
+                        destroySpeechRecognizer();
+                        finishVoiceSession(session,"");
+                    }
+                },6000L);
+            }catch(RuntimeException error){
+                finishVoiceSession(voiceSessionId,"");
+                destroySpeechRecognizer();
+            }
+        }else{
+            MayMiOfflineVoice.stop();
+        }
     }
     private void startVoiceTyping(){
         InputConnection input=getCurrentInputConnection();
@@ -2190,6 +2215,7 @@ public class MayMiImeService extends InputMethodService {
             openVoiceSetup();return;
         }
         stopVoiceTyping();
+        voiceSessionActive=true;
         playVoiceStartFeedback();
         final int session=voiceSessionId;
         voiceRecognitionStartedAt=android.os.SystemClock.elapsedRealtime();
@@ -2330,13 +2356,9 @@ public class MayMiImeService extends InputMethodService {
                 InputConnection ic=getCurrentInputConnection();
                 if(ic!=null&&voiceLiveTranscript.isEmpty()){try{ic.finishComposingText();}catch(RuntimeException ignored){}}
                 hasActiveVoiceComposing=false;
-                if(message!=null&&(message.contains("အသံမကြား")||message.contains("စကားသံကို စာသားမပြောင်း"))){
-                    voiceLiveTranscript="";
-                    showVoiceStatus("အသံမကြားရပါ၊ ထပ်မံပြောဆိုပါ");
-                }else{
-                    showVoiceStatus(message==null||message.trim().isEmpty()
-                            ?"အသံမကြားရပါ၊ ထပ်မံပြောဆိုပါ":message);
-                }
+                String fallback=voiceLiveTranscript==null?"":voiceLiveTranscript;
+                finishVoiceSession(session,fallback);
+                if(message!=null&&!message.trim().isEmpty())showVoiceStatus(message);
             }
         });
     }
@@ -2398,12 +2420,17 @@ public class MayMiImeService extends InputMethodService {
             finishVoiceCaptureFeedback();
             if(speechRecognizer!=null){
                 try{speechRecognizer.stopListening();}catch(RuntimeException ignored){}
-                handler.postDelayed(()->finishVoiceSession(session,""),650L);
+                handler.postDelayed(()->{
+                    if(session==voiceSessionId&&!voiceSessionCommitted){
+                        destroySpeechRecognizer();
+                        finishVoiceSession(session,"");
+                    }
+                },6000L);
             }else{
                 // Stop capture at the hard cap, but allow Whisper to decode the
                 // buffered ten-second clip before using the live-text safety net.
                 MayMiOfflineVoice.stop();
-                handler.postDelayed(()->finishVoiceSession(session,""),8000L);
+                handler.postDelayed(()->finishVoiceSession(session,""),30000L);
             }
         };
         handler.postDelayed(voiceMaxTimeoutRunnable,10000L);
@@ -2415,6 +2442,7 @@ public class MayMiImeService extends InputMethodService {
     private void finishVoiceSession(int session,String finalText){
         if(session!=voiceSessionId||voiceSessionCommitted)return;
         voiceSessionCommitted=true;
+        voiceSessionActive=false;
         cancelVoiceMaxTimeout();
         finishVoiceCaptureFeedback();
         voiceListening=false;
@@ -2568,6 +2596,7 @@ public class MayMiImeService extends InputMethodService {
     private void stopVoiceTyping(){
         Runnable reset=()->{
             voiceSessionId++;
+            voiceSessionActive=false;
             voiceListening=false;
             cancelVoiceMaxTimeout();
             finishVoiceCaptureFeedback();
