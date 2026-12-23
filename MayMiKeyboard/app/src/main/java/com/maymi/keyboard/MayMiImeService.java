@@ -2349,7 +2349,7 @@ public class MayMiImeService extends InputMethodService {
                 &&(" ".equals(value)||"၊".equals(value)||"။".equals(value))){
             applyMyanmarAutoCorrection(ic,value);
         }
-        if(english&&!myanglishMode){
+        if(currentLanguageMode()==LanguageMode.ENGLISH){
             // Standard English stays verbatim and tracks only the active word locally.
             if(" ".equals(value)&&!privateInputField){
                 long now=android.os.SystemClock.uptimeMillis();
