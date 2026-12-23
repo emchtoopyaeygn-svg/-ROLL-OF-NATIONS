@@ -1055,13 +1055,13 @@ public class MayMiImeService extends InputMethodService {
         LinearLayout tab=new LinearLayout(this);
         tab.setGravity(Gravity.CENTER);
         tab.setOrientation(LinearLayout.HORIZONTAL);
-        tab.setBackground(round(functionBg,dp(9)));
+        tab.setBackground(toolbarKeyBackground());
         ImageView pen=new ImageView(this);
         pen.setImageResource(R.drawable.ic_gboard_handwriting);
         pen.setColorFilter(ink);
         pen.setScaleType(ImageView.ScaleType.FIT_CENTER);
-        LinearLayout.LayoutParams ip=new LinearLayout.LayoutParams(dp(20),dp(20));
-        ip.setMargins(0,0,dp(5),0);
+        LinearLayout.LayoutParams ip=new LinearLayout.LayoutParams(dp(16),dp(16));
+        ip.setMargins(0,0,dp(4),0);
         tab.addView(pen,ip);
         TextView label=new TextView(this);
         label.setText("လက်ရေး");
@@ -1078,7 +1078,7 @@ public class MayMiImeService extends InputMethodService {
     }
     private void addVoiceFunction(LinearLayout row){
         FrameLayout frame=new FrameLayout(this);
-        frame.setBackground(round(functionBg,dp(9)));
+        frame.setBackground(toolbarKeyBackground());
         View ring=new View(this);
         ring.setBackground(voiceRingBackground());
         ring.setVisibility(View.GONE);
@@ -1114,7 +1114,8 @@ public class MayMiImeService extends InputMethodService {
         settings.setColorFilter(ink);
         settings.setScaleType(ImageView.ScaleType.CENTER_INSIDE);
         settings.setPadding(dp(8),dp(8),dp(8),dp(8));
-        GradientDrawable surface=round(functionBg,dp(12));
+        settings.setScaleType(ImageView.ScaleType.CENTER_INSIDE);
+        GradientDrawable surface=toolbarKeyBackground();
         settings.setBackground(surface);
         settings.setContentDescription("ကီးဘုတ် ဆက်တင်များ ဖွင့်ရန်");
         LinearLayout.LayoutParams params=new LinearLayout.LayoutParams(dp(38),dp(38),0f);
@@ -1139,8 +1140,8 @@ public class MayMiImeService extends InputMethodService {
         icon.setImageResource(android.R.drawable.ic_menu_search);
         icon.setColorFilter(ink);
         icon.setScaleType(ImageView.ScaleType.FIT_CENTER);
-        LinearLayout.LayoutParams ip=new LinearLayout.LayoutParams(dp(17),dp(17));
-        ip.setMargins(0,0,dp(3),0);
+        LinearLayout.LayoutParams ip=new LinearLayout.LayoutParams(dp(16),dp(16));
+        ip.setMargins(0,0,dp(4),0);
         tab.addView(icon,ip);
         TextView label=new TextView(this);
         label.setText("ဘာသာပြန်");
@@ -1182,6 +1183,14 @@ public class MayMiImeService extends InputMethodService {
         row.addView(icon,p);
         icon.setOnClickListener(v->action.run());
     }
+    private GradientDrawable toolbarKeyBackground(){
+        GradientDrawable d=new GradientDrawable();
+        d.setColor(liquidGlassTheme?0x2660A5FA:functionBg);
+        d.setCornerRadius(dp(8));
+        int border=liquidGlassTheme?0x73FFFFFF:(ink==Color.WHITE?Color.rgb(71,85,105):Color.rgb(100,116,139));
+        d.setStroke(dp(1),border);
+        return d;
+    }
     private LinearLayout.LayoutParams mainToolbarTabParams(){
         LinearLayout.LayoutParams params=new LinearLayout.LayoutParams(0,dp(38),1f);
         params.setMargins(dp(2),0,dp(2),0);
@@ -1197,6 +1206,8 @@ public class MayMiImeService extends InputMethodService {
     }
     private void addFunction(LinearLayout row,String label,Runnable action,float weight){
         TextView v=key(label,true,13);
+        v.setGravity(Gravity.CENTER);
+        v.setBackground(toolbarKeyBackground());
         styleToolbarLabel(v);
         row.addView(v,mainToolbarTabParams());
         v.setOnClickListener(w->action.run());
