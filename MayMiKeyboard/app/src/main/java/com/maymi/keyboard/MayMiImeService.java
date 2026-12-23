@@ -407,6 +407,18 @@ public class MayMiImeService extends InputMethodService {
         if(privateInputField&&candidates!=null)candidates.removeAllViews();
         refreshCandidates(); attachVoiceDownloadObserver();
     }
+    @Override public void onUpdateSelection(int oldSelStart,int oldSelEnd,int newSelStart,int newSelEnd,
+            int candidatesStart,int candidatesEnd){
+        super.onUpdateSelection(oldSelStart,oldSelEnd,newSelStart,newSelEnd,candidatesStart,candidatesEnd);
+        long now=android.os.SystemClock.uptimeMillis();
+        boolean moved=oldSelStart!=newSelStart||oldSelEnd!=newSelEnd;
+        if(moved&&now-lastTextKeyProcessAt>80L
+                &&(!typedBuffer.isEmpty()||!activeWordBuffer.isEmpty()||!myanglishPhraseBuffer.isEmpty())){
+            typedBuffer="";activeWordBuffer.setLength(0);myanglishPhraseBuffer="";
+            latestQueryId.incrementAndGet();dictionaryRequestSequence.incrementAndGet();
+            refreshCandidates();
+        }
+    }
     private boolean isPasswordInput(android.view.inputmethod.EditorInfo info){
         if(info==null)return false;
         int inputClass=info.inputType&android.text.InputType.TYPE_MASK_CLASS;
@@ -1220,6 +1232,7 @@ public class MayMiImeService extends InputMethodService {
         }
     }
     private void deleteWordBeforeCursor(){
+        lastTextKeyProcessAt=android.os.SystemClock.uptimeMillis();
         InputConnection ic=getCurrentInputConnection();if(ic==null)return;
         if(myanglishMode&&!typedBuffer.isEmpty()){
             int end=typedBuffer.length();
@@ -2409,6 +2422,7 @@ public class MayMiImeService extends InputMethodService {
 
     private void finishWith(String value){typeText(value);}
     private void backspace(){
+        lastTextKeyProcessAt=android.os.SystemClock.uptimeMillis();
         InputConnection ic=getCurrentInputConnection();if(ic==null)return;
         if(preposedInputState.hasPending()){
             clearPendingPreposed(ic);
@@ -2459,6 +2473,7 @@ public class MayMiImeService extends InputMethodService {
         refreshCandidates();
     }
     private void enterAction(){
+        lastTextKeyProcessAt=android.os.SystemClock.uptimeMillis();
         InputConnection ic=getCurrentInputConnection();if(ic==null)return;
         int action=getCurrentInputEditorInfo()==null?0:getCurrentInputEditorInfo().imeOptions&0xff;
         if(action==android.view.inputmethod.EditorInfo.IME_ACTION_GO||action==android.view.inputmethod.EditorInfo.IME_ACTION_SEARCH||
@@ -2470,6 +2485,7 @@ public class MayMiImeService extends InputMethodService {
         if(myanglishMode)myanglishPhraseBuffer="";
     }
     private void chooseCandidate(String word){
+        lastTextKeyProcessAt=android.os.SystemClock.uptimeMillis();
         InputConnection ic=getCurrentInputConnection();if(ic==null)return;
         if(!english&&!myanglishMode){
             word=MyanmarSpellChecker.normalizeAndValidate(word);
