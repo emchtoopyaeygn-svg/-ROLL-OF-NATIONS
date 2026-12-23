@@ -615,7 +615,6 @@ public class MayMiImeService extends InputMethodService {
         language.setContentDescription("Return to keyboard");
         bottom.addView(language,new LinearLayout.LayoutParams(dp(42),dp(36)));
         language.setOnClickListener(v->closeEmojiPicker());
-        attach3DPressFeedback(language);
 
         LinearLayout icons=new LinearLayout(this);
         icons.setGravity(Gravity.CENTER);
@@ -809,7 +808,6 @@ public class MayMiImeService extends InputMethodService {
             lastEnglishShiftTap=now;
             rebuild();
         });
-        attach3DPressFeedback(v);
     }
     private void addSymbolNumberRow(){
         LinearLayout row=new LinearLayout(this);row.setGravity(Gravity.CENTER);
@@ -958,7 +956,6 @@ public class MayMiImeService extends InputMethodService {
         LinearLayout.LayoutParams p=new LinearLayout.LayoutParams(0,keyDp(39),weight);
         p.setMargins(dp(2),keyDp(1),dp(2),keyDp(1));row.addView(v,p);v.setContentDescription(description);
         v.setOnClickListener(w->action.run());
-        attach3DPressFeedback(v);
     }
     private void cycleInputMode(){
         switchInputMode(1);
@@ -1001,7 +998,6 @@ public class MayMiImeService extends InputMethodService {
             playKeySound(AudioManager.FX_KEYPRESS_STANDARD);
             showPaliPanel();
         });
-        attach3DPressFeedback(tab);
     }
     private void addHandwritingFunction(LinearLayout row){
         LinearLayout tab=new LinearLayout(this);
@@ -1026,7 +1022,6 @@ public class MayMiImeService extends InputMethodService {
         tab.setContentDescription("လက်ရေးထည့်သွင်းမှု");
         tab.setOnClickListener(v->{exitHandwritingMode();handwriting=true;isHandwritingMode=true;
             handwritingLanguage=english?"en-US":"my";rebuild();});
-        attach3DPressFeedback(tab);
     }
     private void addSettingsShortcut(LinearLayout row){
         ImageView settings=new ImageView(this);
@@ -1049,7 +1044,6 @@ public class MayMiImeService extends InputMethodService {
                 startActivity(intent);
             }catch(Exception ignored){}
         });
-        attach3DPressFeedback(settings);
     }
     private void addIconFunction(LinearLayout row,int iconResource,String description,Runnable action,float weight){
         ImageView icon=new ImageView(this);
@@ -1087,7 +1081,6 @@ public class MayMiImeService extends InputMethodService {
         styleToolbarLabel(v);
         row.addView(v,mainToolbarTabParams());
         v.setOnClickListener(w->action.run());
-        attach3DPressFeedback(v);
     }
     private void bindCharacterKey(View view,Runnable insertAction,String previewText){
         view.setOnTouchListener((key,event)->{
@@ -1272,19 +1265,8 @@ public class MayMiImeService extends InputMethodService {
         }
         return layers;
     }
-    private void attach3DPressFeedback(View view){
-        view.setOnTouchListener((target,event)->{
-            int action=event.getActionMasked();
-            if(action==MotionEvent.ACTION_DOWN){
-                target.setTranslationY(dp(2));
-                target.setPressed(true);
-            }else if(action==MotionEvent.ACTION_UP||action==MotionEvent.ACTION_CANCEL){
-                target.setTranslationY(0f);
-                target.setPressed(false);
-            }
-            return false;
-        });
-    }
+    // Clickable controls use Android's native pressed-state dispatch. Avoid installing
+    // a second touch listener here because custom key listeners own ACTION_DOWN/UP.
     private int darkenColor(int color,float amount){
         int a=Color.alpha(color);
         int r=Math.max(0,Math.round(Color.red(color)*(1f-amount)));
@@ -1549,7 +1531,6 @@ public class MayMiImeService extends InputMethodService {
         icon.setContentDescription(description);
         addPaliBottomView(row,icon,weight);
         icon.setOnClickListener(v->action.run());
-        attach3DPressFeedback(icon);
     }
 
     private final class PaliConjunctAdapter extends RecyclerView.Adapter<PaliConjunctAdapter.Holder>{
@@ -1594,15 +1575,27 @@ public class MayMiImeService extends InputMethodService {
     }
     private String handwritingClearText(){return "my".equals(handwritingLanguage)||"pali".equals(handwritingLanguage)?"ရှင်းရန်":"Clear";}
     private void exitHandwritingMode(){
-        isHandwritingMode=false;handwriting=false;recognitionGenerationId++;
-        handwritingRequestGate.invalidate();handwritingHandler.removeCallbacksAndMessages(null);
-        autoCommitRunnable=null;handwritingRecognitionPending=false;handwritingHasCurrentResult=false;
-        InputConnection ic=getCurrentInputConnection();try{if(ic!=null)ic.finishComposingText();}catch(Exception ignored){}
+        boolean wasActive=handwriting||isHandwritingMode;
+        isHandwritingMode=false;
+        handwriting=false;
+        if(!wasActive)return;
+        recognitionGenerationId++;
+        handwritingRequestGate.invalidate();
+        handwritingHandler.removeCallbacksAndMessages(null);
+        autoCommitRunnable=null;
+        handwritingRecognitionPending=false;
+        handwritingHasCurrentResult=false;
+        InputConnection ic=getCurrentInputConnection();
+        try{if(ic!=null)ic.finishComposingText();}catch(Exception ignored){}
         handwritingComposingText="";
         if(handwritingCanvas!=null){handwritingCanvas.clear();handwritingCanvas.setEnabled(false);}
         if(handwritingContainer!=null)handwritingContainer.setVisibility(View.GONE);
-        if(panel!=null){panel.setVisibility(View.VISIBLE);panel.setEnabled(true);panel.requestFocus();
-            ViewGroup.LayoutParams lp=panel.getLayoutParams();if(lp!=null){lp.height=ViewGroup.LayoutParams.WRAP_CONTENT;panel.setLayoutParams(lp);}}
+        if(panel!=null){
+            panel.setVisibility(View.VISIBLE);
+            panel.setEnabled(true);
+            ViewGroup.LayoutParams lp=panel.getLayoutParams();
+            if(lp!=null){lp.height=ViewGroup.LayoutParams.WRAP_CONTENT;panel.setLayoutParams(lp);}
+        }
         closeHandwritingRecognizer();
         if(panel!=null)rebuild();
     }
@@ -1701,7 +1694,6 @@ public class MayMiImeService extends InputMethodService {
         icon.setBackground(createKeyBackground(true));
         LinearLayout.LayoutParams p=new LinearLayout.LayoutParams(0,dp(40),weight);p.setMargins(dp(2),dp(1),dp(2),dp(1));row.addView(icon,p);
         icon.setOnClickListener(v->action.run());
-        attach3DPressFeedback(icon);
     }
     private void setHandwritingStatus(String message){
         if(message!=null&&"en-US".equals(handwritingLanguage)){
