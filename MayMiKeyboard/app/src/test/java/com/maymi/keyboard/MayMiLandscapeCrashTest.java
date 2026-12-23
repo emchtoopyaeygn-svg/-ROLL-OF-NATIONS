@@ -76,6 +76,7 @@ public class MayMiLandscapeCrashTest {
                             + "expectedRowHeight=" + expectedRowHeight
                             + ", root=" + root.getMeasuredWidth() + "x" + root.getMeasuredHeight()
                             + ", panel=" + panel.getMeasuredWidth() + "x" + panel.getMeasuredHeight()
+                            + ", lastImeFailure=" + service.getLastImeFailureForTests()
                             + ", tree=" + describeTree(panel),
                     compactRowFound);
 
