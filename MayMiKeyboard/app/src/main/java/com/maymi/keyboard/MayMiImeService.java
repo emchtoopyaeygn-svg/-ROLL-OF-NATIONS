@@ -432,6 +432,9 @@ public class MayMiImeService extends InputMethodService {
         if(shouldShift!=shift&&!englishCapsLock){shift=shouldShift;rebuild();}
     }
     @Override public void onFinishInputView(boolean finishingInput){
+        latestQueryId.incrementAndGet();dictionaryRequestSequence.incrementAndGet();
+        suggestionHandler.removeCallbacksAndMessages(null);
+        pendingSuggestionRunnable=null;candidateRefreshRunnable=null;
         handwritingHandler.removeCallbacksAndMessages(null);
         autoCommitRunnable=null;
         cancelPendingHandwritingRecognition();
