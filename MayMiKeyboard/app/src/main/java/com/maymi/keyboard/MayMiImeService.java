@@ -90,7 +90,7 @@ public class MayMiImeService extends InputMethodService {
     private PaliPhrasePredictor paliPhrasePredictor;
     private SharedPreferences keyboardPrefs;
     private SharedPreferences.OnSharedPreferenceChangeListener preferenceListener;
-    private boolean soundEnabled=true, vibrationEnabled=true, popupEnabled=true, suggestionsEnabled=true;
+    private boolean soundEnabled=true, vibrationEnabled=true, popupEnabled=true, suggestionsEnabled=true, liquidGlassTheme=false;
     private LinearLayout panel, candidates;
     private boolean emojiPicker=false;
     private int selectedEmojiCategory=1;
@@ -246,18 +246,28 @@ public class MayMiImeService extends InputMethodService {
         suggestionsEnabled=keyboardPrefs.getBoolean("word_suggestions",true);
         applyInputLanguagePreference();
         String theme=keyboardPrefs.getString("keyboard_theme","dark");
-        boolean dark="dark".equals(theme);
+        liquidGlassTheme="liquid_glass".equals(theme)&&keyboardPrefs.getBoolean("isPremiumUnlocked",false);
+        if("liquid_glass".equals(theme)&&!liquidGlassTheme){
+            theme="dark";
+            keyboardPrefs.edit().putString("keyboard_theme","dark").apply();
+        }
+        boolean dark="dark".equals(theme)||liquidGlassTheme;
         if("system".equals(theme)){
             int mask=getResources().getConfiguration().uiMode & android.content.res.Configuration.UI_MODE_NIGHT_MASK;
             dark=mask==android.content.res.Configuration.UI_MODE_NIGHT_YES;
         }
-        if(dark){
+        if(liquidGlassTheme){
+            bg=Color.rgb(20,25,36);keyBg=Color.rgb(42,48,61);functionBg=Color.rgb(31,138,180);
+            ink=Color.WHITE;muted=Color.rgb(218,226,240);accent=Color.rgb(151,204,255);
+        }else if(dark){
             bg=Color.rgb(22,22,24);keyBg=Color.rgb(44,44,46);functionBg=Color.rgb(58,58,62);
             ink=Color.WHITE;muted=Color.rgb(198,205,218);accent=Color.rgb(171,181,255);
         }else{
             bg=Color.rgb(209,211,217);keyBg=Color.WHITE;functionBg=Color.rgb(245,246,249);
             ink=Color.rgb(35,36,42);muted=Color.rgb(78,81,92);accent=Color.rgb(88,101,164);
         }
+        if(panel!=null)panel.setBackground(liquidGlassTheme?liquidPanelBackground():new ColorDrawable(bg));
+        if(keyboardRoot!=null)keyboardRoot.setBackground(liquidGlassTheme?liquidPanelBackground():new ColorDrawable(bg));
     }
 
     private LanguageMode currentLanguageMode(){
@@ -1144,6 +1154,13 @@ public class MayMiImeService extends InputMethodService {
         return v;
     }
     private android.graphics.drawable.Drawable createKeyBackground(boolean function){
+        if(liquidGlassTheme){
+            GradientDrawable glass=new GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM,
+                    function?new int[]{0x3D8AB4F8,0x2626FFFFFF}:new int[]{0x3DFFFFFF,0x1FFFFFFF});
+            glass.setCornerRadius(dp(8));
+            glass.setStroke(dp(1),function?0x6689C8FF:0x5959FFFFFF);
+            return glass;
+        }
         GradientDrawable face=round(function?functionBg:keyBg,dp(function?8:5));
         android.graphics.drawable.Drawable shadow=getDrawable(R.drawable.bg_key_shadow);
         android.graphics.drawable.LayerDrawable layers=new android.graphics.drawable.LayerDrawable(
@@ -1151,6 +1168,13 @@ public class MayMiImeService extends InputMethodService {
         layers.setLayerInset(0,0,0,0,0);
         layers.setLayerInset(1,0,0,0,dp(2));
         return layers;
+    }
+    private GradientDrawable liquidPanelBackground(){
+        GradientDrawable glass=new GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM,
+                new int[]{0xCC232D42,0xD9101520});
+        glass.setCornerRadius(dp(12));
+        glass.setStroke(dp(1),0x4DFFFFFF);
+        return glass;
     }
     private GradientDrawable round(int color,int radius){
         GradientDrawable d=new GradientDrawable();d.setColor(color);d.setCornerRadius(radius);
@@ -1173,8 +1197,13 @@ public class MayMiImeService extends InputMethodService {
     }
     private void initializePreviewPopup(){
         if(previewPopup!=null)return;
-        TextView bubble=new TextView(this);bubble.setTextSize(27);bubble.setTextColor(Color.rgb(30,31,36));bubble.setGravity(Gravity.CENTER);
-        bubble.setBackground(round(Color.WHITE,dp(12)));previewPopup=new PopupWindow(bubble,dp(58),dp(62),false);
+        TextView bubble=new TextView(this);bubble.setTextSize(27);bubble.setTextColor(liquidGlassTheme?Color.WHITE:Color.rgb(30,31,36));bubble.setGravity(Gravity.CENTER);
+        if(liquidGlassTheme){
+            GradientDrawable glass=new GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM,
+                    new int[]{0xE61E293B,0xD91A2436});
+            glass.setCornerRadius(dp(12));glass.setStroke(dp(1),0x80FFFFFF);bubble.setBackground(glass);
+        }else bubble.setBackground(round(Color.WHITE,dp(12)));
+        previewPopup=new PopupWindow(bubble,dp(58),dp(62),false);
         previewPopup.setBackgroundDrawable(new ColorDrawable(Color.TRANSPARENT));previewPopup.setElevation(dp(8));
     }
     private void showPreview(View anchor,String value){
