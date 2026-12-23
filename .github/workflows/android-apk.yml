@@ -1,0 +1,59 @@
+name: ROLL OF NATIONS Android APK
+
+on:
+  workflow_dispatch:
+  push:
+    branches:
+      - ci/android-apk-build
+
+permissions:
+  contents: read
+
+jobs:
+  build-android-apk:
+    name: Build Android APK
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Extract and inspect Unity project archive
+        shell: bash
+        run: |
+          unzip -q "ROLL_OF_NATIONS_Starter_Project_v0.23_Playable_Unity_Project.zip" -d extracted
+          PROJECT="extracted/ROLL_OF_NATIONS_Starter_Project/UnityProject"
+          test -d "$PROJECT/ProjectSettings"
+          test -f "$PROJECT/ProjectSettings/ProjectVersion.txt"
+          echo "=== Unity Editor version ==="
+          cat "$PROJECT/ProjectSettings/ProjectVersion.txt"
+          echo "=== ProjectSettings files ==="
+          find "$PROJECT/ProjectSettings" -maxdepth 1 -type f -printf '%f\\n' | sort
+          echo "=== Project root folders ==="
+          find "$PROJECT" -maxdepth 1 -mindepth 1 -printf '%f\\n' | sort
+          echo "=== Android application identifier references ==="
+          grep -R -n "applicationIdentifier\\|bundleIdentifier" "$PROJECT/ProjectSettings" "$PROJECT/Assets" --include="*.asset" --include="*.cs" 2>/dev/null || true
+          echo "=== Build script source ==="
+          sed -n '1,220p' "$PROJECT/Assets/Editor/BuildScript.cs"
+          echo "Unity project archive extracted and inspected."
+
+      - name: Build Android APK with Unity
+        uses: game-ci/unity-builder@v4
+        env:
+          UNITY_LICENSE: ${{ secrets.UNITY_LICENSE }}
+          UNITY_EMAIL: ${{ secrets.UNITY_EMAIL }}
+          UNITY_PASSWORD: ${{ secrets.UNITY_PASSWORD }}
+        with:
+          projectPath: extracted/ROLL_OF_NATIONS_Starter_Project/UnityProject
+          unityVersion: auto
+          targetPlatform: Android
+          buildMethod: RollOfNations.Unity.Editor.BuildScript.BuildAndroidApk
+          customParameters: -ronOutput Build/Android/ROLL_OF_NATIONS_v0.23.apk
+          allowDirtyBuild: true
+
+      - name: Upload APK artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: ROLL-OF-NATIONS-v0.23-Android-APK
+          path: extracted/ROLL_OF_NATIONS_Starter_Project/UnityProject/Build/Android/ROLL_OF_NATIONS_v0.23.apk
+          if-no-files-found: error
+          retention-days: 14
