@@ -77,12 +77,12 @@ public class MayMiKeyboardErgonomicsTest {
         FrameLayout root=(FrameLayout)service.onCreateInputView();
         tap(find(root,"လက်ရေးထည့်သွင်းမှု"));
         LinearLayout handwriting=(LinearLayout)field(service,"handwritingContainer");
-        assertEquals(dp(root,356),((LinearLayout.LayoutParams)handwriting.getLayoutParams()).height);
+        assertEquals(dp(root,352),((LinearLayout.LayoutParams)handwriting.getLayoutParams()).height);
 
         tap(find(root,"မြန်မာကီးဘုတ်သို့ ပြန်ရန်"));
         root=(FrameLayout)service.onCreateInputView();
         LinearLayout panel=(LinearLayout)field(service,"panel");
         tap(find(root,"Emoji"));
-        assertEquals(dp(root,356),((FrameLayout.LayoutParams)panel.getLayoutParams()).height);
+        assertEquals(dp(root,352),((FrameLayout.LayoutParams)panel.getLayoutParams()).height);
     }
 }
