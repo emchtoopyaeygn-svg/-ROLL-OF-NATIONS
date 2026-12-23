@@ -17,11 +17,11 @@ public class MyanmarComplexSyllableTest {
     }
 
     @Test public void reordersMyaungMyWhenThawethoIsTypedFirst() {
-        assertEquals("မြောင်းမြ", canonical("ေမြောင်းမြ"));
+        assertEquals("မြောင်းမြ", canonical("ေမြာင်းမြ"));
     }
 
     @Test public void reordersChyaungWhenThawethoIsTypedFirst() {
-        assertEquals("ချောင်း", canonical("ေချောင်း"));
+        assertEquals("ချောင်း", canonical("ေချာင်း"));
     }
 
     @Test public void reordersThwayThitWhenThawethoIsTypedFirst() {
