@@ -12,7 +12,7 @@ import java.util.List;
 import java.util.Locale;
 
 /**
- * Offline Myanmar lexicon used for keyboard spelling and prefix suggestions.
+ * Offline Myanmar/Pali lexicon used for keyboard spelling and prefix suggestions.
  * Clipboard, handwriting, and audio data are never persisted here.
  */
 public final class OfflineDictionaryDb extends SQLiteOpenHelper {
