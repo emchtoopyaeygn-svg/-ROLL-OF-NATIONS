@@ -47,7 +47,7 @@ public final class HandwritingCanvasView extends View {
         guidePaint.setStrokeWidth(1.5f);
         guidePaint.setStyle(Paint.Style.STROKE);
         guidePaint.setPathEffect(new DashPathEffect(new float[]{dp(5),dp(4)},0));
-        setBackgroundColor(Color.rgb(244,246,250));
+        setBackgroundColor(Color.TRANSPARENT);
         setFocusable(true);
     }
     public void setThemeColors(int foreground,int surface){
