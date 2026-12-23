@@ -1308,7 +1308,10 @@ public class MayMiImeService extends InputMethodService {
         v.setTextColor(ink);
         v.setGravity(Gravity.CENTER); v.setSingleLine(true); v.setMaxLines(1);
         v.setEllipsize(null); v.setTypeface(Typeface.DEFAULT,Typeface.BOLD);
-        if(liquidGlassTheme){v.setTextColor(0xFFFFFFFF);v.setTypeface(Typeface.DEFAULT,Typeface.BOLD);v.setShadowLayer(dp(1.5f),0,dp(1),0x99000000);}
+        if(liquidGlassTheme){v.setTextColor(0xFFFFFFFF);v.setTypeface(Typeface.DEFAULT,Typeface.BOLD);}
+        if(v.getCurrentTextColor()==Color.WHITE){
+            v.setShadowLayer(dp(1.5f),0,dp(1.2f),0xB3000000);
+        }
         v.setPadding(dp(2),0,dp(2),0);
         androidx.core.widget.TextViewCompat.setAutoSizeTextTypeUniformWithConfiguration(
                 v,english?14:16,english?19:21,1,android.util.TypedValue.COMPLEX_UNIT_SP);
@@ -1324,35 +1327,30 @@ public class MayMiImeService extends InputMethodService {
      */
     private android.graphics.drawable.Drawable create3DKeyBackground(
             int baseColor,int lipColor,int topHighlightColor,boolean pressed){
-        int radius=dp(9);
-        GradientDrawable lip=new GradientDrawable();
-        lip.setColor(lipColor);
-        lip.setCornerRadius(radius);
+        final int radius=dp(10);
+        final boolean lightMode=ink!=Color.WHITE&&!liquidGlassTheme;
+        final int base=lightMode?0xFFA3A8B5:0xFF0B0E17;
+        final int faceTop=lightMode?0xFFFFFFFF:0xFF2E364A;
+        final int faceBottom=lightMode?0xFFF2F4F8:0xFF1F2534;
 
-        int faceTop=baseColor;
-        int faceBottom=darkenColor(baseColor,0.13f);
+        // One dark depth shell, with no outline, sits beneath the raised glass face.
+        GradientDrawable depth=new GradientDrawable();
+        depth.setColor(base);
+        depth.setCornerRadius(radius);
+
+        // The face has the only rim in the entire keycap: a very fine translucent edge.
         GradientDrawable face=new GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM,
                 new int[]{faceTop,faceBottom});
         face.setCornerRadius(radius);
-        face.setStroke(dp(1),topHighlightColor);
+        face.setStroke(Math.max(1,dp(0.8f)),0x38FFFFFF);
 
-        GradientDrawable topBevel=new GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM,
-                new int[]{topHighlightColor,0x00FFFFFF});
-        topBevel.setCornerRadius(radius);
-
-        LayerDrawable layers=new LayerDrawable(new android.graphics.drawable.Drawable[]{lip,face,topBevel});
+        LayerDrawable layers=new LayerDrawable(new android.graphics.drawable.Drawable[]{depth,face});
         if(pressed){
             layers.setLayerInset(0,0,dp(2.5f),0,dp(1));
             layers.setLayerInset(1,0,dp(2.5f),0,dp(1));
-            layers.setLayerInset(2,dp(1),dp(2.5f),dp(1),0);
-            layers.setLayerHeight(2,dp(1));
-            layers.setLayerGravity(2,Gravity.TOP);
         }else{
             layers.setLayerInset(0,0,0,0,0);
             layers.setLayerInset(1,0,0,0,dp(3.5f));
-            layers.setLayerInset(2,dp(1),0,dp(1),0);
-            layers.setLayerHeight(2,dp(1));
-            layers.setLayerGravity(2,Gravity.TOP);
         }
         return layers;
     }
@@ -2602,6 +2600,10 @@ public class MayMiImeService extends InputMethodService {
         }
         if(prefix.isEmpty()){
             if(candidates.getChildCount()>0){candidates.removeAllViews();lastRenderedSuggestionKey="";}
+            if(mode==LanguageMode.MYANMAR){
+                renderQuickPhraseChips();
+                return;
+            }
             if(mode==LanguageMode.PALI){
                 InputConnection ic=getCurrentInputConnection();
                 CharSequence before=ic==null?null:ic.getTextBeforeCursor(24,0);
@@ -2832,6 +2834,43 @@ public class MayMiImeService extends InputMethodService {
 
 
 
+
+    private void renderQuickPhraseChips(){
+        if(candidates==null)return;
+        final String[] chips={"မင်္ဂလာပါ","ကျေးဇူးပါ","ဟုတ်ကဲ့","၊","။"};
+        final String cacheKey="QUICK_PHRASES:"+currentLanguageMode().name();
+        if(cacheKey.equals(lastRenderedSuggestionKey)&&candidates.getChildCount()==chips.length)return;
+        lastRenderedSuggestionKey=cacheKey;
+        candidates.removeAllViews();
+        for(String value:chips){
+            TextView chip=new TextView(this);
+            chip.setText(value);
+            chip.setTextSize(12);
+            chip.setTextColor(liquidGlassTheme?Color.WHITE:ink);
+            chip.setGravity(Gravity.CENTER);
+            chip.setSingleLine(true);
+            chip.setIncludeFontPadding(false);
+            chip.setEllipsize(android.text.TextUtils.TruncateAt.END);
+            chip.setPadding(dp(2),0,dp(2),0);
+            GradientDrawable glassChip=new GradientDrawable(
+                    GradientDrawable.Orientation.TOP_BOTTOM,
+                    liquidGlassTheme
+                            ?new int[]{0x443E5275,0x33212A3B}
+                            :new int[]{0x553D5B88,0x332A3C59});
+            glassChip.setCornerRadius(dp(12));
+            glassChip.setStroke(Math.max(1,dp(0.6f)),0x38FFFFFF);
+            chip.setBackground(glassChip);
+            if(chip.getCurrentTextColor()==Color.WHITE)
+                chip.setShadowLayer(dp(1.2f),0,dp(1),0xB3000000);
+            LinearLayout.LayoutParams params=new LinearLayout.LayoutParams(0,dp(31),1f);
+            params.setMargins(dp(2),dp(2),dp(2),dp(2));
+            candidates.addView(chip,params);
+            bindActionKey(chip,()->{
+                if("၊".equals(value)||"။".equals(value))finishWith(value);
+                else chooseCandidate(value);
+            });
+        }
+    }
 
     private void renderCandidateWords(List<String> words){
         if(candidates==null)return;
