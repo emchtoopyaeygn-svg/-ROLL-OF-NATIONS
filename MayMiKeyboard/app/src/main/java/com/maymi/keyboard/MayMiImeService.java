@@ -2600,10 +2600,16 @@ public class MayMiImeService extends InputMethodService {
         }
         if(prefix.isEmpty()){
             if(candidates.getChildCount()>0){candidates.removeAllViews();lastRenderedSuggestionKey="";}
-            if(mode==LanguageMode.MYANMAR){
+            if(mode==LanguageMode.MYANMAR&&!symbols){
+                setCandidatesStripVisible(true);
                 renderQuickPhraseChips();
                 return;
             }
+            if(mode==LanguageMode.ENGLISH||symbols){
+                setCandidatesStripVisible(false);
+                return;
+            }
+            setCandidatesStripVisible(true);
             if(mode==LanguageMode.PALI){
                 InputConnection ic=getCurrentInputConnection();
                 CharSequence before=ic==null?null:ic.getTextBeforeCursor(24,0);
@@ -2625,6 +2631,7 @@ public class MayMiImeService extends InputMethodService {
             }
             return;
         }
+        setCandidatesStripVisible(true);
         if(mode==LanguageMode.ENGLISH){requestEnglishSuggestions(prefix,requestId);return;}
         DictionarySuggestionRouter.Sources sources=new DictionarySuggestionRouter.Sources(){
             public List<String> myanmarWords(String value){
@@ -2834,6 +2841,17 @@ public class MayMiImeService extends InputMethodService {
 
 
 
+
+    private void setCandidatesStripVisible(boolean visible){
+        if(candidates==null)return;
+        int targetHeight=visible?dp(42):0;
+        ViewGroup.LayoutParams params=candidates.getLayoutParams();
+        if(params!=null&&params.height!=targetHeight){
+            params.height=targetHeight;
+            candidates.setLayoutParams(params);
+        }
+        candidates.setAlpha(visible?1f:0f);
+    }
 
     private void renderQuickPhraseChips(){
         if(candidates==null)return;
