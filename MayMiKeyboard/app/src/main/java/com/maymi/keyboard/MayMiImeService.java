@@ -83,11 +83,11 @@ public class MayMiImeService extends InputMethodService {
     private boolean english=false, symbols=false, shift=false, paliMode=false, myanglishMode=false;
     private boolean englishCapsLock=false;
     private long lastEnglishShiftTap=0;
-    private MyanglishDictionary myanglishDictionary;
-    private MyanmarSpellChecker myanmarSpellChecker;
+    private volatile MyanglishDictionary myanglishDictionary;
+    private volatile MyanmarSpellChecker myanmarSpellChecker;
     private boolean autoCorrectEnabled=true;
     private String lastAutoCorrectOriginal="",lastAutoCorrectCorrected="",lastAutoCorrectTerminator="";
-    private PaliPhrasePredictor paliPhrasePredictor;
+    private volatile PaliPhrasePredictor paliPhrasePredictor;
     private SharedPreferences keyboardPrefs;
     private SharedPreferences.OnSharedPreferenceChangeListener preferenceListener;
     private boolean soundEnabled=true, vibrationEnabled=true, popupEnabled=true, suggestionsEnabled=true, liquidGlassTheme=false;
@@ -114,8 +114,8 @@ public class MayMiImeService extends InputMethodService {
     private volatile boolean myanmarLoaded=false;
     private volatile boolean lexiconLoadStarted=false;
     private volatile boolean serviceDestroyed=false;
-    private OfflineDictionaryDb dictionaryDb;
-    private DictionaryDatabaseHelper assetDictionaryDb;
+    private volatile OfflineDictionaryDb dictionaryDb;
+    private volatile DictionaryDatabaseHelper assetDictionaryDb;
     private SpeechRecognizer speechRecognizer;
     private final ExecutorService dictionaryExecutor=Executors.newSingleThreadExecutor();
     private final AtomicInteger dictionaryRequestSequence=new AtomicInteger();
@@ -200,37 +200,61 @@ public class MayMiImeService extends InputMethodService {
 
     @Override public void onCreate(){
         super.onCreate();
-        if(!EmojiCompat.isConfigured())EmojiCompat.init(new BundledEmojiCompatConfig(this));
         activeInstance=new WeakReference<>(this);
-        dictionaryDb=new OfflineDictionaryDb(this);
-        assetDictionaryDb=new DictionaryDatabaseHelper(this);
-        assetDictionaryDb.importAssetsAsync(dictionaryExecutor,()->handler.post(()->{
-            if(!serviceDestroyed)refreshCandidates();
-        }));
-        myanglishDictionary=new MyanglishDictionary(this,()->handler.post(()->{if(!serviceDestroyed)refreshCandidates();}));
-        myanmarSpellChecker=new MyanmarSpellChecker(this,()->handler.post(()->{
-            if(serviceDestroyed)return;
-            synchronized(myanmarWords){
-                List<String> combined=new ArrayList<>(myanmarWords);
-                combined.addAll(myanmarSpellChecker.getOfficialWords());
-                myanmarWords.clear();
-                myanmarWords.addAll(MyanmarLexiconNormalizer.normalizeAndSort(combined));
-                myanmarLoaded=!myanmarWords.isEmpty();
-            }
-            refreshCandidates();
-        }));
-        paliPhrasePredictor=new PaliPhrasePredictor(assetDictionaryDb,dictionaryExecutor);
         keyboardPrefs=getSharedPreferences("maymi_keyboard_settings",MODE_PRIVATE);
         applyKeyboardPreferences();
         preferenceListener=(prefs,key)->{
             // Every preference change re-reads the premium gate and active theme.
             applyKeyboardPreferences();
-            if("input_language_mode".equals(key)){
-                applyInputLanguagePreference();
-            }
+            if("input_language_mode".equals(key))applyInputLanguagePreference();
             if(panel!=null)rebuild();
         };
         keyboardPrefs.registerOnSharedPreferenceChangeListener(preferenceListener);
+        initializeDictionaryServicesAsync();
+        loadPaliDictionaryAsync();
+    }
+
+    // Keep IME creation on the main thread limited to lightweight UI/preferences work.
+    // All database, asset, spell-checker and EmojiCompat setup runs off the UI thread.
+    private void initializeDictionaryServicesAsync(){
+        try{
+            dictionaryExecutor.execute(()->{
+                if(serviceDestroyed)return;
+                try{
+                    if(!EmojiCompat.isConfigured())EmojiCompat.init(new BundledEmojiCompatConfig(this));
+                }catch(Throwable t){android.util.Log.w("MayMiImeService","EmojiCompat initialization failed",t);}
+                try{dictionaryDb=new OfflineDictionaryDb(this);}
+                catch(Throwable t){android.util.Log.e("MayMiImeService","Offline dictionary initialization failed",t);}
+                try{
+                    assetDictionaryDb=new DictionaryDatabaseHelper(this);
+                    assetDictionaryDb.importAssetsAsync(dictionaryExecutor,()->handler.post(()->{
+                        if(!serviceDestroyed)refreshCandidates();
+                    }));
+                }catch(Throwable t){android.util.Log.e("MayMiImeService","Asset dictionary initialization failed",t);}
+                try{
+                    myanglishDictionary=new MyanglishDictionary(this,()->handler.post(()->{
+                        if(!serviceDestroyed)refreshCandidates();
+                    }));
+                }catch(Throwable t){android.util.Log.e("MayMiImeService","Myanglish dictionary initialization failed",t);}
+                try{
+                    myanmarSpellChecker=new MyanmarSpellChecker(this,()->handler.post(()->{
+                        if(serviceDestroyed||myanmarSpellChecker==null)return;
+                        synchronized(myanmarWords){
+                            List<String> combined=new ArrayList<>(myanmarWords);
+                            combined.addAll(myanmarSpellChecker.getOfficialWords());
+                            myanmarWords.clear();
+                            myanmarWords.addAll(MyanmarLexiconNormalizer.normalizeAndSort(combined));
+                            myanmarLoaded=!myanmarWords.isEmpty();
+                        }
+                        refreshCandidates();
+                    }));
+                }catch(Throwable t){android.util.Log.e("MayMiImeService","Myanmar spell-checker initialization failed",t);}
+                try{
+                    if(assetDictionaryDb!=null)paliPhrasePredictor=new PaliPhrasePredictor(assetDictionaryDb,dictionaryExecutor);
+                }catch(Throwable t){android.util.Log.e("MayMiImeService","Pali predictor initialization failed",t);}
+                handler.post(()->{if(!serviceDestroyed)refreshCandidates();});
+            });
+        }catch(Throwable t){android.util.Log.e("MayMiImeService","Background initialization could not be scheduled",t);}
     }
 
     @Override public void onConfigurationChanged(android.content.res.Configuration newConfig){
@@ -319,7 +343,6 @@ public class MayMiImeService extends InputMethodService {
     }
 
     @Override public View onCreateInputView(){
-        loadPaliDictionaryAsync();
         panel=new LinearLayout(this); panel.setOrientation(LinearLayout.VERTICAL);
         panel.setPadding(dp(4),keyDp(4),dp(4),keyDp(5)); panel.setBackground(liquidGlassTheme?liquidPanelBackground():new ColorDrawable(bg));
         rebuild();
@@ -2406,7 +2429,7 @@ public class MayMiImeService extends InputMethodService {
             if(lexiconLoadStarted||serviceDestroyed)return;
             lexiconLoadStarted=true;
         }
-        new Thread(()->{
+        try{dictionaryExecutor.execute(()->{
             List<String> loadedPali=new ArrayList<>();
             List<String> loadedMyanmar=new ArrayList<>();
 
@@ -2475,7 +2498,7 @@ public class MayMiImeService extends InputMethodService {
             if(!serviceDestroyed)handler.post(()->{
                 if(!serviceDestroyed)refreshCandidates();
             });
-        },"MayMi-Lexicon-Loader").start();
+        });}catch(Throwable t){lexiconLoadStarted=false;android.util.Log.e("MayMiImeService","Lexicon loading could not be scheduled",t);}
     }
 
     private void addPrefixMatches(List<String> lexicon,boolean loaded,String prefix,List<String> output,int limit){
