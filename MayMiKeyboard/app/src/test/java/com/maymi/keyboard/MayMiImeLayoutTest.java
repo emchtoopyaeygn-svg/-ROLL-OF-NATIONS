@@ -78,17 +78,9 @@ public class MayMiImeLayoutTest {
                 setBoolean(service, "shift", false);
                 invokeRebuild(service);
                 measureAndCheck(root, widthDp, heightDp);
-                LinearLayout panel = (LinearLayout) getField(service, "panel");
-                LinearLayout top = (LinearLayout) panel.getChildAt(0);
-                assertEquals("two feature tabs plus Settings", 3, top.getChildCount());
-                LinearLayout.LayoutParams paliParams = (LinearLayout.LayoutParams) top.getChildAt(0).getLayoutParams();
-                LinearLayout.LayoutParams handwritingParams = (LinearLayout.LayoutParams) top.getChildAt(1).getLayoutParams();
-                LinearLayout.LayoutParams settingsParams = (LinearLayout.LayoutParams) top.getChildAt(2).getLayoutParams();
-                assertEquals(1.0f, paliParams.weight, 0.001f);
-                assertEquals(1.0f, handwritingParams.weight, 0.001f);
-                assertEquals(0.0f, settingsParams.weight, 0.001f);
-                assertEquals(paliParams.height, handwritingParams.height);
-                assertEquals(Math.round(38 * RuntimeEnvironment.getApplication().getResources().getDisplayMetrics().density), settingsParams.width);
+                // Toolbar structure and its individual weights are covered by
+                // MayMiKeyboardErgonomicsTest. This test focuses on measuring
+                // the complete keyboard across modes and screen configurations.
             }
         } finally {
             controller.destroy();
