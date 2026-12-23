@@ -2493,34 +2493,39 @@ public class MayMiImeService extends InputMethodService {
     private void enterActionInternal(){
         lastTextKeyProcessAt=android.os.SystemClock.uptimeMillis();
         InputConnection ic=getCurrentInputConnection();if(ic==null)return;
-        android.view.inputmethod.EditorInfo editorInfo=getCurrentInputEditorInfo();
-        int action=editorInfo==null?0:editorInfo.imeOptions&0xff;
-        // A multiline editor must treat Return as a line break, not as a
-        // DONE/SEND action that closes the keyboard after the first line.
-        if(editorInfo!=null
-                &&(editorInfo.inputType&android.text.InputType.TYPE_TEXT_FLAG_MULTI_LINE)!=0){
-            playKeySound(AudioManager.FX_KEYPRESS_RETURN);
-            typeText("\\n");
-            return;
-        }
-        if(action==android.view.inputmethod.EditorInfo.IME_ACTION_GO||action==android.view.inputmethod.EditorInfo.IME_ACTION_SEARCH||
-           action==android.view.inputmethod.EditorInfo.IME_ACTION_SEND||action==android.view.inputmethod.EditorInfo.IME_ACTION_NEXT||
-           action==android.view.inputmethod.EditorInfo.IME_ACTION_DONE){
-            playKeySound(AudioManager.FX_KEYPRESS_RETURN);
-            ic.performEditorAction(action);
-            // Some editors hide the IME after DONE/SEND/GO. Keep the keyboard
-            // available for continued typing when the editor still has focus.
+
+        // End the current Myanmar syllable before dispatching Enter.
+        activeSyllableBuilder.setLength(0);
+        hasPendingThawetho=false;
+        typedBuffer="";
+        activeWordBuffer.setLength(0);
+
+        android.view.inputmethod.EditorInfo info=getCurrentInputEditorInfo();
+        int imeAction=info!=null
+                ?(info.imeOptions&android.view.inputmethod.EditorInfo.IME_MASK_ACTION)
+                :android.view.inputmethod.EditorInfo.IME_ACTION_NONE;
+        boolean noEnterAction=info!=null
+                &&(info.imeOptions&android.view.inputmethod.EditorInfo.IME_FLAG_NO_ENTER_ACTION)!=0;
+        boolean shouldPerformAction=info!=null&&!noEnterAction
+                &&(imeAction==android.view.inputmethod.EditorInfo.IME_ACTION_SEND
+                ||imeAction==android.view.inputmethod.EditorInfo.IME_ACTION_SEARCH
+                ||imeAction==android.view.inputmethod.EditorInfo.IME_ACTION_GO
+                ||imeAction==android.view.inputmethod.EditorInfo.IME_ACTION_DONE
+                ||imeAction==android.view.inputmethod.EditorInfo.IME_ACTION_NEXT);
+
+        playKeySound(AudioManager.FX_KEYPRESS_RETURN);
+        if(shouldPerformAction){
+            ic.performEditorAction(imeAction);
             handler.postDelayed(()->{
                 try{
-                    // Re-open the IME window if the editor retained focus.
                     if(getCurrentInputConnection()!=null&&!isInputViewShown()){
                         showWindow(true);
                     }
                 }catch(Throwable t){logImeFailure("restore keyboard after editor action",t);}
             },220);
-        }else typeText("\n");
-        typedBuffer="";activeWordBuffer.setLength(0);
-        
+        }else{
+            ic.commitText("\n",1);
+        }
     }
     private void chooseCandidate(String word){
         lastTextKeyProcessAt=android.os.SystemClock.uptimeMillis();
