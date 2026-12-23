@@ -551,6 +551,10 @@ public class MayMiImeService extends InputMethodService {
         emojiPicker=false;
         emojiRecyclerView=null;
         emojiGridAdapter=null;
+        if(keyboardRoot!=null&&panel!=null){
+            FrameLayout.LayoutParams params=(FrameLayout.LayoutParams)panel.getLayoutParams();
+            if(params!=null){params.height=FrameLayout.LayoutParams.WRAP_CONTENT;panel.setLayoutParams(params);}
+        }
         rebuild();
     }
 
