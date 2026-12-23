@@ -99,7 +99,7 @@ object MayMiOfflineVoice {
                             val rmsDb=if(rms>0.0)(20.0*kotlin.math.log10(rms/32768.0)).toFloat() else -96f
                             post{if(!stopFlag.get())listener.onRmsChanged(rmsDb)}
                             val chunkMs=(samples*1000L)/RATE
-                            if(rms>=550.0){
+                            if(rms>=350.0){
                                 speechStarted=true
                                 silenceMs=0L
                             } else if(speechStarted) {
