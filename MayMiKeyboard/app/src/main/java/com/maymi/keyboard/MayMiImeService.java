@@ -269,7 +269,7 @@ public class MayMiImeService extends InputMethodService {
         }
         if(panel!=null)panel.setBackground(liquidGlassTheme?liquidPanelBackground():new ColorDrawable(bg));
         if(keyboardRoot!=null)keyboardRoot.setBackground(liquidGlassTheme?liquidPanelBackground():new ColorDrawable(bg));
-        if(handwritingCanvas!=null)handwritingCanvas.setThemeColors(ink,liquidGlassTheme?0xCC161D2E:bg);
+        if(handwritingCanvas!=null)handwritingCanvas.setThemeColors(ink,liquidGlassTheme?0xCC141B29:bg);
         if(previewPopup!=null){try{previewPopup.dismiss();}catch(Exception ignored){}previewPopup=null;initializePreviewPopup();}
     }
 
@@ -1544,7 +1544,7 @@ public class MayMiImeService extends InputMethodService {
         handwritingCandidateRow.setGravity(Gravity.CENTER);
         handwritingContainer.addView(handwritingCandidateRow,new LinearLayout.LayoutParams(-1,dp(39)));
 
-        handwritingCanvas=new HandwritingCanvasView(this);handwritingCanvas.setEnabled(true);handwritingCanvas.setThemeColors(ink,liquidGlassTheme?0xCC161D2E:bg);
+        handwritingCanvas=new HandwritingCanvasView(this);handwritingCanvas.setEnabled(true);handwritingCanvas.setThemeColors(ink,liquidGlassTheme?0xCC141B29:bg);
         handwritingCanvas.setOnStrokeStartedListener(()->{
             // Keep the current composing text while a multi-stroke character is being drawn.
             cancelHandwritingAutoCommit();
@@ -1913,6 +1913,16 @@ public class MayMiImeService extends InputMethodService {
         for(int i=0;i<count;i++){
             final String value=words.get(i);
             TextView option=key(value,false,17);
+            boolean darkCandidates=liquidGlassTheme||bg==Color.rgb(22,22,24);
+            option.setTextColor(darkCandidates?Color.WHITE:Color.rgb(15,23,42));
+            option.setTypeface(Typeface.DEFAULT,Typeface.BOLD);
+            option.setGravity(Gravity.CENTER);
+            option.setSingleLine(true);
+            GradientDrawable candidateSurface=new GradientDrawable();
+            candidateSurface.setColor(darkCandidates?Color.rgb(44,53,72):Color.rgb(226,232,240));
+            candidateSurface.setCornerRadius(dp(8));
+            candidateSurface.setStroke(dp(1),darkCandidates?0x59FFFFFF:Color.rgb(203,213,225));
+            option.setBackground(candidateSurface);
             LinearLayout.LayoutParams p=new LinearLayout.LayoutParams(0,dp(36),1);
             p.setMargins(dp(2),dp(1),dp(2),dp(1));
             handwritingCandidateRow.addView(option,p);
