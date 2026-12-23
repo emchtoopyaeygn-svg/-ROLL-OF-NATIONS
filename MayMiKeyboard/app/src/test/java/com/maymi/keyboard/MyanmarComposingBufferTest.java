@@ -113,6 +113,14 @@ public class MyanmarComposingBufferTest {
         assertEquals("မစမ်း", composing.toString());
     }
 
+    @Test public void canonicalOrderingMovesUBeforeAnusvaraAndVisarga() {
+        assertEquals("\u101E\u102F\u1036\u1038", compose("\u101E\u1036\u102F\u1038"));
+    }
+
+    @Test public void canonicalOrderingMovesIBeforeU() {
+        assertEquals("\u1000\u102D\u102F", compose("\u1000\u102F\u102D"));
+    }
+
     @Test public void recognizesIndependentVowelsAndAllBaseRangeCharacters() {
         assertTrue(MyanmarComposingBuffer.isMyanmarBaseChar('\u1023'));
         assertTrue(MyanmarComposingBuffer.isMyanmarBaseChar('\u102A'));
