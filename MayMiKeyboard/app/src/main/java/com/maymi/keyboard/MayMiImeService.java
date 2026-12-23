@@ -798,15 +798,16 @@ public class MayMiImeService extends InputMethodService {
     }
     private void addCenteredMyanmarRow(String[] values,int rowIndex){
         LinearLayout row=new LinearLayout(this);row.setGravity(Gravity.CENTER);
-        int inset=dp(8);row.setPadding(inset,0,inset,0);
         boolean shiftedThirdRow=shift&&!english&&!symbols&&rowIndex==2;
-        if(shiftedThirdRow)row.setWeightSum(9.0f);
-        float[] shiftedWeights={1.0f,1.15f,0.92f,0.92f,1.0f,1.25f,0.92f,0.92f,0.92f};
-        for(int i=0;i<values.length;i++){
-            String value=values[i];
-            TextView v=key(value,false,value.length()>2?16:19);
-            float weight=shiftedThirdRow&&i<shiftedWeights.length?shiftedWeights[i]:1.0f;
-            LinearLayout.LayoutParams p=new LinearLayout.LayoutParams(0,dp(52),weight);
+        // Keep every shifted-page key inside the row bounds and evenly centered.
+        // Unequal weights made the ဪ key appear pushed toward/outside the edge
+        // on some screen widths.
+        int inset=dp(shiftedThirdRow?12:8);
+        row.setPadding(inset,0,inset,0);
+        if(shiftedThirdRow)row.setWeightSum(values.length);
+        for(String value:values){
+            TextView v=key(value,false,value.codePointCount(0,value.length())>2?15:18);
+            LinearLayout.LayoutParams p=new LinearLayout.LayoutParams(0,dp(52),1.0f);
             p.setMargins(dp(1.5f),0,dp(1.5f),0);row.addView(v,p);
             bindCharacterKey(v,()->typeText(value),value);
             v.setOnLongClickListener(w->{showAlternates(v,value);return true;});
