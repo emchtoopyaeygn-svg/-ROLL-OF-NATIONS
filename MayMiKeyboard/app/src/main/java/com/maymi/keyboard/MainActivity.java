@@ -12,6 +12,8 @@ import android.view.inputmethod.InputMethodManager;
 import android.content.Context;
 import android.content.SharedPreferences;
 import android.widget.Button;
+import android.widget.EditText;
+import java.util.List;
 import android.widget.LinearLayout;
 import android.widget.TextView;
 import android.widget.RadioGroup;
