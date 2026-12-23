@@ -2570,6 +2570,7 @@ public class MayMiImeService extends InputMethodService {
             voiceSessionId++;
             voiceListening=false;
             cancelVoiceMaxTimeout();
+            finishVoiceCaptureFeedback();
             stopVoiceVisualFeedback();
             if(hasActiveVoiceComposing){
                 InputConnection ic=getCurrentInputConnection();
