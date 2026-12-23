@@ -1087,10 +1087,8 @@ public class MayMiImeService extends InputMethodService {
                 playKeySound(AudioManager.FX_KEYPRESS_STANDARD);return true;
             }
             if(type==MotionEvent.ACTION_UP){
-                boolean inside=event.getX()>=0&&event.getX()<key.getWidth()
-                        &&event.getY()>=0&&event.getY()<key.getHeight();
                 key.setPressed(false);key.setScaleX(1f);key.setScaleY(1f);key.setTranslationY(0f);
-                if(inside)action.run();return true;
+                action.run();return true;
             }
             if(type==MotionEvent.ACTION_CANCEL){
                 key.setPressed(false);key.setScaleX(1f);key.setScaleY(1f);key.setTranslationY(0f);
