@@ -6,8 +6,6 @@ on:
   push:
     branches:
       - feature/maymi-screen-translator
-    paths:
-      - '.github/workflows/maymi-apk-build.yml'
 
 permissions:
   contents: read
