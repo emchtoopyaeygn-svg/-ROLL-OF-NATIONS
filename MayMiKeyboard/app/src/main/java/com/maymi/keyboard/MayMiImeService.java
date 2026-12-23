@@ -615,6 +615,7 @@ public class MayMiImeService extends InputMethodService {
         language.setContentDescription("Return to keyboard");
         bottom.addView(language,new LinearLayout.LayoutParams(dp(42),dp(36)));
         language.setOnClickListener(v->closeEmojiPicker());
+        attach3DPressFeedback(language);
 
         LinearLayout icons=new LinearLayout(this);
         icons.setGravity(Gravity.CENTER);
@@ -956,6 +957,7 @@ public class MayMiImeService extends InputMethodService {
         LinearLayout.LayoutParams p=new LinearLayout.LayoutParams(0,keyDp(39),weight);
         p.setMargins(dp(2),keyDp(1),dp(2),keyDp(1));row.addView(v,p);v.setContentDescription(description);
         v.setOnClickListener(w->action.run());
+        attach3DPressFeedback(v);
     }
     private void cycleInputMode(){
         switchInputMode(1);
@@ -1032,7 +1034,6 @@ public class MayMiImeService extends InputMethodService {
         settings.setScaleType(ImageView.ScaleType.CENTER_INSIDE);
         settings.setPadding(dp(8),dp(8),dp(8),dp(8));
         settings.setScaleType(ImageView.ScaleType.CENTER_INSIDE);
-        GradientDrawable surface=toolbarKeyBackground();
         settings.setBackground(createKeyBackground(true));
         settings.setContentDescription("ကီးဘုတ် ဆက်တင်များ ဖွင့်ရန်");
         LinearLayout.LayoutParams params=new LinearLayout.LayoutParams(dp(38),dp(38),0f);
@@ -1062,8 +1063,8 @@ public class MayMiImeService extends InputMethodService {
         row.addView(icon,p);
         icon.setOnClickListener(v->action.run());
     }
-    private GradientDrawable toolbarKeyBackground(){
-        return (GradientDrawable)createKeyBackground(true);
+    private android.graphics.drawable.Drawable toolbarKeyBackground(){
+        return createKeyBackground(true);
     }
     private LinearLayout.LayoutParams mainToolbarTabParams(){
         LinearLayout.LayoutParams params=new LinearLayout.LayoutParams(0,dp(42),1f);
@@ -1541,6 +1542,7 @@ public class MayMiImeService extends InputMethodService {
         icon.setContentDescription(description);
         addPaliBottomView(row,icon,weight);
         icon.setOnClickListener(v->action.run());
+        attach3DPressFeedback(icon);
     }
 
     private final class PaliConjunctAdapter extends RecyclerView.Adapter<PaliConjunctAdapter.Holder>{
@@ -1689,9 +1691,10 @@ public class MayMiImeService extends InputMethodService {
     private void addHandwritingIconAction(LinearLayout row,int drawable,float weight,Runnable action){
         ImageView icon=new ImageView(this);icon.setImageResource(drawable);icon.setColorFilter(ink);
         icon.setScaleType(ImageView.ScaleType.CENTER_INSIDE);icon.setPadding(dp(9),dp(7),dp(9),dp(7));
-        icon.setBackground(round(functionBg,dp(8)));
+        icon.setBackground(createKeyBackground(true));
         LinearLayout.LayoutParams p=new LinearLayout.LayoutParams(0,dp(40),weight);p.setMargins(dp(2),dp(1),dp(2),dp(1));row.addView(icon,p);
         icon.setOnClickListener(v->action.run());
+        attach3DPressFeedback(icon);
     }
     private void setHandwritingStatus(String message){
         if(message!=null&&"en-US".equals(handwritingLanguage)){
