@@ -2366,7 +2366,7 @@ public class MayMiImeService extends InputMethodService {
                 lastSpaceTapTime=now;
             }else if(!value.isEmpty())lastSpaceTapTime=0;
             if(!privateInputField&&autoCorrectEnabled
-                    &&(" ".equals(value)||"\\n".equals(value)||".".equals(value)||",".equals(value)
+                    &&(" ".equals(value)||"\n".equals(value)||".".equals(value)||",".equals(value)
                     ||"!".equals(value)||"?".equals(value)||";".equals(value)||":".equals(value))){
                 applyEnglishAutoCorrection(ic,value);
             }
