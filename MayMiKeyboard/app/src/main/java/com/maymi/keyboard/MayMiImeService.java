@@ -2414,6 +2414,8 @@ public class MayMiImeService extends InputMethodService {
         refreshCandidates();
     }
     private void applyEnglishAutoCorrection(InputConnection ic,String terminator){
+        // Hard mode boundary: English correction must never touch Myanglish or Myanmar input.
+        if(currentLanguageMode()!=LanguageMode.ENGLISH)return;
         if(ic==null||typedBuffer.length()<3||privateInputField)return;
         String original=typedBuffer;
         java.util.Map<String,Integer> words=englishWordFrequencies;
