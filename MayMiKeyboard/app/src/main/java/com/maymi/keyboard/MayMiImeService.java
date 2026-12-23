@@ -36,6 +36,7 @@ import androidx.emoji2.bundled.BundledEmojiCompatConfig;
 import androidx.emoji2.widget.EmojiTextView;
 import androidx.recyclerview.widget.RecyclerView;
 import androidx.recyclerview.widget.GridLayoutManager;
+import android.util.LruCache;
 import android.view.ViewGroup;
 import androidx.work.WorkInfo;
 import androidx.work.WorkManager;
@@ -114,6 +115,11 @@ public class MayMiImeService extends InputMethodService {
     private SpeechRecognizer speechRecognizer;
     private final ExecutorService dictionaryExecutor=Executors.newSingleThreadExecutor();
     private final AtomicInteger dictionaryRequestSequence=new AtomicInteger();
+    private final LruCache<String,List<String>> suggestionL1Cache=new LruCache<>(300);
+    private LinearLayout handwritingContainer;
+    private boolean isHandwritingMode=false;
+    private boolean handwritingRecognizerClosed=true;
+    private int recognitionGenerationId=0;
     private boolean handwriting=false;
     private String handwritingLanguage="my";
     private String handwritingModelTag="";
@@ -399,6 +405,7 @@ public class MayMiImeService extends InputMethodService {
     }
     @Override public void onStartInputView(android.view.inputmethod.EditorInfo info,boolean restarting){
         super.onStartInputView(info,restarting);
+        exitHandwritingMode();
         clearPendingPreposed(getCurrentInputConnection());
         privateInputField=isPasswordInput(info);
         typedBuffer="";
@@ -1036,7 +1043,8 @@ public class MayMiImeService extends InputMethodService {
         p.setMargins(dp(2),dp(1),dp(2),dp(1));
         row.addView(tab,p);
         tab.setContentDescription("လက်ရေးထည့်သွင်းမှု");
-        tab.setOnClickListener(v->{stopVoiceTyping();handwriting=true;rebuild();});
+        tab.setOnClickListener(v->{stopVoiceTyping();exitHandwritingMode();handwriting=true;isHandwritingMode=true;
+            handwritingLanguage=myanglishMode?"myanglish":(english?"en-US":"my");rebuild();});
     }
     private void addVoiceFunction(LinearLayout row){
         ImageView mic=new ImageView(this);
@@ -1207,7 +1215,7 @@ public class MayMiImeService extends InputMethodService {
         TextView v=new TextView(this); v.setText(label); v.setTextSize(size); v.setTextColor(ink);
         v.setGravity(Gravity.CENTER); v.setSingleLine(true); v.setTypeface(Typeface.DEFAULT);
         v.setIncludeFontPadding(false); v.setBackground(round(function?functionBg:keyBg,dp(function?8:5)));
-        v.setElevation(dp(function?0:1));
+        // Flat surfaces avoid dozens of simultaneous hardware elevation layers.
         v.setOnTouchListener((view,event)->{
             if(event.getAction()==MotionEvent.ACTION_DOWN){
                 if(vibrationEnabled)view.performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP);
@@ -1236,18 +1244,20 @@ public class MayMiImeService extends InputMethodService {
     }
     private int keyDp(float value){return dp(value*keyboardHeightScale());}
     private void dismissKeyPopups(){
-        if(previewPopup!=null){try{previewPopup.dismiss();}catch(Exception ignored){}previewPopup=null;}
+        if(previewPopup!=null){try{previewPopup.dismiss();}catch(Exception ignored){}}
         if(alternatePopup!=null){try{alternatePopup.dismiss();}catch(Exception ignored){}alternatePopup=null;}
     }
     private void showPreview(View anchor,String value){
         if(!popupEnabled)return;
-        hidePreview();
-        TextView bubble=new TextView(this);bubble.setText(value);bubble.setTextSize(27);
-        bubble.setTextColor(Color.rgb(30,31,36));bubble.setGravity(Gravity.CENTER);
-        bubble.setBackground(round(Color.WHITE,dp(12)));
+        TextView bubble;
+        if(previewPopup==null){bubble=new TextView(this);bubble.setTextSize(27);bubble.setTextColor(Color.rgb(30,31,36));
+            bubble.setGravity(Gravity.CENTER);bubble.setBackground(round(Color.WHITE,dp(12)));
+            previewPopup=new PopupWindow(bubble,dp(58),dp(62),false);
+            previewPopup.setBackgroundDrawable(new ColorDrawable(Color.TRANSPARENT));previewPopup.setElevation(dp(8));
+        }else bubble=(TextView)previewPopup.getContentView();
+        bubble.setText(value);
         int popupWidth=dp(58), popupHeight=dp(62);
-        previewPopup=new PopupWindow(bubble,popupWidth,popupHeight,false);
-        previewPopup.setBackgroundDrawable(new ColorDrawable(Color.TRANSPARENT));previewPopup.setElevation(dp(8));
+        previewPopup.setWidth(popupWidth);previewPopup.setHeight(popupHeight);
         // Anchor the preview to the exact key being pressed. Center it over that
         // key and place it immediately above the key, not at a fixed keyboard position.
         try{
@@ -1255,7 +1265,7 @@ public class MayMiImeService extends InputMethodService {
                     -anchor.getHeight()-popupHeight);
         }catch(Exception ignored){}
     }
-    private void hidePreview(){if(previewPopup!=null){try{previewPopup.dismiss();}catch(Exception ignored){}previewPopup=null;}}
+    private void hidePreview(){if(previewPopup!=null){try{previewPopup.dismiss();}catch(Exception ignored){}}}
     private void showAlternates(View anchor,String base){
         hidePreview(); if(alternatePopup!=null)alternatePopup.dismiss();
         String[] options=alternates(base);
@@ -1296,8 +1306,7 @@ public class MayMiImeService extends InputMethodService {
     }
     private void showPaliPanel(){
         stopVoiceTyping();
-        handwritingRequestGate.invalidate();
-        handwriting=false;
+        exitHandwritingMode();
         clearLanguageComposingState();
         paliMode=!paliMode;
         rebuild();
@@ -1350,14 +1359,31 @@ public class MayMiImeService extends InputMethodService {
         panel.addView(bottom,new LinearLayout.LayoutParams(-1,dp(45)));
     }
 
-    private String handwritingModelLanguage(){
-        return "en-US".equals(handwritingLanguage) ? "en-US" : "my";
-    }
+    private String handwritingModelLanguage(){return ("en-US".equals(handwritingLanguage)||"myanglish".equals(handwritingLanguage))?"en-US":"my";}
     private void setHandwritingLanguage(String language){
-        finishHandwritingInput();
-        handwritingLanguage=language;
-        rebuild();
+        finishHandwritingInput();handwritingLanguage=language;handwritingModelDownloaded=false;
+        closeHandwritingRecognizer();handwritingDownloadTag="";rebuild();
     }
+    private String handwritingReadyText(){
+        if("en-US".equals(handwritingLanguage))return "Ready for English handwriting";
+        if("myanglish".equals(handwritingLanguage))return "Write Myanglish (e.g., mingalar)";
+        return "လက်ရေးဖတ်ရန် အသင့်ဖြစ်ပါပြီ";
+    }
+    private String handwritingClearText(){return "my".equals(handwritingLanguage)||"pali".equals(handwritingLanguage)?"ရှင်းရန်":"Clear";}
+    private void exitHandwritingMode(){
+        isHandwritingMode=false;handwriting=false;recognitionGenerationId++;
+        handwritingRequestGate.invalidate();handwritingHandler.removeCallbacksAndMessages(null);
+        autoCommitRunnable=null;handwritingRecognitionPending=false;handwritingHasCurrentResult=false;
+        InputConnection ic=getCurrentInputConnection();try{if(ic!=null)ic.finishComposingText();}catch(Exception ignored){}
+        handwritingComposingText="";
+        if(handwritingCanvas!=null){handwritingCanvas.clear();handwritingCanvas.setEnabled(false);}
+        if(handwritingContainer!=null)handwritingContainer.setVisibility(View.GONE);
+        if(panel!=null){panel.setVisibility(View.VISIBLE);panel.setEnabled(true);panel.requestFocus();
+            ViewGroup.LayoutParams lp=panel.getLayoutParams();if(lp!=null){lp.height=ViewGroup.LayoutParams.WRAP_CONTENT;panel.setLayoutParams(lp);}}
+        closeHandwritingRecognizer();
+        if(panel!=null)rebuild();
+    }
+
     private TextView handwritingModeButton(String label,boolean selected,Runnable action){
         TextView button=key(label,true,13);
         button.setBackground(round(selected?Color.rgb(75,101,160):functionBg,dp(8)));
@@ -1366,27 +1392,32 @@ public class MayMiImeService extends InputMethodService {
         return button;
     }
     private void buildHandwritingPanel(){
+        handwritingContainer=new LinearLayout(this);handwritingContainer.setOrientation(LinearLayout.VERTICAL);
+        panel.addView(handwritingContainer,new LinearLayout.LayoutParams(-1,dp(286)));
         LinearLayout header=new LinearLayout(this);
         header.setGravity(Gravity.CENTER_VERTICAL);
         TextView brand=new TextView(this);
         brand.setText("MayMi ✍");brand.setTextColor(accent);brand.setTextSize(15);
         brand.setTypeface(Typeface.DEFAULT_BOLD);
         header.addView(brand,new LinearLayout.LayoutParams(0,dp(34),1));
-        TextView back=handwritingModeButton("⌨",false,()->{finishHandwritingInput();handwriting=false;rebuild();});
+        TextView back=handwritingModeButton("",false,this::exitHandwritingMode);
+        back.setCompoundDrawablesWithIntrinsicBounds(R.drawable.ic_keyboard_24,0,0,0);
+        back.setCompoundDrawableTintList(android.content.res.ColorStateList.valueOf(ink));
         header.addView(back,new LinearLayout.LayoutParams(dp(48),dp(34)));
-        panel.addView(header,new LinearLayout.LayoutParams(-1,dp(38)));
+        handwritingContainer.addView(header,new LinearLayout.LayoutParams(-1,dp(38)));
 
         LinearLayout modes=new LinearLayout(this);
         modes.setGravity(Gravity.CENTER);
         String current=handwritingLanguage;
         TextView mm=handwritingModeButton("မြန်မာ","my".equals(current),()->setHandwritingLanguage("my"));
         TextView en=handwritingModeButton("English","en-US".equals(current),()->setHandwritingLanguage("en-US"));
+        TextView mya=handwritingModeButton("Myanglish","myanglish".equals(current),()->setHandwritingLanguage("myanglish"));
         TextView pali=handwritingModeButton("ပါဠိ","pali".equals(current),()->setHandwritingLanguage("pali"));
-        for(TextView v:new TextView[]{mm,en,pali}){
+        for(TextView v:new TextView[]{mm,en,mya,pali}){
             LinearLayout.LayoutParams p=new LinearLayout.LayoutParams(0,dp(37),1);
             p.setMargins(dp(3),keyDp(2),dp(3),keyDp(2));modes.addView(v,p);
         }
-        panel.addView(modes,new LinearLayout.LayoutParams(-1,dp(42)));
+        handwritingContainer.addView(modes,new LinearLayout.LayoutParams(-1,dp(42)));
 
         LinearLayout statusRow=new LinearLayout(this);
         statusRow.setGravity(Gravity.CENTER);
@@ -1400,15 +1431,15 @@ public class MayMiImeService extends InputMethodService {
         handwritingStatus.setTextColor(muted);handwritingStatus.setTextSize(12);
         handwritingStatus.setGravity(Gravity.CENTER);handwritingStatus.setSingleLine(true);
         handwritingStatus.setEllipsize(android.text.TextUtils.TruncateAt.END);
-        handwritingStatus.setText("လက်ရေးကို အလိုအလျောက် ဖတ်ပေးပါမယ်။");
+        handwritingStatus.setText(handwritingReadyText());
         statusRow.addView(handwritingStatus,new LinearLayout.LayoutParams(0,dp(27),1f));
-        panel.addView(statusRow,new LinearLayout.LayoutParams(-1,dp(27)));
+        handwritingContainer.addView(statusRow,new LinearLayout.LayoutParams(-1,dp(27)));
 
         handwritingCandidateRow=new LinearLayout(this);
         handwritingCandidateRow.setGravity(Gravity.CENTER);
-        panel.addView(handwritingCandidateRow,new LinearLayout.LayoutParams(-1,dp(39)));
+        handwritingContainer.addView(handwritingCandidateRow,new LinearLayout.LayoutParams(-1,dp(39)));
 
-        handwritingCanvas=new HandwritingCanvasView(this);
+        handwritingCanvas=new HandwritingCanvasView(this);handwritingCanvas.setEnabled(true);handwritingCanvas.setThemeColors(ink,bg);
         handwritingCanvas.setOnStrokeStartedListener(()->{
             // Keep the current composing text while a multi-stroke character is being drawn.
             cancelHandwritingAutoCommit();
@@ -1425,17 +1456,24 @@ public class MayMiImeService extends InputMethodService {
         });
         LinearLayout.LayoutParams canvasParams=new LinearLayout.LayoutParams(-1,0,1);
         canvasParams.setMargins(dp(2),keyDp(3),dp(2),keyDp(3));
-        panel.addView(handwritingCanvas,canvasParams);
+        handwritingContainer.addView(handwritingCanvas,canvasParams);
 
         LinearLayout actions=new LinearLayout(this);
         actions.setGravity(Gravity.CENTER);
-        addBottom(actions,"ရှင်းရန်",1f,this::clearHandwritingInput);
-        addBottom(actions,"↶",0.8f,this::undoHandwritingStroke);
-        addBottom(actions,"Space",1.2f,()->finishHandwritingAndTypeSpace());
-        addBottom(actions,"⌫",0.8f,this::backspaceHandwriting);
-        addBottom(actions,"↵",0.8f,()->{finishHandwritingInput();enterAction();});
-        panel.addView(actions,new LinearLayout.LayoutParams(-1,dp(43)));
+        addBottom(actions,handwritingClearText(),1f,this::clearHandwritingInput);
+        addHandwritingIconAction(actions,R.drawable.ic_undo_24,0.8f,this::undoHandwritingStroke);
+        addBottom(actions,"Space",1.2f,this::finishHandwritingAndTypeSpace);
+        addHandwritingIconAction(actions,R.drawable.ic_backspace_24,0.8f,this::backspaceHandwriting);
+        addHandwritingIconAction(actions,R.drawable.ic_return_24,0.8f,()->{finishHandwritingInput();enterAction();});
+        handwritingContainer.addView(actions,new LinearLayout.LayoutParams(-1,dp(43)));
         ensureHandwritingRecognizer();
+    }
+    private void addHandwritingIconAction(LinearLayout row,int drawable,float weight,Runnable action){
+        ImageView icon=new ImageView(this);icon.setImageResource(drawable);icon.setColorFilter(ink);
+        icon.setScaleType(ImageView.ScaleType.CENTER_INSIDE);icon.setPadding(dp(9),dp(7),dp(9),dp(7));
+        icon.setBackground(round(functionBg,dp(8)));
+        LinearLayout.LayoutParams p=new LinearLayout.LayoutParams(0,dp(40),weight);p.setMargins(dp(2),dp(1),dp(2),dp(1));row.addView(icon,p);
+        icon.setOnClickListener(v->action.run());
     }
     private void setHandwritingStatus(String message){
         if(handwritingStatus!=null)handwritingStatus.setText(message);
@@ -1463,11 +1501,12 @@ public class MayMiImeService extends InputMethodService {
     }
     private void activateHandwritingRecognizer(DigitalInkRecognitionModel model,String tag){
         if(serviceDestroyed||!handwriting||!tag.equals(handwritingModelLanguage()))return;
+        if(handwritingRecognizer!=null&&handwritingRecognizerClosed)handwritingRecognizer=null;
         try{
             DigitalInkRecognizer next=DigitalInkRecognition.getClient(
                     DigitalInkRecognizerOptions.builder(model).build());
             DigitalInkRecognizer previous=handwritingRecognizer;
-            handwritingRecognizer=next;
+            handwritingRecognizer=next;handwritingRecognizerClosed=false;
             handwritingRecognizerTag=tag;
             if(previous!=null && previous!=next)previous.close();
             setHandwritingStatus("လက်ရေးဖတ်ရန် အသင့်ဖြစ်ပါပြီ။");
@@ -1594,11 +1633,8 @@ public class MayMiImeService extends InputMethodService {
         handwritingRequestGate.invalidate();handwritingRecognitionPending=false;
     }
     private void closeHandwritingRecognizer(){
-        if(handwritingRecognizer!=null){
-            handwritingRecognizer.close();
-            handwritingRecognizer=null;
-        }
-        handwritingRecognizerTag="";
+        if(handwritingRecognizer!=null){try{handwritingRecognizer.close();}catch(Exception ignored){}handwritingRecognizer=null;}
+        handwritingRecognizerClosed=true;handwritingRecognizerTag="";
     }
     private void scheduleHandwritingAutoCommit(){
         cancelHandwritingAutoCommit();
@@ -1681,7 +1717,7 @@ public class MayMiImeService extends InputMethodService {
     }
     private void recognizeHandwriting(){
         if(handwritingCanvas==null || handwritingCanvas.getStrokeCount()==0)return;
-        if(!handwritingModelDownloaded || handwritingRecognizer==null || !handwritingLanguageModelMatches()){
+        if(!handwritingModelDownloaded || handwritingRecognizer==null || handwritingRecognizerClosed || !handwritingLanguageModelMatches()){
             handwritingHasCurrentResult=false;handwritingRecognitionPending=false;
             ensureHandwritingRecognizer();
             if(!hasValidatedInternetConnection()&&!handwritingModelDownloaded)
@@ -1691,15 +1727,17 @@ public class MayMiImeService extends InputMethodService {
         }
         setHandwritingStatus("လက်ရေးကို ဖတ်နေပါတယ်…");
         final int requestId=handwritingRequestGate.begin();
+        final int generation=++recognitionGenerationId;
+        final DigitalInkRecognizer requestRecognizer=handwritingRecognizer;
         final String requestLanguage=handwritingModelLanguage();
         final HandwritingCanvasView requestCanvas=handwritingCanvas;
         final LinearLayout requestCandidateRow=handwritingCandidateRow;
         final Ink ink=requestCanvas.getInk();
         handwritingRecognitionPending=true;
         handwritingHasCurrentResult=false;
-        handwritingRecognizer.recognize(ink)
+        try{requestRecognizer.recognize(ink)
             .addOnSuccessListener(result->{
-                if(!handwritingRequestGate.isCurrent(requestId) || !handwriting
+                if(generation!=recognitionGenerationId || !handwritingRequestGate.isCurrent(requestId) || !handwriting
                         || !requestLanguage.equals(handwritingModelLanguage())
                         || requestCanvas!=handwritingCanvas
                         || requestCandidateRow!=handwritingCandidateRow)return;
@@ -1720,12 +1758,12 @@ public class MayMiImeService extends InputMethodService {
                 // Live composing preview replaces the previous prediction instead of appending.
                 handwritingComposingText=words.get(0);
                 InputConnection ic=getCurrentInputConnection();
-                if(ic!=null)ic.setComposingText(handwritingComposingText,1);
+                try{if(ic!=null)ic.setComposingText(handwritingComposingText,1);}catch(Exception ignored){}
                 handwritingHasCurrentResult=true;
                 showHandwritingCandidates(words);
             })
             .addOnFailureListener(error->{
-                if(handwritingRequestGate.isCurrent(requestId) && handwriting
+                if(generation==recognitionGenerationId && handwritingRequestGate.isCurrent(requestId) && handwriting
                         && requestLanguage.equals(handwritingModelLanguage())
                         && requestCanvas==handwritingCanvas
                         && requestCandidateRow==handwritingCandidateRow){
@@ -1734,6 +1772,7 @@ public class MayMiImeService extends InputMethodService {
                     setHandwritingStatus("မဖတ်နိုင်သေးပါ။ ဆက်ရေးကြည့်ပါ။");
                 }
             });
+        }catch(Exception error){if(generation==recognitionGenerationId){handwritingRecognitionPending=false;setHandwritingStatus("လက်ရေးဖတ်မရပါ။ ပြန်ရေးကြည့်ပါ။");}}
     }
     private void showHandwritingCandidates(List<String> words){
         if(handwritingCandidateRow==null)return;
