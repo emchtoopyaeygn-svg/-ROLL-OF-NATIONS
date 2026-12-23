@@ -47,6 +47,15 @@ public class MyanmarSuggestionMergerTest {
     }
 
     @Test
+    public void excludesPaliTermsFromNormalMyanmarSuggestions() {
+        List<String> result = MyanmarSuggestionMerger.merge("အ",
+                Arrays.asList("အာရမ္မဏပစ္စယော", "အဓိပတိပစ္စယော", "အဆင်ပြေလား"),
+                Arrays.asList("အခုပဲ", "အရမ်းကောင်းတယ်"),
+                Arrays.asList("အာရမ္မဏပစ္စယော", "အဓိပတိပစ္စယော"), 3);
+        assertEquals(Arrays.asList("အဆင်ပြေလား", "အခုပဲ", "အရမ်းကောင်းတယ်"), result);
+    }
+
+    @Test
     public void handlesMissingListsAndInvalidLimit() {
         assertEquals(Collections.emptyList(),
                 MyanmarSuggestionMerger.merge("က", null, null, 3));
