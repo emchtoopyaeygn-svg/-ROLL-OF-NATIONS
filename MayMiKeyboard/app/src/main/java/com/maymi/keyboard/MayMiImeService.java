@@ -684,7 +684,7 @@ public class MayMiImeService extends InputMethodService {
         delete.setColorFilter(ink);delete.setScaleType(ImageView.ScaleType.CENTER_INSIDE);
         delete.setBackground(liquidGlassTheme?round(functionBg,dp(10)):borderlessSelectableBackground());
         delete.setContentDescription("Backspace");
-        bottom.addView(delete,new LinearLayout.LayoutParams(dp(42),dp(36)));
+        bottom.addView(delete,new LinearLayout.LayoutParams(dp(42),dp(44)));
         delete.setOnTouchListener((view,event)->{
             try{
             if(event.getActionMasked()==MotionEvent.ACTION_DOWN){
@@ -704,7 +704,7 @@ public class MayMiImeService extends InputMethodService {
             return true;
             }catch(Throwable t){logImeFailure("Backspace touch",t);stopDeleteRepeat();view.setPressed(false);view.setTranslationY(0f);return true;}
         });
-        panel.addView(bottom,new LinearLayout.LayoutParams(-1,keyDp(43)));
+        panel.addView(bottom,new LinearLayout.LayoutParams(-1,dp(48)));
     }
 
     private boolean darkThemeActive(){
@@ -1597,8 +1597,8 @@ public class MayMiImeService extends InputMethodService {
     }
 
     private void addPaliBottomView(LinearLayout row,View view,float weight){
-        LinearLayout.LayoutParams params=new LinearLayout.LayoutParams(0,dp(40),weight);
-        params.setMargins(dp(2),dp(1),dp(2),dp(1));
+        LinearLayout.LayoutParams params=new LinearLayout.LayoutParams(0,dp(48),weight);
+        params.setMargins(dp(1.5f),0,dp(1.5f),0);
         row.addView(view,params);
     }
 
@@ -1780,7 +1780,7 @@ public class MayMiImeService extends InputMethodService {
         ImageView icon=new ImageView(this);icon.setImageResource(drawable);icon.setColorFilter(ink);
         icon.setScaleType(ImageView.ScaleType.CENTER_INSIDE);icon.setPadding(dp(9),dp(7),dp(9),dp(7));
         icon.setBackground(createKeyBackground(true));
-        LinearLayout.LayoutParams p=new LinearLayout.LayoutParams(0,dp(40),weight);p.setMargins(dp(2),dp(1),dp(2),dp(1));row.addView(icon,p);
+        LinearLayout.LayoutParams p=new LinearLayout.LayoutParams(0,dp(48),weight);p.setMargins(dp(1.5f),0,dp(1.5f),0);row.addView(icon,p);
         bindActionKey(icon,action);
     }
     private void setHandwritingStatus(String message){
