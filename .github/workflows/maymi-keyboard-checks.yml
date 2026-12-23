@@ -41,9 +41,25 @@ jobs:
           gradle-version: "8.9"
           cache-disabled: false
 
-      - name: Run unit tests, Java compilation, and Android lint
-        run: >-
-          gradle --no-daemon --max-workers=2 -p MayMiKeyboard
-          testDebugUnitTest
-          compileDebugJavaWithJavac
-          lintDebug
+      - name: Cache Maven artifacts used by Robolectric
+        uses: actions/cache@v4
+        with:
+          path: ~/.m2/repository
+          key: ${{ runner.os }}-m2-robolectric-${{ hashFiles('MayMiKeyboard/**/*.gradle*') }}
+          restore-keys: |
+            ${{ runner.os }}-m2-robolectric-
+
+      - name: Run unit tests with Maven retry, then compile and lint
+        run: |
+          for attempt in 1 2 3; do
+            if gradle --no-daemon --max-workers=2 -p MayMiKeyboard testDebugUnitTest; then
+              break
+            fi
+            if [ "$attempt" -eq 3 ]; then
+              echo "Unit tests failed after 3 attempts"
+              exit 1
+            fi
+            echo "Unit tests failed; retrying in 10 seconds (attempt $((attempt + 1))/3)"
+            sleep 10
+          done
+          gradle --no-daemon --max-workers=2 -p MayMiKeyboard compileDebugJavaWithJavac lintDebug
