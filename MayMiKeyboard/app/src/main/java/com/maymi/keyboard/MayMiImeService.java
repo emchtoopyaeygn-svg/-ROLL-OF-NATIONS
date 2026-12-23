@@ -169,6 +169,7 @@ public class MayMiImeService extends InputMethodService {
     private TextView handwritingStatus;
     private android.widget.ProgressBar handwritingProgress;
     private boolean voiceListening=false;
+    private boolean voiceCaptureFeedbackActive=false;
     private int voiceSessionId=0;
     private ImageView voiceToolbarMic;
     private TextView voiceRecordingDot;
@@ -2148,6 +2149,7 @@ public class MayMiImeService extends InputMethodService {
             openVoiceSetup();return;
         }
         stopVoiceTyping();
+        playVoiceStartFeedback();
         final int session=++voiceSessionId;
         final String nativeLanguage=(english||myanglishMode)?"en-US":"my-MM";
         if(!SpeechRecognizer.isRecognitionAvailable(this)){
@@ -2181,6 +2183,7 @@ public class MayMiImeService extends InputMethodService {
                 @Override public void onBufferReceived(byte[] buffer){}
                 @Override public void onEndOfSpeech(){
                     if(session==voiceSessionId){
+                        finishVoiceCaptureFeedback();
                         voiceListening=false;
                         stopVoiceVisualFeedback();
                         showVoiceStatus("ပြောထားတဲ့အသံကို စာသားပြောင်းနေပါတယ်…");
@@ -2188,6 +2191,7 @@ public class MayMiImeService extends InputMethodService {
                 }
                 @Override public void onError(int error){
                     if(session!=voiceSessionId)return;
+                    finishVoiceCaptureFeedback();
                     voiceListening=false;
                     stopVoiceVisualFeedback();
                     destroySpeechRecognizer();
@@ -2212,6 +2216,7 @@ public class MayMiImeService extends InputMethodService {
                 }
                 @Override public void onResults(Bundle results){
                     if(session!=voiceSessionId)return;
+                    finishVoiceCaptureFeedback();
                     ArrayList<String> matches=results==null?null:
                             results.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION);
                     String finalText=matches==null||matches.isEmpty()?"":matches.get(0);
@@ -2282,6 +2287,7 @@ public class MayMiImeService extends InputMethodService {
             }
             @Override public void onCandidates(List<String> values){
                 if(session!=voiceSessionId)return;
+                finishVoiceCaptureFeedback();
                 String finalText=values==null||values.isEmpty()?"":values.get(0);
                 handler.post(()->{
                     if(session!=voiceSessionId)return;
@@ -2293,6 +2299,7 @@ public class MayMiImeService extends InputMethodService {
             }
             @Override public void onError(String message){
                 if(session!=voiceSessionId)return;
+                finishVoiceCaptureFeedback();
                 voiceListening=false;
                 stopVoiceVisualFeedback();
                 if(message!=null&&(message.contains("အသံမကြား")||message.contains("စကားသံကို စာသားမပြောင်း"))){
@@ -2477,7 +2484,20 @@ public class MayMiImeService extends InputMethodService {
             speechRecognizer=null;
         }
     }
+    private void playVoiceStartFeedback(){
+        voiceCaptureFeedbackActive=true;
+        if(soundEnabled)VoiceFeedbackSound.playStart(this);
+        if(vibrationEnabled&&voiceMicFrame!=null){
+            voiceMicFrame.performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP);
+        }
+    }
+    private void finishVoiceCaptureFeedback(){
+        if(!voiceCaptureFeedbackActive)return;
+        voiceCaptureFeedbackActive=false;
+        if(soundEnabled)VoiceFeedbackSound.playStop(this);
+    }
     private void stopVoiceTyping(){
+        finishVoiceCaptureFeedback();
         voiceListening=false;
         stopVoiceVisualFeedback();
         voiceSessionId++;
