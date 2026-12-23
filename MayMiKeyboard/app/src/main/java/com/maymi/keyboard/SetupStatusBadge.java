@@ -36,7 +36,7 @@ final class SetupStatusBadge {
         TextBadge(String value, int color) {
             this.value = value;
             paint.setColor(color);
-            paint.setTypeface(Paint.create("sans-serif", Paint.FAKE_BOLD_TEXT));
+            paint.setTypeface(android.graphics.Typeface.create("sans-serif", android.graphics.Typeface.BOLD));
             paint.setTextSize(21f);
             paint.setTextAlign(Paint.Align.CENTER);
         }
