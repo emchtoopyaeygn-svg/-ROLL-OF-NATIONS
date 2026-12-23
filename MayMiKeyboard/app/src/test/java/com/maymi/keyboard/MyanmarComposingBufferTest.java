@@ -121,6 +121,34 @@ public class MyanmarComposingBufferTest {
         assertEquals("\u1000\u102D\u102F", compose("\u1000\u102F\u102D"));
     }
 
+    @Test public void zawgyiVisualOrderRaEBaseVowelThenCodaBecomesCanonicalUnicode() {
+        assertEquals("ပြောင်း", compose("\u103C\u1031ပာင်း"));
+    }
+
+    @Test public void zawgyiVisualOrderEBaseRaThenVowelAndCodaBecomesCanonicalUnicode() {
+        assertEquals("ပြောင်း", compose("\u1031ပြာင်း"));
+    }
+
+    @Test public void anusvaraTypedBeforeUAndVisargaIsReordered() {
+        assertEquals("သုံး", compose("သံုး"));
+    }
+
+    @Test public void upperVowelIIsPlacedBeforeLowerVowelU() {
+        assertEquals("ကို", compose("ကုိ"));
+    }
+
+    @Test public void kinziSequenceAndFollowingEBaseAreKeptInSyllableOrder() {
+        assertEquals("သင်္ကေတ", compose("သင်္ေကတ"));
+    }
+
+    @Test public void preposedEAfterPreviousSyllableAttachesToNextBase() {
+        assertEquals("မနမေ", compose("မနေမ"));
+    }
+
+    @Test public void eHaWaTypedInVisualOrderBecomesWaHaE() {
+        assertEquals("ရွှေ", compose("\u1031ရှွ"));
+    }
+
     @Test public void recognizesIndependentVowelsAndAllBaseRangeCharacters() {
         assertTrue(MyanmarComposingBuffer.isMyanmarBaseChar('\u1023'));
         assertTrue(MyanmarComposingBuffer.isMyanmarBaseChar('\u102A'));
