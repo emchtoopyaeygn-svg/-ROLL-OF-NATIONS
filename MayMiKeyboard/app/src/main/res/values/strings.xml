@@ -52,4 +52,5 @@
     <string name="voice_ready">Voice typing is ready. Tap 🎙 on the keyboard.</string>
     <string name="mic_granted">Microphone permission granted.</string>
     <string name="mic_denied">Microphone permission not granted.</string>
+    <string name="continue_action">Continue</string>
 </resources>
