@@ -20,6 +20,8 @@ public final class HandwritingCanvasView extends View {
     private final Paint guidePaint=new Paint(Paint.ANTI_ALIAS_FLAG);
     private final List<Ink.Stroke> strokes=new ArrayList<>();
     private final List<Path> paths=new ArrayList<>();
+    private final List<Ink.Stroke> redoStrokes=new ArrayList<>();
+    private final List<Path> redoPaths=new ArrayList<>();
     private Ink.Builder inkBuilder=Ink.builder();
     private Ink.Stroke.Builder activeStroke;
     private Path activePath;
@@ -107,6 +109,7 @@ public final class HandwritingCanvasView extends View {
                     strokes.add(completedStroke);
                     inkBuilder.addStroke(completedStroke);
                     paths.add(new Path(activePath));
+                    redoStrokes.clear();redoPaths.clear();
                     activeStroke=null;activePath=null;
                     invalidate();
                     if(onStrokeEnded!=null)onStrokeEnded.run();
@@ -125,18 +128,27 @@ public final class HandwritingCanvasView extends View {
     @Override public boolean performClick(){super.performClick();return true;}
     public Ink getInk(){return inkBuilder.build();}
     public int getStrokeCount(){return strokes.size();}
-    public void clear(){strokes.clear();paths.clear();activeStroke=null;activePath=null;inkBuilder=Ink.builder();invalidate();}
+    public void clear(){strokes.clear();paths.clear();redoStrokes.clear();redoPaths.clear();activeStroke=null;activePath=null;inkBuilder=Ink.builder();invalidate();}
     public void undo(){
         if(activeStroke!=null){
             activeStroke=null;
             activePath=null;
         }else if(!strokes.isEmpty()){
-            strokes.remove(strokes.size()-1);
-            paths.remove(paths.size()-1);
+            redoStrokes.add(strokes.remove(strokes.size()-1));
+            redoPaths.add(paths.remove(paths.size()-1));
             // Rebuild only the recognition builder. Keep the remaining drawing
             // paths visible; clear() here would erase every earlier stroke.
             inkBuilder=Ink.builder();
             for(Ink.Stroke stroke:strokes)inkBuilder.addStroke(stroke);
+        }
+        invalidate();
+    }
+    public void redo(){
+        if(activeStroke!=null)return;
+        if(!redoStrokes.isEmpty()){
+            Ink.Stroke stroke=redoStrokes.remove(redoStrokes.size()-1);
+            Path path=redoPaths.remove(redoPaths.size()-1);
+            strokes.add(stroke);paths.add(path);inkBuilder.addStroke(stroke);
         }
         invalidate();
     }
