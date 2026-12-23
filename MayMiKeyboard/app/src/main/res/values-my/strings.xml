@@ -45,7 +45,6 @@
     <string name="voice_dialog_title">အသံနဲ့ စာရိုက်ခြင်း</string>
     <string name="voice_dialog_message">MayMi ရဲ့ စက်တွင်းအသံမှတ်သားအင်ဂျင်က အသံကို ဖုန်းထဲမှာပဲ စာပြောင်းပေးပါမယ်။ ပထမဆုံးအသုံးပြုချိန်မှာ မြန်မာအသံမော်ဒယ် (၂၆၅ MB ခန့်) ကို တစ်ကြိမ်ဒေါင်းလုဒ်လုပ်ရပါမယ်။ ဒေါင်းလုဒ်ပြီးရင် အသံဖိုင်ကို အွန်လိုင်းမပို့ဘဲ Offline သုံးနိုင်ပါတယ်။ မိုက်ခရိုဖုန်းကို ကိုယ်တိုင်နှိပ်မှသာ အသံဖမ်းပါမယ်။ ဆက်လုပ်မလား။</string>
     <string name="cancel">မလုပ်တော့ပါ</string>
-    <string name="continue">ဆက်လုပ်မည်</string>
     <string name="agree_enable">သဘောတူပြီး ဖွင့်မည်</string>
     <string name="disable_consent">ခွင့်ပြုချက် ပိတ်မည်</string>
     <string name="consent_revoked">အသံဝန်ဆောင်မှု သဘောတူညီချက် ပိတ်ပြီးပါပြီ။</string>
