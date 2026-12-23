@@ -16,6 +16,30 @@ public class MyanmarPreposedInputStateTest {
         assertEquals("အသံမော်ဒယ်",MyanmarSpellChecker.normalizeAndValidate(typed.toString()));
     }
 
+    @Test public void repeatedThawethoPressRemainsOnePendingSign(){
+        MyanmarPreposedInputState state=new MyanmarPreposedInputState();
+        state.pressThawetho();
+        state.pressThawetho();
+        state.pressThawetho();
+        assertEquals("\\u1031",state.preview());
+        assertEquals("မေ",state.consumeForBase("မ"));
+        assertFalse(state.hasPending());
+    }
+
+    @Test public void repeatedThawethoDoesNotBreakMingalarOrModelReordering(){
+        MyanmarPreposedInputState mingalar=new MyanmarPreposedInputState();
+        mingalar.pressThawetho();
+        mingalar.pressThawetho();
+        assertEquals("မေ",mingalar.consumeForBase("မ"));
+        assertEquals("မင်္ဂလာ",MyanmarSpellChecker.normalizeAndValidate("မေ"+"င်္ဂလာ"));
+
+        MyanmarPreposedInputState model=new MyanmarPreposedInputState();
+        model.pressThawetho();
+        model.pressThawetho();
+        assertEquals("မေ",model.consumeForBase("မ"));
+        assertEquals("မော်ဒယ်",MyanmarSpellChecker.normalizeAndValidate("မေ"+"ာ်ဒယ်"));
+    }
+
     @Test public void backspaceCanCancelPendingThawethoWithoutChangingPreviousText(){
         MyanmarPreposedInputState state=new MyanmarPreposedInputState();
         String previous="အသံ";
