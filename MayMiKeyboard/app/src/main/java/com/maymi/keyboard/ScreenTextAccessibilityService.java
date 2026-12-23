@@ -58,7 +58,7 @@ public final class ScreenTextAccessibilityService extends AccessibilityService {
     private static final String PREFS = "maymi_screen_reader";
     private static final String MLBB_PACKAGE = "com.mobile.legends";
     private static final long SCAN_INTERVAL_MS = 2500L;
-    private static final long RESULT_VISIBLE_MS = 5500L;
+    private static final long RESULT_VISIBLE_MS = 8000L;
     private static final int MAX_SEEN_LINES = 32;
     private static volatile WeakReference<ScreenTextAccessibilityService> activeService = new WeakReference<>(null);
     private static final Executor SCREENSHOT_EXECUTOR = Executors.newSingleThreadExecutor();
@@ -74,13 +74,14 @@ public final class ScreenTextAccessibilityService extends AccessibilityService {
     private TextView gameBubble;
     private WindowManager.LayoutParams bubbleParams;
     private LinearLayout resultCard;
-    private TextView translationBubble;
+    private LinearLayout translationBubble;
     private WindowManager.LayoutParams resultParams;
     private float touchDownRawX;
     private float touchDownRawY;
     private int touchDownWindowX;
     private int touchDownWindowY;
     private boolean bubbleDragged;
+    private boolean bubbleDockedRight = true;
     private boolean overlayShown;
     private boolean autoTranslateEnabled;
     private boolean captureInFlight;
@@ -154,18 +155,16 @@ public final class ScreenTextAccessibilityService extends AccessibilityService {
         LinearLayout card = new LinearLayout(this);
         card.setOrientation(LinearLayout.HORIZONTAL);
         card.setGravity(Gravity.CENTER_VERTICAL);
-        card.setPadding(dp(10), dp(8), dp(6), dp(8));
-        card.setBackground(rounded(Color.argb(232, 25, 28, 38), dp(13),
-                Color.argb(190, 160, 170, 210)));
+        card.setPadding(dp(10), dp(8), dp(5), dp(8));
+        card.setBackground(rounded(Color.argb(238, 20, 24, 34), dp(13),
+                Color.argb(205, 148, 163, 184)));
         card.setVisibility(View.GONE);
 
-        TextView resultText = new TextView(this);
-        resultText.setTextColor(Color.WHITE);
-        resultText.setTextSize(14);
-        resultText.setTypeface(null, Typeface.BOLD);
-        resultText.setMaxWidth(dp(220));
-        resultText.setPadding(0, 0, dp(5), 0);
-        card.addView(resultText, new LinearLayout.LayoutParams(-2, -2));
+        LinearLayout resultList = new LinearLayout(this);
+        resultList.setOrientation(LinearLayout.VERTICAL);
+        resultList.setGravity(Gravity.CENTER_VERTICAL);
+        resultList.setPadding(0, 0, dp(5), 0);
+        card.addView(resultList, new LinearLayout.LayoutParams(dp(250), -2));
 
         TextView close = new TextView(this);
         close.setText("✕");
@@ -192,7 +191,7 @@ public final class ScreenTextAccessibilityService extends AccessibilityService {
             windowManager.addView(card, resultParams);
             gameBubble = bubble;
             resultCard = card;
-            translationBubble = resultText;
+            translationBubble = resultList;
             overlayShown = true;
             return true;
         } catch (Exception ignored) {
@@ -230,18 +229,17 @@ public final class ScreenTextAccessibilityService extends AccessibilityService {
                 }
                 return true;
             case MotionEvent.ACTION_UP:
-                if (bubbleDragged) {
-                    snapBubbleToNearestEdge(event.getRawX(), event.getRawY());
+                if (!isMlbbForeground()) {
+                    Toast.makeText(this, "MLBB ဂိမ်းထဲမှာ Bubble ကိုနှိပ်ပါ။", Toast.LENGTH_SHORT).show();
+                } else if (bubbleDragged) {
+                    float targetX = event.getRawX();
+                    float targetY = event.getRawY();
+                    snapBubbleToNearestEdge(targetX, targetY);
+                    requestCapture(true, targetX, targetY);
                 } else {
-                    if (!isMlbbForeground()) {
-                        Toast.makeText(this, "MLBB ဂိမ်းထဲမှာ Bubble ကိုနှိပ်ပါ။", Toast.LENGTH_SHORT).show();
-                    } else {
-                        gameBubble.setVisibility(View.INVISIBLE);
-                        main.postDelayed(() -> {
-                            captureGameWindow();
-                            if (gameBubble != null) gameBubble.setVisibility(View.VISIBLE);
-                        }, 100L);
-                    }
+                    float targetX = bubbleParams.x + dp(19);
+                    float targetY = bubbleParams.y + dp(19);
+                    requestCapture(!bubbleDockedRight, targetX, targetY);
                 }
                 return true;
             case MotionEvent.ACTION_CANCEL:
@@ -257,6 +255,7 @@ public final class ScreenTextAccessibilityService extends AccessibilityService {
         int screenWidth = getResources().getDisplayMetrics().widthPixels;
         int screenHeight = getResources().getDisplayMetrics().heightPixels;
         boolean left = rawX < screenWidth / 2f;
+        bubbleDockedRight = !left;
         bubbleParams.gravity = Gravity.TOP | (left ? Gravity.LEFT : Gravity.RIGHT);
         bubbleParams.x = dp(8);
         int minY = dp(120);
@@ -352,12 +351,30 @@ public final class ScreenTextAccessibilityService extends AccessibilityService {
 
     @Override public void onInterrupt() {}
 
+    private void requestCapture(boolean targeted, float targetX, float targetY) {
+        if (gameBubble == null) return;
+        gameBubble.setVisibility(View.INVISIBLE);
+        main.postDelayed(() -> captureGameWindow(targeted, targetX, targetY), 110L);
+    }
+
+    private void restoreBubbleAfterCapture() {
+        if (gameBubble != null) gameBubble.setVisibility(View.VISIBLE);
+    }
+
     private void captureGameWindow() {
+        captureGameWindow(false, 0f, 0f);
+    }
+
+    private void captureGameWindow(boolean targeted, float targetX, float targetY) {
         if (Build.VERSION.SDK_INT < 30) {
             Toast.makeText(this, "Screenshot ဘာသာပြန်ရန် Android 11 နှင့်အထက် လိုအပ်ပါတယ်။", Toast.LENGTH_LONG).show();
+            restoreBubbleAfterCapture();
             return;
         }
-        if (!autoTranslateEnabled || captureInFlight || !isMlbbForeground()) return;
+        if (!autoTranslateEnabled || captureInFlight || !isMlbbForeground()) {
+            restoreBubbleAfterCapture();
+            return;
+        }
         seenLines.clear();
         captureInFlight = true;
         lastCaptureAt = System.currentTimeMillis();
@@ -378,13 +395,18 @@ public final class ScreenTextAccessibilityService extends AccessibilityService {
                 }
                 if (software == null) {
                     captureInFlight = false;
+                    restoreBubbleAfterCapture();
                     return;
                 }
-                runOcr(software);
+                restoreBubbleAfterCapture();
+                Bitmap cropped = cropChatRegion(software, targeted, targetX, targetY);
+                if (cropped != software) software.recycle();
+                runOcr(cropped);
             }
 
             @Override public void onFailure(int errorCode) {
                 captureInFlight = false;
+                restoreBubbleAfterCapture();
             }
         };
 
@@ -408,6 +430,7 @@ public final class ScreenTextAccessibilityService extends AccessibilityService {
             takeScreenshot(Display.DEFAULT_DISPLAY, SCREENSHOT_EXECUTOR, callback);
         } catch (Exception ignored) {
             captureInFlight = false;
+            restoreBubbleAfterCapture();
         }
     }
 
