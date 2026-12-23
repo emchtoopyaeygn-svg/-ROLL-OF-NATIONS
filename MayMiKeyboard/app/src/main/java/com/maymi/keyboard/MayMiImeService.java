@@ -482,7 +482,9 @@ public class MayMiImeService extends InputMethodService {
         cancelPendingHandwritingRecognition();
         handwritingDownloadTag="";
         exitHandwritingMode();
-        clearPendingPreposed(getCurrentInputConnection());
+        InputConnection finishingConnection=getCurrentInputConnection();
+        clearPendingPreposed(finishingConnection);
+        if(finishingConnection!=null){try{finishingConnection.finishComposingText();}catch(RuntimeException ignored){}}
         activeSyllableBuilder.setLength(0);hasPendingThawetho=false;
         closeHandwritingRecognizer();
         dismissKeyPopups();
