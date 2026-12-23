@@ -2284,8 +2284,8 @@ public class MayMiImeService extends InputMethodService {
             if(preposedInputState.hasPending()){
                 if(MyanmarPreposedInputState.isBase(value)){
                     value=preposedInputState.consumeForBase(value);
-                    ic.setComposingText("",1);
-                    ic.finishComposingText();
+                    // Replace the pending-sign preview with the base + preposed signs,
+                    // but keep the active syllable editable for following medials/vowels/finals.
                 }else{
                     // Cancel pending signs at boundaries and before any unrelated input.
                     clearPendingPreposed(ic);
