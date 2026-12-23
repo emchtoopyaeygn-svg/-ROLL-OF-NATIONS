@@ -18,7 +18,7 @@ import java.util.concurrent.ExecutorService;
 /** Indexed offline importer for Pali/Myanmar, Myanmar spelling and Myanglish assets. */
 public final class DictionaryDatabaseHelper extends SQLiteOpenHelper {
     private static final String DB_NAME = "maymi_assets.db";
-    private static final int DB_VERSION = 3;
+    private static final int DB_VERSION = 4;
     private final Context appContext;
     private static volatile DictionaryDatabaseHelper instance;
 
@@ -50,6 +50,8 @@ public final class DictionaryDatabaseHelper extends SQLiteOpenHelper {
         db.execSQL("CREATE INDEX spellcheck_corrected_idx ON spellcheck(corrected)");
         db.execSQL("CREATE TABLE myanglish (id INTEGER PRIMARY KEY, alias TEXT NOT NULL, normalized TEXT NOT NULL UNIQUE, compact TEXT NOT NULL, output TEXT NOT NULL)");
         db.execSQL("CREATE INDEX myanglish_prefix_idx ON myanglish(compact)");
+        db.execSQL("CREATE TABLE dictionary (id INTEGER PRIMARY KEY, category TEXT NOT NULL, word TEXT NOT NULL, frequency INTEGER NOT NULL, UNIQUE(category,word))");
+        db.execSQL("CREATE INDEX dictionary_category_word_frequency_idx ON dictionary(category,word COLLATE NOCASE,frequency DESC)");
         db.execSQL("CREATE TABLE import_state (asset TEXT PRIMARY KEY, imported_at INTEGER NOT NULL, row_count INTEGER NOT NULL)");
     }
 
@@ -62,6 +64,10 @@ public final class DictionaryDatabaseHelper extends SQLiteOpenHelper {
             db.execSQL("CREATE TABLE IF NOT EXISTS myanmar_words (id INTEGER PRIMARY KEY AUTOINCREMENT, word TEXT UNIQUE, unstacked_key TEXT, frequency INTEGER DEFAULT 1)");
             db.execSQL("CREATE INDEX IF NOT EXISTS idx_word ON myanmar_words(word COLLATE NOCASE)");
             db.execSQL("CREATE INDEX IF NOT EXISTS idx_unstacked ON myanmar_words(unstacked_key)");
+        }
+        if (oldVersion < 4) {
+            db.execSQL("CREATE TABLE IF NOT EXISTS dictionary (id INTEGER PRIMARY KEY, category TEXT NOT NULL, word TEXT NOT NULL, frequency INTEGER NOT NULL, UNIQUE(category,word))");
+            db.execSQL("CREATE INDEX IF NOT EXISTS dictionary_category_word_frequency_idx ON dictionary(category,word COLLATE NOCASE,frequency DESC)");
         }
     }
 
@@ -87,6 +93,14 @@ public final class DictionaryDatabaseHelper extends SQLiteOpenHelper {
                     // Always reread this small text file: appending new spelling pairs
                     // updates corrections and the autocomplete word index without code changes.
                     importPairs(db, "myanmar_spellcheck.txt", "spellcheck");
+                    if (!isImported(db, "english_10000_v1")) {
+                        int englishCount = importEnglishWords(db);
+                        ContentValues englishState = new ContentValues();
+                        englishState.put("asset", "english_10000_v1");
+                        englishState.put("imported_at", System.currentTimeMillis());
+                        englishState.put("row_count", englishCount);
+                        db.insertWithOnConflict("import_state", null, englishState, SQLiteDatabase.CONFLICT_REPLACE);
+                    }
                     db.setTransactionSuccessful();
                 } finally {
                     db.endTransaction();
@@ -268,6 +282,50 @@ public final class DictionaryDatabaseHelper extends SQLiteOpenHelper {
         return result;
     }
 
+
+    private int importEnglishWords(SQLiteDatabase db) throws Exception {
+        int count = 0;
+        try (BufferedReader reader = new BufferedReader(new InputStreamReader(
+                appContext.getAssets().open("english_words.txt"), StandardCharsets.UTF_8), 32768)) {
+            String line;
+            int rank = 0;
+            while ((line = reader.readLine()) != null) {
+                String word = line.replace("\uFEFF", "").trim().toLowerCase(Locale.ROOT);
+                if (word.isEmpty() || !word.matches("[a-z]+")) continue;
+                rank++;
+                ContentValues values = new ContentValues();
+                values.put("category", "ENGLISH");
+                values.put("word", word);
+                values.put("frequency", 10000 - Math.min(rank, 9999));
+                long id = db.insertWithOnConflict("dictionary", null, values, SQLiteDatabase.CONFLICT_IGNORE);
+                if (id != -1) count++;
+            }
+        }
+        String[] modern = {"ai","agent","prompt","github","android","kotlin","java","liquid","glass",
+                "keyboard","translator","handwriting","myanmar","yangon","mandalay","gg","wp"};
+        for (String word : modern) {
+            ContentValues values = new ContentValues();
+            values.put("category", "ENGLISH"); values.put("word", word); values.put("frequency", 12000);
+            if (db.insertWithOnConflict("dictionary", null, values, SQLiteDatabase.CONFLICT_IGNORE) != -1) count++;
+        }
+        return count;
+    }
+
+    /** Case-insensitive prefix lookup, frequency ranked; call only from the suggestion worker. */
+    public List<String> englishPrefix(String prefix, int limit) {
+        List<String> result = new ArrayList<>();
+        if (prefix == null || prefix.isEmpty() || limit < 1) return result;
+        try (Cursor c = getReadableDatabase().rawQuery(
+                "SELECT word FROM dictionary WHERE category='ENGLISH' AND word LIKE ? COLLATE NOCASE "
+                        + "ORDER BY frequency DESC LIMIT ?",
+                new String[]{prefix + "%", String.valueOf(Math.min(limit, 3))})) {
+            while (c.moveToNext()) {
+                String word = c.getString(0);
+                if (word != null && !result.contains(word)) result.add(word);
+            }
+        }
+        return result;
+    }
 
     /** Run from the dictionary ExecutorService, never the UI thread. */
     public List<String> searchMyanmarWords(String prefix) {
