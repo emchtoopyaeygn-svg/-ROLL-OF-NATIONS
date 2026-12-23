@@ -25,7 +25,7 @@ public class MayMiCrashSafetyTest {
             ViewGroup group=(ViewGroup)view;
             for(int i=0;i<group.getChildCount();i++)collect(group.getChildAt(i),keys);
         }else if(view.getContentDescription()!=null
-                ||(view instanceof TextView&&((TextView)view).length()>0)){
+                ||(view instanceof TextView&&((TextView)view).getText()!=null&&((TextView)view).getText().length()>0)){
             keys.add(view);
         }
     }
