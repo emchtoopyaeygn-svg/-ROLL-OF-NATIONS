@@ -1485,6 +1485,7 @@ public class MayMiImeService extends InputMethodService {
         actions.setGravity(Gravity.CENTER);
         addBottom(actions,handwritingClearText(),1f,this::clearHandwritingInput);
         addHandwritingIconAction(actions,R.drawable.ic_undo_24,0.8f,this::undoHandwritingStroke);
+        addHandwritingIconAction(actions,R.drawable.ic_redo_24,0.8f,this::redoHandwritingStroke);
         addBottom(actions,"Space",1.2f,this::finishHandwritingAndTypeSpace);
         addHandwritingIconAction(actions,R.drawable.ic_backspace_24,0.8f,this::backspaceHandwriting);
         addHandwritingIconAction(actions,R.drawable.ic_return_24,0.8f,()->{finishHandwritingInput();enterAction();});
@@ -1735,6 +1736,15 @@ public class MayMiImeService extends InputMethodService {
             if(handwritingCandidateRow!=null)handwritingCandidateRow.removeAllViews();
             setHandwritingStatus("နောက်ဆုံးမျဉ်းကြောင်းကို ဖျက်ပြီးပါပြီ။");
         }
+    }
+    private void redoHandwritingStroke(){
+        if(handwritingCanvas==null)return;
+        cancelHandwritingAutoCommit();handwritingRequestGate.invalidate();
+        handwritingRecognitionPending=false;handwritingHasCurrentResult=false;
+        handwritingCanvas.redo();
+        if(handwritingCanvas.getStrokeCount()>0){
+            recognizeHandwriting();scheduleHandwritingAutoCommit();
+        }else setHandwritingStatus(handwritingReadyText());
     }
     private void finishHandwritingAndTypeSpace(){
         finishHandwritingInput();
