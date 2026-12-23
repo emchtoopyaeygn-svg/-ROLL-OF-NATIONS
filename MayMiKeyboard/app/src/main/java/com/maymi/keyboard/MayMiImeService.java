@@ -1511,7 +1511,7 @@ public class MayMiImeService extends InputMethodService {
 
     private void buildPaliPanel(){
         // Keep the stacked-consonant picker within the same compact IME footprint.
-        int targetHeight=dp(352);
+        int targetHeight=dp(356);
         if(keyboardRoot!=null){
             FrameLayout.LayoutParams rootParams=(FrameLayout.LayoutParams)panel.getLayoutParams();
             if(rootParams!=null){
