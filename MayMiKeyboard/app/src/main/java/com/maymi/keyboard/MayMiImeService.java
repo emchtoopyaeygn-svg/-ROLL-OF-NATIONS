@@ -2143,6 +2143,7 @@ public class MayMiImeService extends InputMethodService {
                         for(String value:assets.spellcheckPrefix(prefix,3))
                             if(!dictionaryWords.contains(value))dictionaryWords.add(value);
                     }
+                    filterPaliCandidates(dictionaryWords);
                     List<String> excludedPali;
                     synchronized(paliWords){excludedPali=new ArrayList<>(paliWords);}
                     if("အ".equals(prefix)){
