@@ -504,7 +504,7 @@ public class MayMiImeService extends InputMethodService {
             v.setOnClickListener(w->{
                 String out=(shift||englishCapsLock)?value.toUpperCase(java.util.Locale.ROOT):value;
                 typeText(out);
-                if(shift&&!englishCapsLock){shift=false;rebuild();}
+                if(shift&&!englishCapsLock){shift=false;lastEnglishShiftTap=0;rebuild();}
             });
             v.setOnLongClickListener(w->{showAlternates(v,value);return true;});
         }
@@ -735,7 +735,7 @@ public class MayMiImeService extends InputMethodService {
                 String out=value;
                 if(english&&(shift||englishCapsLock)&&out.length()==1)out=out.toUpperCase(java.util.Locale.ROOT);
                 typeText(out);
-                if(english&&shift&&!englishCapsLock){shift=false;rebuild();}
+                if(english&&shift&&!englishCapsLock){shift=false;lastEnglishShiftTap=0;rebuild();}
             });
             v.setOnLongClickListener(w->{showAlternates(v,value);return true;});
         }
