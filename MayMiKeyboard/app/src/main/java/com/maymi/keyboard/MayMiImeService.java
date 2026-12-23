@@ -451,14 +451,23 @@ public class MayMiImeService extends InputMethodService {
             if(candidates==null||workInfos==null||workInfos.isEmpty())return;
             WorkInfo info=workInfos.get(0);
             if(info.getState()==WorkInfo.State.ENQUEUED){
-                showVoiceStatus("အသံမော်ဒယ် ဒေါင်းလုဒ်စတင်ရန် စောင့်နေပါတယ်...");
+                String reason=info.getProgress().getString(VoiceModelDownloadWorker.STATUS_KEY);
+                if(!hasInternetConnection()){
+                    showVoiceStatus("အင်တာနက်လိုင်း မရှိပါ (ပြန်စမ်းရန် နှိပ်ပါ)");
+                }else if(reason!=null&&!reason.isEmpty()){
+                    showVoiceStatus(reason);
+                }else{
+                    showVoiceStatus("အသံမော်ဒယ် စတင်ရန် စောင့်နေသည်...");
+                }
             }else if(info.getState()==WorkInfo.State.RUNNING){
                 int percent=info.getProgress().getInt(VoiceModelDownloadWorker.PROGRESS_KEY,0);
-                showVoiceStatus("အသံမော်ဒယ် ဒေါင်းလုဒ်လုပ်နေပါတယ်... "+percent+"%");
+                showVoiceStatus("အသံမော်ဒယ် ဒေါင်းလုဒ်ဆွဲနေသည်... "+percent+"%");
             }else if(info.getState()==WorkInfo.State.SUCCEEDED){
                 showVoiceStatus("အသံမော်ဒယ် ဒေါင်းလုဒ်ပြီးပါပြီ။ အသံခလုတ်ကို ထပ်နှိပ်ပါ။");
             }else if(info.getState()==WorkInfo.State.FAILED){
-                showVoiceStatus("အသံမော်ဒယ် ဒေါင်းလုဒ်မအောင်မြင်ပါ။ ပြန်စမ်းနိုင်ပါတယ်။");
+                String reason=info.getOutputData().getString(VoiceModelDownloadWorker.ERROR_KEY);
+                showVoiceStatus(reason==null||reason.isEmpty()
+                        ?"ဒေါင်းလုဒ် မအောင်မြင်ပါ - ပြန်စမ်းရန် နှိပ်ပါ":reason);
             }
         };
         WorkManager.getInstance(getApplicationContext())
@@ -1824,12 +1833,22 @@ public class MayMiImeService extends InputMethodService {
             showVoiceStatus("MayMi အက်ပ်ထဲကနေ အသံအသုံးပြုခွင့်ကို ဖွင့်ပေးပါ။");
         }
     }
+    private boolean hasInternetConnection(){
+        ConnectivityManager manager=(ConnectivityManager)getSystemService(CONNECTIVITY_SERVICE);
+        if(manager==null)return false;
+        Network network=manager.getActiveNetwork();
+        if(network==null)return false;
+        NetworkCapabilities capabilities=manager.getNetworkCapabilities(network);
+        return capabilities!=null&&capabilities.hasCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET)
+                &&capabilities.hasCapability(NetworkCapabilities.NET_CAPABILITY_VALIDATED);
+    }
     private void showVoiceStatus(String message){
         if(candidates==null)return;
         candidates.removeAllViews();
         TextView status=new TextView(this);
         status.setText(message);status.setTextColor(muted);status.setTextSize(12);
         status.setGravity(Gravity.CENTER);status.setSingleLine(true);
+        status.setEllipsize(android.text.TextUtils.TruncateAt.MIDDLE);
         candidates.addView(status,new LinearLayout.LayoutParams(-1,dp(34)));
     }
     private void showVoiceCandidates(List<String> values){
