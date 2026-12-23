@@ -1445,6 +1445,7 @@ public class MayMiImeService extends InputMethodService {
         cancelPendingHandwritingRecognition();
         handwritingDownloadTag="";
         serviceDestroyed=true;
+        detachVoiceDownloadObserver();
         if(activeInstance!=null&&activeInstance.get()==this)activeInstance.clear();
         activeInstance=null;
         if(keyboardPrefs!=null&&preferenceListener!=null)keyboardPrefs.unregisterOnSharedPreferenceChangeListener(preferenceListener);
