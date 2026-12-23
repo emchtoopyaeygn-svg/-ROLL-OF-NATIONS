@@ -1159,7 +1159,6 @@ public class MayMiImeService extends InputMethodService {
                 if(actionType==MotionEvent.ACTION_DOWN){
                     stopDeleteRepeat();
                     if(vibrationEnabled)view.performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP);
-                    if("Space".equals(label))playKeySound(AudioManager.FX_KEYPRESS_SPACEBAR);
                     view.setScaleX(.96f);view.setScaleY(.96f);
                     deletePressed=true;
                     backspace();
@@ -1186,6 +1185,7 @@ public class MayMiImeService extends InputMethodService {
             v.setOnTouchListener((view,event)->{
                 if(event.getActionMasked()==MotionEvent.ACTION_DOWN){
                     if(vibrationEnabled)view.performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP);
+                    if("Space".equals(label))playKeySound(AudioManager.FX_KEYPRESS_SPACEBAR);
                     view.setScaleX(.96f);view.setScaleY(.96f);
                 }else if(event.getActionMasked()==MotionEvent.ACTION_UP
                         ||event.getActionMasked()==MotionEvent.ACTION_CANCEL){
