@@ -92,6 +92,31 @@ public final class MyanmarUnicodeOrder {
                 i++;
             }
 
+            // A kinzi (nga + asat + virama) can follow the first consonant's
+            // medials in visual keyboard input. Keep its base and any stacked
+            // consonants in the same logical cluster before emitting medials.
+            while (i + 3 < cps.length && cps[i] == 0x1004
+                    && cps[i + 1] == 0x103A && cps[i + 2] == 0x1039
+                    && isBase(cps[i + 3])) {
+                cluster.appendCodePoint(cps[i++]);
+                cluster.appendCodePoint(cps[i++]);
+                cluster.appendCodePoint(cps[i++]);
+                cluster.appendCodePoint(cps[i++]);
+                while (i + 1 < cps.length && cps[i] == 0x1039 && isBase(cps[i + 1])) {
+                    cluster.appendCodePoint(cps[i++]);
+                    cluster.appendCodePoint(cps[i++]);
+                }
+                while (i < cps.length && isCombiningMark(cps[i])) {
+                    int mark = cps[i++];
+                    if (mark == 0x1031 && hasFinal) {
+                        pending.add(mark);
+                        break;
+                    }
+                    marks.add(mark);
+                    if (isFinal(mark)) hasFinal = true;
+                }
+            }
+
             marks.sort((a, b) -> Integer.compare(rank(a), rank(b)));
             for (int mark : marks) cluster.appendCodePoint(mark);
             out.append(cluster);
