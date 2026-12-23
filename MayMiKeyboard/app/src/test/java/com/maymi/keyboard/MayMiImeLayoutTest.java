@@ -48,9 +48,9 @@ public class MayMiImeLayoutTest {
                 LinearLayout.LayoutParams params = (LinearLayout.LayoutParams) key.getLayoutParams();
                 assertEquals(expected[i], key.getText().toString());
                 assertEquals("weight for " + expected[i], weights[i], params.weight, 0.001f);
-                assertEquals("minimum font size for " + expected[i], 16,
+                assertEquals("minimum font size for " + expected[i], Math.round(16 * key.getResources().getDisplayMetrics().density),
                         androidx.core.widget.TextViewCompat.getAutoSizeMinTextSize(key));
-                assertEquals("maximum font size for " + expected[i], 21,
+                assertEquals("maximum font size for " + expected[i], Math.round(21 * key.getResources().getDisplayMetrics().density),
                         androidx.core.widget.TextViewCompat.getAutoSizeMaxTextSize(key));
             }
         } finally {
