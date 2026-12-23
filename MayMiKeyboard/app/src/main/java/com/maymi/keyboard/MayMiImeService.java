@@ -555,15 +555,16 @@ public class MayMiImeService extends InputMethodService {
     }
 
     private List<String> emojiItemsForCategory(int category){
+        java.util.LinkedHashSet<String> unique=new java.util.LinkedHashSet<>();
         if(category==0){
-            List<String> recent=new ArrayList<>();
             String saved=keyboardPrefs==null?"":keyboardPrefs.getString("emoji_recent","");
             if(saved!=null&&!saved.isEmpty()){
-                for(String item:saved.split(String.valueOf((char)31)))if(!item.isEmpty())recent.add(item);
+                for(String item:saved.split(String.valueOf((char)31)))if(!item.isEmpty())unique.add(item);
             }
-            return recent;
+        }else if(category>=0&&category<EmojiPickerData.EMOJIS.length){
+            unique.addAll(Arrays.asList(EmojiPickerData.EMOJIS[category]));
         }
-        return new ArrayList<>(Arrays.asList(EmojiPickerData.EMOJIS[category]));
+        return new ArrayList<>(unique);
     }
 
     private void rememberEmoji(String emoji){
@@ -591,52 +592,110 @@ public class MayMiImeService extends InputMethodService {
     }
 
     private void buildEmojiPanel(){
-        LinearLayout categories=new LinearLayout(this);
-        categories.setGravity(Gravity.CENTER_VERTICAL);
-        categories.setOrientation(LinearLayout.HORIZONTAL);
-        HorizontalScrollView categoryScroll=new HorizontalScrollView(this);
-        categoryScroll.setHorizontalScrollBarEnabled(false);
-        categoryScroll.setFillViewport(false);
-        for(int i=0;i<EmojiPickerData.CATEGORY_ICONS.length;i++){
-            final int category=i;
-            EmojiTextView tab=new EmojiTextView(this);
-            tab.setText(EmojiPickerData.CATEGORY_ICONS[i]);
-            tab.setTextSize(21);
-            tab.setIncludeFontPadding(false);
-            tab.setGravity(Gravity.CENTER);
-            tab.setContentDescription(EmojiPickerData.CATEGORY_NAMES[i]);
-            tab.setBackground(round(i==selectedEmojiCategory?Color.rgb(73,82,116):functionBg,dp(8)));
-            LinearLayout.LayoutParams tabParams=new LinearLayout.LayoutParams(dp(42),dp(36));
-            tabParams.setMargins(dp(2),dp(1),dp(2),dp(1));
-            categories.addView(tab,tabParams);
-            tab.setOnClickListener(v->{
-                selectedEmojiCategory=category;
-                rebuildEmojiCategoryTabs();
-            });
+        // A fixed, compact keyboard-sized surface prevents the IME from expanding full-screen.
+        if(keyboardRoot!=null){
+            FrameLayout.LayoutParams fixed=(FrameLayout.LayoutParams)panel.getLayoutParams();
+            if(fixed!=null){fixed.height=dp(278);fixed.width=dp(Math.min(
+                    getResources().getConfiguration().screenWidthDp>0
+                            ?getResources().getConfiguration().screenWidthDp:520,520));
+                fixed.gravity=Gravity.CENTER;panel.setLayoutParams(fixed);}
         }
-        categoryScroll.addView(categories);
-        panel.addView(categoryScroll,new LinearLayout.LayoutParams(-1,dp(40)));
-
+        panel.setBackgroundColor(bg);
         emojiRecyclerView=new RecyclerView(this);
-        emojiRecyclerView.setLayoutManager(new GridLayoutManager(this,8));
+        emojiRecyclerView.setLayoutManager(new GridLayoutManager(this,7));
         emojiRecyclerView.setHasFixedSize(true);
         emojiRecyclerView.setItemAnimator(null);
         emojiRecyclerView.setOverScrollMode(View.OVER_SCROLL_NEVER);
-        emojiRecyclerView.setLayerType(View.LAYER_TYPE_HARDWARE,null);
+        emojiRecyclerView.setClipToPadding(false);
+        emojiRecyclerView.setPadding(dp(3),dp(3),dp(3),dp(3));
         emojiGridAdapter=new EmojiGridAdapter(emojiItemsForCategory(selectedEmojiCategory));
         emojiRecyclerView.setAdapter(emojiGridAdapter);
         panel.addView(emojiRecyclerView,new LinearLayout.LayoutParams(-1,0,1f));
 
         LinearLayout bottom=new LinearLayout(this);
-        bottom.setGravity(Gravity.CENTER);
-        addBottom(bottom,english?"ABC":"ကခဂ",1.25f,this::closeEmojiPicker);
-        addActionIconKey(bottom,R.drawable.ic_keyboard_backspace,"Backspace",1.0f,this::backspace);
+        bottom.setGravity(Gravity.CENTER_VERTICAL);
+        bottom.setOrientation(LinearLayout.HORIZONTAL);
+        bottom.setPadding(dp(2),dp(1),dp(2),dp(1));
+
+        EmojiTextView language=new EmojiTextView(this);
+        language.setText(english?"ABC":"ကခဂ");
+        language.setTextColor(ink);language.setTextSize(13);language.setGravity(Gravity.CENTER);
+        language.setSingleLine(true);language.setBackground(round(functionBg,dp(14)));
+        language.setContentDescription("Return to keyboard");
+        bottom.addView(language,new LinearLayout.LayoutParams(dp(42),dp(36)));
+        language.setOnClickListener(v->closeEmojiPicker());
+
+        LinearLayout icons=new LinearLayout(this);
+        icons.setGravity(Gravity.CENTER);
+        icons.setOrientation(LinearLayout.HORIZONTAL);
+        LinearLayout.LayoutParams iconsParams=new LinearLayout.LayoutParams(0,dp(40),1f);
+        iconsParams.setMargins(dp(2),0,dp(2),0);
+        bottom.addView(icons,iconsParams);
+        for(int i=0;i<EmojiPickerData.CATEGORY_ICONS.length;i++){
+            final int category=i;
+            EmojiTextView tab=new EmojiTextView(this);
+            tab.setText(EmojiPickerData.CATEGORY_ICONS[i]);
+            tab.setTextSize(19);tab.setGravity(Gravity.CENTER);
+            tab.setIncludeFontPadding(false);
+            tab.setContentDescription(EmojiPickerData.CATEGORY_NAMES[i]);
+            tab.setBackground(i==selectedEmojiCategory
+                    ?round(darkThemeActive()?Color.rgb(65,69,91):Color.rgb(185,191,213),dp(18))
+                    :borderlessSelectableBackground());
+            LinearLayout.LayoutParams tabParams=new LinearLayout.LayoutParams(0,dp(36),1f);
+            tabParams.setMargins(dp(1),0,dp(1),0);
+            icons.addView(tab,tabParams);
+            tab.setOnClickListener(v->{
+                selectedEmojiCategory=category;
+                if(emojiGridAdapter!=null){
+                    emojiGridAdapter.items=emojiItemsForCategory(category);
+                    emojiGridAdapter.notifyDataSetChanged();
+                }
+                for(int j=0;j<icons.getChildCount();j++){
+                    View child=icons.getChildAt(j);
+                    child.setBackground(j==category
+                            ?round(darkThemeActive()?Color.rgb(65,69,91):Color.rgb(185,191,213),dp(18))
+                            :borderlessSelectableBackground());
+                }
+            });
+        }
+
+        ImageView delete=new ImageView(this);
+        delete.setImageResource(R.drawable.ic_keyboard_backspace);
+        delete.setColorFilter(ink);delete.setScaleType(ImageView.ScaleType.CENTER_INSIDE);
+        delete.setBackground(borderlessSelectableBackground());
+        delete.setContentDescription("Backspace");
+        bottom.addView(delete,new LinearLayout.LayoutParams(dp(42),dp(36)));
+        delete.setOnTouchListener((view,event)->{
+            if(event.getActionMasked()==MotionEvent.ACTION_DOWN){
+                stopDeleteRepeat();deletePressed=true;
+                deleteDownTime=android.os.SystemClock.uptimeMillis();backspace();
+                deleteRepeatTask=new Runnable(){public void run(){
+                    if(!deletePressed)return;
+                    long held=android.os.SystemClock.uptimeMillis()-deleteDownTime;
+                    if(held>=600)deleteWordBeforeCursor();else backspace();
+                    handler.postDelayed(this,held>=600?90:65);
+                }};
+                handler.postDelayed(deleteRepeatTask,65);return true;
+            }
+            if(event.getActionMasked()==MotionEvent.ACTION_UP||event.getActionMasked()==MotionEvent.ACTION_CANCEL){
+                stopDeleteRepeat();return true;
+            }
+            return true;
+        });
         panel.addView(bottom,new LinearLayout.LayoutParams(-1,keyDp(43)));
     }
 
-    private void rebuildEmojiCategoryTabs(){
-        if(!emojiPicker||panel==null)return;
-        rebuild();
+    private boolean darkThemeActive(){
+        return (getResources().getConfiguration().uiMode
+                &android.content.res.Configuration.UI_MODE_NIGHT_MASK)
+                ==android.content.res.Configuration.UI_MODE_NIGHT_YES;
+    }
+
+    private android.graphics.drawable.Drawable borderlessSelectableBackground(){
+        android.util.TypedValue value=new android.util.TypedValue();
+        if(getTheme().resolveAttribute(android.R.attr.selectableItemBackgroundBorderless,value,true)
+                &&value.resourceId!=0)return getDrawable(value.resourceId);
+        return new android.graphics.drawable.ColorDrawable(Color.TRANSPARENT);
     }
 
     private final class EmojiGridAdapter extends RecyclerView.Adapter<EmojiGridAdapter.Holder>{
@@ -648,14 +707,16 @@ public class MayMiImeService extends InputMethodService {
         }
         @Override public Holder onCreateViewHolder(ViewGroup parent,int viewType){
             EmojiTextView item=new EmojiTextView(MayMiImeService.this);
-            item.setTextSize(26);
+            item.setTextSize(28);
             item.setIncludeFontPadding(false);
             item.setGravity(Gravity.CENTER);
-            item.setTextColor(Color.WHITE);
-            item.setBackground(round(functionBg,dp(7)));
+            item.setTextColor(ink);
+            item.setBackground(borderlessSelectableBackground());
             item.setPadding(0,dp(2),0,dp(2));
-            item.setLayoutParams(new RecyclerView.LayoutParams(
-                    ViewGroup.LayoutParams.MATCH_PARENT,dp(44)));
+            RecyclerView.LayoutParams params=new RecyclerView.LayoutParams(
+                    ViewGroup.LayoutParams.MATCH_PARENT,dp(42));
+            params.setMargins(dp(3),dp(1),dp(3),dp(1));
+            item.setLayoutParams(params);
             return new Holder(item);
         }
         @Override public void onBindViewHolder(Holder holder,int position){
