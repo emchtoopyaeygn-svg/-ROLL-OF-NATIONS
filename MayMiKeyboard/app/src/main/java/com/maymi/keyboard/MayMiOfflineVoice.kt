@@ -24,6 +24,7 @@ import java.util.concurrent.atomic.AtomicBoolean
 object MayMiOfflineVoice {
     interface Listener {
         fun onStatus(message: String)
+        fun onRmsChanged(rmsdB: Float)
         fun onCandidates(values: List<String>)
         fun onError(message: String)
     }
@@ -86,6 +87,8 @@ object MayMiOfflineVoice {
                                 p+=2
                             }
                             val rms=if(samples>0) kotlin.math.sqrt(sumSquares/samples) else 0.0
+                            val rmsDb=if(rms>0.0)(20.0*kotlin.math.log10(rms/32768.0)).toFloat() else -96f
+                            post{if(!stopFlag.get())listener.onRmsChanged(rmsDb)}
                             val chunkMs=(samples*1000L)/RATE
                             if(rms>=550.0){
                                 speechStarted=true
