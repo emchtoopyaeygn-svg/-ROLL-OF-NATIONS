@@ -29,6 +29,8 @@ import java.util.concurrent.TimeUnit;
 public final class VoiceModelDownloadWorker extends Worker {
     public static final String UNIQUE_WORK_NAME = "voice_model_download";
     public static final String PROGRESS_KEY = "progress";
+    public static final String STATUS_KEY = "status";
+    public static final String ERROR_KEY = "error";
     private static final String MODEL = "my-whisper-small-q8.bin";
     private static final String MODEL_URL = "https://huggingface.co/AladdinChen/trans-local-speech-models/resolve/main/models/my-small-q8-v1/my-whisper-small-q8.bin";
     private static final String SHA256 = "0a740e12761acceb1a18b0c2de583511994bc27bbcef9e97a84f20886716d488";
@@ -53,6 +55,12 @@ public final class VoiceModelDownloadWorker extends Worker {
     }
 
     @NonNull @Override public Result doWork() {
+        try {
+            // Promote before filesystem work or network I/O for Android 14+ and HyperOS.
+            setForegroundAsync(foregroundInfo(0)).get();
+        } catch (Exception foregroundError) {
+            return Result.retry();
+        }
         File directory = new File(getApplicationContext().getFilesDir(), "voice-models");
         if (!directory.exists() && !directory.mkdirs()) return Result.failure();
         File target = new File(directory, MODEL);
@@ -63,7 +71,6 @@ public final class VoiceModelDownloadWorker extends Worker {
             if (target.exists() && !target.delete()) return Result.failure();
             if (part.length() > EXPECTED_SIZE) part.delete();
 
-            setForegroundAsync(foregroundInfo(0)).get();
             long offset = part.length();
             HttpURLConnection connection = (HttpURLConnection) new URL(MODEL_URL).openConnection();
             connection.setConnectTimeout(20000);
@@ -100,7 +107,7 @@ public final class VoiceModelDownloadWorker extends Worker {
                     byte[] buffer = new byte[65536];
                     long downloaded = offset;
                     int count;
-                    int lastPercent = -1;
+                    int lastPercent = (int) Math.min(99, downloaded * 100 / EXPECTED_SIZE);
                     while ((count = input.read(buffer)) != -1) {
                         if (isStopped()) return Result.retry();
                         if (downloaded + count > EXPECTED_SIZE)
@@ -108,7 +115,7 @@ public final class VoiceModelDownloadWorker extends Worker {
                         output.write(buffer, 0, count);
                         downloaded += count;
                         int percent = (int) Math.min(99, downloaded * 100 / EXPECTED_SIZE);
-                        if (percent != lastPercent) {
+                        if (percent >= lastPercent + 2) {
                             lastPercent = percent;
                             updateProgress(percent);
                         }
@@ -122,7 +129,9 @@ public final class VoiceModelDownloadWorker extends Worker {
             if (part.length() != EXPECTED_SIZE) return Result.retry();
             if (!SHA256.equals(sha256(part))) {
                 part.delete();
-                return Result.failure();
+                return Result.failure(new Data.Builder()
+                        .putString(ERROR_KEY, "ဒေါင်းလုဒ် မအောင်မြင်ပါ - ပြန်စမ်းရန် နှိပ်ပါ")
+                        .build());
             }
             // Same-directory rename is atomic on Android/Linux filesystems.
             if (!part.renameTo(target)) throw new IOException("Could not atomically activate verified model");
@@ -135,12 +144,20 @@ public final class VoiceModelDownloadWorker extends Worker {
             Thread.currentThread().interrupt();
             return Result.retry();
         } catch (Exception e) {
+            try {
+                setProgressAsync(new Data.Builder()
+                        .putInt(PROGRESS_KEY, (int) Math.min(99, part.length() * 100 / EXPECTED_SIZE))
+                        .putString(STATUS_KEY, "ဒေါင်းလုဒ် မအောင်မြင်ပါ - ပြန်စမ်းရန် နှိပ်ပါ")
+                        .build()).get();
+            } catch (Exception ignored) { }
             return Result.retry(); // Keep the .part file so the next attempt resumes with HTTP Range.
         }
     }
 
     private void updateProgress(int percent) throws Exception {
-        setProgressAsync(new Data.Builder().putInt(PROGRESS_KEY, percent).build()).get();
+        setProgressAsync(new Data.Builder().putInt(PROGRESS_KEY, percent)
+                .putString(STATUS_KEY, "အသံမော်ဒယ် ဒေါင်းလုဒ်ဆွဲနေသည်... " + percent + "%")
+                .build()).get();
         NotificationManager manager = (NotificationManager) getApplicationContext()
                 .getSystemService(Context.NOTIFICATION_SERVICE);
         if (manager != null) manager.notify(NOTIFICATION_ID, buildNotification(percent, false));
