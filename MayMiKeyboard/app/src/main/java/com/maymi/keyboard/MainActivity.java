@@ -28,6 +28,8 @@ import android.view.View;
 import android.view.accessibility.AccessibilityManager;
 import android.accessibilityservice.AccessibilityServiceInfo;
 import android.content.ComponentName;
+import androidx.core.view.ViewCompat;
+import androidx.core.view.WindowInsetsCompat;
 
 public class MainActivity extends Activity {
     private static final String PREFS = "maymi_keyboard_settings";
@@ -210,6 +212,13 @@ public class MainActivity extends Activity {
         TextView note=label(ui(R.string.pending_validation_note),12,Color.rgb(155,162,178),false);
         note.setPadding(0,dp(18),0,0);root.addView(note);
         setContentView(settingsScroll);
+        final int baseLeft=root.getPaddingLeft(),baseTop=root.getPaddingTop(),baseRight=root.getPaddingRight(),baseBottom=root.getPaddingBottom();
+        ViewCompat.setOnApplyWindowInsetsListener(settingsScroll,(view,insets)->{
+            int topInset=insets.getInsets(WindowInsetsCompat.Type.systemBars()).top;
+            root.setPadding(baseLeft,baseTop+topInset,baseRight,baseBottom);
+            return insets;
+        });
+        ViewCompat.requestApplyInsets(settingsScroll);
         if(getIntent().getBooleanExtra("setup_voice",false))root.post(this::showVoiceSetupDialog);
     }
 
