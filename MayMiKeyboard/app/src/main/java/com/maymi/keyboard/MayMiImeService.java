@@ -525,7 +525,7 @@ public class MayMiImeService extends InputMethodService {
         candidates.setPadding(0,dp(3),0,dp(3));
         candidates.setClipToPadding(false);
         candidates.setClipChildren(false);
-        panel.addView(candidates,new LinearLayout.LayoutParams(-1,dp(isLandscape()?32:42)));
+        panel.addView(candidates,new LinearLayout.LayoutParams(-1,dp(isLandscape()&&typedBuffer.isEmpty()?0:(isLandscape()?32:42))));
         refreshCandidates();
 
         if(symbols){
@@ -796,12 +796,12 @@ public class MayMiImeService extends InputMethodService {
         LinearLayout row=new LinearLayout(this);row.setGravity(Gravity.CENTER);
         for(String value:MM_SHIFT[0]){
             TextView v=key(value,false,18);
-            LinearLayout.LayoutParams p=new LinearLayout.LayoutParams(0,dp(52),1f);
+            LinearLayout.LayoutParams p=new LinearLayout.LayoutParams(0,dp(isLandscape()?34:52),1f);
             p.setMargins(dp(1.5f),0,dp(1.5f),0);row.addView(v,p);
             bindCharacterKey(v,()->typeText(value),value);
             v.setOnLongClickListener(w->{showAlternates(v,value);return true;});
         }
-        panel.addView(row,new LinearLayout.LayoutParams(-1,dp(52)));
+        panel.addView(row,new LinearLayout.LayoutParams(-1,dp(isLandscape()?34:52)));
     }
     private void addMyanmarFullRow(String[] values){
         LinearLayout row=new LinearLayout(this);row.setGravity(Gravity.CENTER);
@@ -959,7 +959,7 @@ public class MayMiImeService extends InputMethodService {
     private void addSpacebarKey(LinearLayout row,String label,float weight,Runnable tapAction){
         TextView v=key(label,true,label.length()>7?11:14);
         v.setContentDescription("လက်ရှိဘာသာစကား: "+label+"။ ဘယ်ညာပွတ်၍ ဘာသာစကားပြောင်းရန်");
-        LinearLayout.LayoutParams p=new LinearLayout.LayoutParams(0,dp(48),weight);
+        LinearLayout.LayoutParams p=new LinearLayout.LayoutParams(0,dp(isLandscape()?34:48),weight);
         p.setMargins(dp(1.5f),0,dp(1.5f),0);row.addView(v,p);
         final float[] downX={0f},downY={0f},lastCursorX={0f};
         final boolean[] trackpad={false};
@@ -1232,7 +1232,7 @@ public class MayMiImeService extends InputMethodService {
             boolean upper=latin&&(shift||englishCapsLock)&&value.length()==1;
             String display=upper?value.toUpperCase(java.util.Locale.ROOT):value.toLowerCase(java.util.Locale.ROOT);
             TextView v=key(display,false,latin?17:19);
-            LinearLayout.LayoutParams p=new LinearLayout.LayoutParams(0,dp(52),1);
+            LinearLayout.LayoutParams p=new LinearLayout.LayoutParams(0,dp(isLandscape()?34:52),1);
             p.setMargins(dp(1.5f),0,dp(1.5f),0); row.addView(v,p);
             bindCharacterKey(v,()->{
                 String out=value;
