@@ -67,7 +67,7 @@ public class MyanmarComposingBufferTest {
         pending = MyanmarComposingBuffer.append(composing, "\u1031", false);
         pending = MyanmarComposingBuffer.append(composing, "က", pending);
         pending = MyanmarComposingBuffer.append(composing, "\u103B", pending);
-        pending = MyanmarComposingBuffer.append(composing, "ျာင်း", pending);
+        pending = MyanmarComposingBuffer.append(composing, "ာင်း", pending);
         assertEquals("ကျောင်း", composing.toString());
     }
 
