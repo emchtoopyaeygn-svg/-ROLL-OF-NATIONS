@@ -1064,8 +1064,10 @@ public class MayMiImeService extends InputMethodService {
         stopVoiceTyping();
         handwritingRequestGate.invalidate();
         handwriting=false;
+        clearLanguageComposingState();
         paliMode=!paliMode;
         rebuild();
+        refreshCandidates();
     }
 
     private void buildPaliPanel(){
@@ -1080,7 +1082,7 @@ public class MayMiImeService extends InputMethodService {
         TextView keyboard=key("⌨",true,19);
         LinearLayout.LayoutParams backParams=new LinearLayout.LayoutParams(dp(52),dp(34));
         header.addView(keyboard,backParams);
-        keyboard.setOnClickListener(v->{paliMode=false;rebuild();});
+        keyboard.setOnClickListener(v->{clearLanguageComposingState();paliMode=false;rebuild();refreshCandidates();});
         panel.addView(header,new LinearLayout.LayoutParams(-1,dp(39)));
 
         android.widget.ScrollView scroll=new android.widget.ScrollView(this);
