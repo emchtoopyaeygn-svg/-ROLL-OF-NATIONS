@@ -130,15 +130,15 @@ public class MyanmarComposingBufferTest {
     }
 
     @Test public void anusvaraTypedBeforeUAndVisargaIsReordered() {
-        assertEquals("သုံး", compose("သံုး"));
+        assertEquals("\\u101E\\u102F\\u1036\\u1038", compose("\\u101E\\u1036\\u102F\\u1038"));
     }
 
     @Test public void upperVowelIIsPlacedBeforeLowerVowelU() {
-        assertEquals("ကို", compose("ကုိ"));
+        assertEquals("\\u1000\\u102D\\u102F", compose("\\u1000\\u102F\\u102D"));
     }
 
     @Test public void kinziSequenceAndFollowingEBaseAreKeptInSyllableOrder() {
-        assertEquals("သင်္ကေတ", compose("သင်္ေကတ"));
+        assertEquals("\\u101E\\u1004\\u103A\\u1039\\u1000\\u1031\\u1010", compose("\\u101E\\u1004\\u103A\\u1039\\u1031\\u1000\\u1010"));
     }
 
     @Test public void preposedEAfterPreviousSyllableAttachesToNextBase() {
