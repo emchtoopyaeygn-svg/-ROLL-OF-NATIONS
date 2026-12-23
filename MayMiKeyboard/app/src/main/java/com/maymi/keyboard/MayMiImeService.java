@@ -659,7 +659,7 @@ public class MayMiImeService extends InputMethodService {
         bottom.addView(delete,new LinearLayout.LayoutParams(dp(42),dp(36)));
         delete.setOnTouchListener((view,event)->{
             if(event.getActionMasked()==MotionEvent.ACTION_DOWN){
-                stopDeleteRepeat();deletePressed=true;
+                view.setPressed(true);view.setTranslationY(dp(2));stopDeleteRepeat();deletePressed=true;
                 deleteDownTime=android.os.SystemClock.uptimeMillis();backspace();
                 deleteRepeatTask=new Runnable(){public void run(){
                     if(!deletePressed)return;
@@ -809,6 +809,7 @@ public class MayMiImeService extends InputMethodService {
             lastEnglishShiftTap=now;
             rebuild();
         });
+        attach3DPressFeedback(v);
     }
     private void addSymbolNumberRow(){
         LinearLayout row=new LinearLayout(this);row.setGravity(Gravity.CENTER);
@@ -885,7 +886,7 @@ public class MayMiImeService extends InputMethodService {
                     }};
                     handler.postDelayed(deleteRepeatTask,65);return true;
                 }
-                if(event.getActionMasked()==MotionEvent.ACTION_UP||event.getActionMasked()==MotionEvent.ACTION_CANCEL){stopDeleteRepeat();return true;}
+                if(event.getActionMasked()==MotionEvent.ACTION_UP||event.getActionMasked()==MotionEvent.ACTION_CANCEL){view.setPressed(false);view.setTranslationY(0f);stopDeleteRepeat();return true;}
                 return true;
             });
         }else{
@@ -913,7 +914,7 @@ public class MayMiImeService extends InputMethodService {
                     downX[0]=event.getX();downY[0]=event.getY();lastCursorX[0]=event.getX();
                     downAt[0]=android.os.SystemClock.uptimeMillis();trackpad[0]=false;
                     if(vibrationEnabled)view.performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP);
-                    view.setScaleX(.98f);view.setScaleY(.98f);view.setTranslationY(dp(2));return true;
+                    view.setPressed(true);view.setScaleX(.98f);view.setScaleY(.98f);view.setTranslationY(dp(2));return true;
                 case MotionEvent.ACTION_MOVE:
                     float dx=event.getX()-downX[0];
                     if(!trackpad[0]&&android.os.SystemClock.uptimeMillis()-downAt[0]>=150
@@ -934,7 +935,7 @@ public class MayMiImeService extends InputMethodService {
                 case MotionEvent.ACTION_UP:
                     float delta=event.getX()-downX[0];
                     long held=android.os.SystemClock.uptimeMillis()-downAt[0];
-                    view.setScaleX(1f);view.setScaleY(1f);view.setTranslationY(0f);
+                    view.setPressed(false);view.setScaleX(1f);view.setScaleY(1f);view.setTranslationY(0f);
                     if(trackpad[0])return true;
                     if(held<150&&Math.abs(delta)>=swipeThreshold){switchInputMode(delta>0?1:-1);}
                     else if(held>=150&&Math.abs(delta)>=swipeThreshold){
@@ -946,7 +947,7 @@ public class MayMiImeService extends InputMethodService {
                     }
                     return true;
                 case MotionEvent.ACTION_CANCEL:
-                    view.setScaleX(1f);view.setScaleY(1f);view.setTranslationY(0f);return true;
+                    view.setPressed(false);view.setScaleX(1f);view.setScaleY(1f);view.setTranslationY(0f);return true;
                 default:return true;
             }
         });
@@ -1092,6 +1093,7 @@ public class MayMiImeService extends InputMethodService {
         view.setOnTouchListener((key,event)->{
             int action=event.getActionMasked();
             if(action==MotionEvent.ACTION_DOWN){
+                key.setPressed(true);
                 characterKeyUpGate.onDown(previewText);
                 if(vibrationEnabled)key.performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP);
                 playKeySound(AudioManager.FX_KEYPRESS_STANDARD);
@@ -1100,7 +1102,7 @@ public class MayMiImeService extends InputMethodService {
                 return true;
             }
             if(action==MotionEvent.ACTION_UP){
-                key.setScaleX(1f);key.setScaleY(1f);key.setTranslationY(0f);
+                key.setScaleX(1f);key.setScaleY(1f);key.setTranslationY(0f);key.setPressed(false);
                 if(!characterKeyUpGate.accept(previewText)){
                     handler.postDelayed(this::hidePreview,80);
                     return true;
@@ -1155,7 +1157,7 @@ public class MayMiImeService extends InputMethodService {
                 if(actionType==MotionEvent.ACTION_DOWN){
                     stopDeleteRepeat();
                     if(vibrationEnabled)view.performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP);
-                    view.setScaleX(.96f);view.setScaleY(.96f);view.setTranslationY(dp(2));
+                    view.setPressed(true);view.setScaleX(.96f);view.setScaleY(.96f);view.setTranslationY(dp(2));
                     deletePressed=true;backspace();
                     deleteRepeatTask=()->{
                         if(!deletePressed)return;
@@ -1165,7 +1167,7 @@ public class MayMiImeService extends InputMethodService {
                     return true;
                 }
                 if(actionType==MotionEvent.ACTION_UP||actionType==MotionEvent.ACTION_CANCEL){
-                    stopDeleteRepeat();view.setScaleX(1f);view.setScaleY(1f);view.setTranslationY(0f);
+                    stopDeleteRepeat();view.setPressed(false);view.setScaleX(1f);view.setScaleY(1f);view.setTranslationY(0f);
                     handler.postDelayed(MayMiImeService.this::hidePreview,80);
                     return true;
                 }
@@ -1181,11 +1183,12 @@ public class MayMiImeService extends InputMethodService {
                     return true;
                 }
                 if(actionType==MotionEvent.ACTION_UP){
+                    view.setPressed(false);
                     view.setScaleX(1f);view.setScaleY(1f);
                     action.run();
                     return true;
                 }
-                if(actionType==MotionEvent.ACTION_CANCEL){view.setScaleX(1f);view.setScaleY(1f);}
+                if(actionType==MotionEvent.ACTION_CANCEL){view.setPressed(false);view.setScaleX(1f);view.setScaleY(1f);}
                 return true;
             });
         }
@@ -1257,11 +1260,15 @@ public class MayMiImeService extends InputMethodService {
         if(pressed){
             layers.setLayerInset(0,0,dp(2.5f),0,dp(1));
             layers.setLayerInset(1,0,dp(2.5f),0,dp(1));
-            layers.setLayerInset(2,dp(1),dp(2.5f),dp(1),dp(1));
+            layers.setLayerInset(2,dp(1),dp(2.5f),dp(1),0);
+            layers.setLayerHeight(2,dp(1));
+            layers.setLayerGravity(2,Gravity.TOP);
         }else{
             layers.setLayerInset(0,0,0,0,0);
             layers.setLayerInset(1,0,0,0,dp(3.5f));
-            layers.setLayerInset(2,dp(1),0,dp(1),dp(3.5f));
+            layers.setLayerInset(2,dp(1),0,dp(1),0);
+            layers.setLayerHeight(2,dp(1));
+            layers.setLayerGravity(2,Gravity.TOP);
         }
         return layers;
     }
