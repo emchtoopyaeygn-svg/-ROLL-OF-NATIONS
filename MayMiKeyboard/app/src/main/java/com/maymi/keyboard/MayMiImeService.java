@@ -214,6 +214,9 @@ public class MayMiImeService extends InputMethodService {
     };
 
     @Override public void onCreate(){
+        try{onCreateInternal();}catch(Throwable t){logImeFailure("onCreate",t);}
+    }
+    private void onCreateInternal(){
         super.onCreate();
         activeInstance=new WeakReference<>(this);
         cachedAudioManager=(AudioManager)getSystemService(AUDIO_SERVICE);
@@ -354,6 +357,10 @@ public class MayMiImeService extends InputMethodService {
     }
 
     @Override public View onCreateInputView(){
+        try{return onCreateInputViewInternal();}
+        catch(Throwable t){logImeFailure("onCreateInputView",t);FrameLayout fallback=new FrameLayout(this);fallback.setBackgroundColor(Color.rgb(22,22,24));return fallback;}
+    }
+    private View onCreateInputViewInternal(){
         panel=new LinearLayout(this); panel.setOrientation(LinearLayout.VERTICAL);
         panel.setPadding(dp(4),keyDp(4),dp(4),keyDp(5)); panel.setBackground(liquidGlassTheme?liquidPanelBackground():new ColorDrawable(bg));
         rebuild();
@@ -369,6 +376,9 @@ public class MayMiImeService extends InputMethodService {
         return keyboardRoot;
     }
     @Override public void onStartInputView(android.view.inputmethod.EditorInfo info,boolean restarting){
+        try{onStartInputViewInternal(info,restarting);}catch(Throwable t){logImeFailure("onStartInputView",t);safeRebuildAfterFailure();}
+    }
+    private void onStartInputViewInternal(android.view.inputmethod.EditorInfo info,boolean restarting){
         super.onStartInputView(info,restarting);
         // Re-read Premium and theme preferences before any keyboard panel is rebuilt.
         applyKeyboardPreferences();
@@ -465,6 +475,9 @@ public class MayMiImeService extends InputMethodService {
         super.onFinishInputView(finishingInput);
     }
     private void rebuild(){
+        try{rebuildInternal();}catch(Throwable t){logImeFailure("rebuild",t);safeRebuildAfterFailure();}
+    }
+    private void rebuildInternal(){
         if(panel==null)return; panel.removeAllViews(); panel.setBackground(liquidGlassTheme?liquidPanelBackground():new ColorDrawable(bg));
         if(keyboardRoot!=null)keyboardRoot.setBackground(liquidGlassTheme?liquidPanelBackground():new ColorDrawable(bg));
         if(handwriting){buildHandwritingPanel();return;}
@@ -1078,8 +1091,32 @@ public class MayMiImeService extends InputMethodService {
     }
     // One touch owner for each action key; press feedback and execution share
     // this listener so visual feedback can never swallow the action.
+    private void logImeFailure(String operation,Throwable error){
+        android.util.Log.e("MayMiImeService","Recovered from IME failure in "+operation,error);
+    }
+    private void safeRebuildAfterFailure(){
+        try{
+            if(panel==null)return;
+            panel.removeAllViews();
+            panel.setVisibility(View.VISIBLE);
+            panel.setEnabled(true);
+            TextView recovery=new TextView(this);
+            recovery.setText("ကီးဘုတ် ပြန်လည်စတင်နေသည်…");
+            recovery.setTextColor(Color.WHITE);
+            recovery.setGravity(Gravity.CENTER);
+            panel.addView(recovery,new LinearLayout.LayoutParams(-1,dp(44)));
+        }catch(Throwable fallbackError){
+            android.util.Log.e("MayMiImeService","Unable to render recovery keyboard",fallbackError);
+        }
+    }
+    private void runKeyActionSafely(String name,Runnable action){
+        try{if(action!=null)action.run();}
+        catch(Throwable t){logImeFailure("touch:"+name,t);safeRebuildAfterFailure();}
+    }
     private void bindActionKey(View view,Runnable action){
+        if(view==null)return;
         view.setOnTouchListener((key,event)->{
+            try{
             int type=event.getActionMasked();
             if(type==MotionEvent.ACTION_DOWN){
                 key.setPressed(true);key.setScaleX(.96f);key.setScaleY(.96f);key.setTranslationY(dp(2));
@@ -1088,17 +1125,20 @@ public class MayMiImeService extends InputMethodService {
             }
             if(type==MotionEvent.ACTION_UP){
                 key.setPressed(false);key.setScaleX(1f);key.setScaleY(1f);key.setTranslationY(0f);
-                action.run();return true;
+                runKeyActionSafely(String.valueOf(key.getContentDescription()),action);return true;
             }
             if(type==MotionEvent.ACTION_CANCEL){
                 key.setPressed(false);key.setScaleX(1f);key.setScaleY(1f);key.setTranslationY(0f);
                 hidePreview();return true;
             }
             return true;
+            }catch(Throwable t){logImeFailure("bindActionKey",t);safeRebuildAfterFailure();return true;}
         });
     }
     private void bindCharacterKey(View view,Runnable insertAction,String previewText){
+        if(view==null)return;
         view.setOnTouchListener((key,event)->{
+            try{
             int action=event.getActionMasked();
             if(action==MotionEvent.ACTION_DOWN){
                 key.setPressed(true);
@@ -1115,7 +1155,7 @@ public class MayMiImeService extends InputMethodService {
                     handler.postDelayed(this::hidePreview,80);
                     return true;
                 }
-                insertAction.run();
+                runKeyActionSafely("character:"+previewText,insertAction);
                 handler.postDelayed(this::hidePreview,80);
                 return true;
             }
@@ -1126,6 +1166,7 @@ public class MayMiImeService extends InputMethodService {
                 return true;
             }
             return true;
+            }catch(Throwable t){logImeFailure("character touch:"+previewText,t);hidePreview();safeRebuildAfterFailure();return true;}
         });
     }
     private void addKeyRow(String[] keys,int rowIndex,int rowCount){
@@ -1367,10 +1408,12 @@ public class MayMiImeService extends InputMethodService {
         });
     }
     private void showPreview(View anchor,String value){
-        if(!popupEnabled)return;
+        if(!popupEnabled||!(anchor instanceof TextView)||!anchor.isAttachedToWindow())return;
         TextView bubble;
         if(previewPopup==null)initializePreviewPopup();
-        bubble=(TextView)previewPopup.getContentView();
+        View popupContent=previewPopup.getContentView();
+        if(!(popupContent instanceof TextView))return;
+        bubble=(TextView)popupContent;
         bubble.setText(value);
         int popupWidth=dp(58), popupHeight=dp(62);
         previewPopup.setWidth(popupWidth);previewPopup.setHeight(popupHeight);
@@ -1379,7 +1422,7 @@ public class MayMiImeService extends InputMethodService {
         try{
             int offsetX=(anchor.getWidth()-popupWidth)/2,offsetY=-anchor.getHeight()-popupHeight;
             if(previewPopup.isShowing())previewPopup.update(anchor,offsetX,offsetY,popupWidth,popupHeight);
-            else previewPopup.showAsDropDown(anchor,offsetX,offsetY);
+            else if(anchor.getWindowToken()!=null)previewPopup.showAsDropDown(anchor,offsetX,offsetY);
         }catch(Exception ignored){}
     }
     private void hidePreview(){if(previewPopup!=null){try{previewPopup.dismiss();}catch(Exception ignored){}}}
@@ -1397,7 +1440,7 @@ public class MayMiImeService extends InputMethodService {
         previewPopup.setContentView(choices);previewPopup.setFocusable(true);
         previewPopup.setWidth(-2);previewPopup.setHeight(-2);previewPopup.setElevation(dp(9));
         int[] pos=new int[2];anchor.getLocationOnScreen(pos);
-        try{previewPopup.showAtLocation(panel,Gravity.NO_GRAVITY,Math.max(0,pos[0]-dp(35)),Math.max(dp(2),pos[1]-dp(62)));}
+        try{if(anchor.isAttachedToWindow()&&anchor.getWindowToken()!=null)previewPopup.showAtLocation(panel,Gravity.NO_GRAVITY,Math.max(0,pos[0]-dp(35)),Math.max(dp(2),pos[1]-dp(62)));}
         catch(Exception ignored){}
     }
     private String[] alternates(String key){
@@ -2192,6 +2235,9 @@ public class MayMiImeService extends InputMethodService {
         }
     }
     private void typeText(String value){
+        try{typeTextInternal(value);}catch(Throwable t){logImeFailure("typeText",t);safeRebuildAfterFailure();}
+    }
+    private void typeTextInternal(String value){
         if(value==null)return;
         InputConnection ic=getCurrentInputConnection();if(ic==null)return;
         lastTextKeyProcessAt=android.os.SystemClock.uptimeMillis();
@@ -2292,6 +2338,9 @@ public class MayMiImeService extends InputMethodService {
 
     private void finishWith(String value){typeText(value);}
     private void backspace(){
+        try{backspaceInternal();}catch(Throwable t){logImeFailure("backspace",t);safeRebuildAfterFailure();}
+    }
+    private void backspaceInternal(){
         lastTextKeyProcessAt=android.os.SystemClock.uptimeMillis();
         InputConnection ic=getCurrentInputConnection();if(ic==null)return;
         if(currentLanguageMode()==LanguageMode.MYANMAR&&activeSyllableBuilder.length()>0){
@@ -2350,6 +2399,9 @@ public class MayMiImeService extends InputMethodService {
         refreshCandidates();
     }
     private void enterAction(){
+        try{enterActionInternal();}catch(Throwable t){logImeFailure("enterAction",t);safeRebuildAfterFailure();}
+    }
+    private void enterActionInternal(){
         lastTextKeyProcessAt=android.os.SystemClock.uptimeMillis();
         InputConnection ic=getCurrentInputConnection();if(ic==null)return;
         int action=getCurrentInputEditorInfo()==null?0:getCurrentInputEditorInfo().imeOptions&0xff;
