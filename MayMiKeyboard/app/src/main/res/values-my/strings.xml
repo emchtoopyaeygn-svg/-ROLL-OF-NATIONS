@@ -1,5 +1,8 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
+    <string name="app_name">MayMi Keyboard</string>
+    <string name="subtype_myanmar">မြန်မာ (MayMi)</string>
+    <string name="subtype_english">English (MayMi)</string>
     <string name="accessibility_service_description">အသုံးပြုသူက 文 ခလုတ်ကို နှိပ်ခြင်း သို့မဟုတ် စာသားပေါ် ဆွဲချခြင်း ပြုလုပ်သည့်အခါ မြင်ရသော မျက်နှာပြင်စာသားကိုသာ ဖတ်၍ ဘာသာပြန်ပါသည်။ လုံခြုံရေးကာကွယ်ထားသော မျက်နှာပြင်များတွင် Screenshot ဖတ်မရနိုင်ပါ။</string>
     <string name="header_subtitle">ကီးဘုတ် ဆက်တင်များ</string>
     <string name="section_getting_started">ကီးဘုတ် စတင်အသုံးပြုရန်</string>
@@ -35,10 +38,10 @@
     <string name="premium_invalid_code">ကုဒ်မှားယွင်းနေပါသည်</string>
     <string name="premium_code_prompt">Liquid Glass ဖွင့်ရန် Premium Code ထည့်ပါ။</string>
     <string name="premium_success">Premium အောင်မြင်စွာ ဖွင့်လှစ်ပြီးပါပြီ! Liquid Glass Theme ရရှိပါပြီ။</string>
-    <string name="status_enabled">● ဖွင့်ထားသည်</string>
-    <string name="status_not_enabled">○ မဖွင့်ရသေးပါ</string>
-    <string name="status_selected">● ရွေးထားသည်</string>
-    <string name="status_not_selected">○ မရွေးရသေးပါ</string>
+    <string name="status_enabled">ဖွင့်ပြီးပါပြီ</string>
+    <string name="status_not_enabled">မဖွင့်ရသေးပါ</string>
+    <string name="status_selected">ရွေးပြီးပါပြီ</string>
+    <string name="status_not_selected">မရွေးရသေးပါ</string>
     <string name="overlay_permission_prompt">အဆင့် ၁ — အပေါ်မှာပြရန် ခွင့်ပြုချက်ကို အရင်ဖွင့်ပါ။</string>
     <string name="accessibility_permission_prompt">အဆင့် ၂ — MayMi Screen Text Reader ကို ဖွင့်ပါ။</string>
     <string name="bubble_start_failed">Bubble မစတင်နိုင်သေးပါ။ ခွင့်ပြုချက်များကို ပြန်စစ်ပါ။</string>
