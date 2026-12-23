@@ -200,8 +200,9 @@ public final class ScreenTextAccessibilityService extends AccessibilityService {
         actionsParams.topMargin = dp(8);
         card.addView(actions, actionsParams);
 
+        int cardWidth = Math.min(dp(360), Math.max(dp(260), getResources().getDisplayMetrics().widthPixels - dp(24)));
         resultParams = new WindowManager.LayoutParams(
-                WindowManager.LayoutParams.MATCH_PARENT, WindowManager.LayoutParams.WRAP_CONTENT,
+                cardWidth, WindowManager.LayoutParams.WRAP_CONTENT,
                 Build.VERSION.SDK_INT >= 26 ? WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY
                         : WindowManager.LayoutParams.TYPE_PHONE,
                 WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE
@@ -377,7 +378,9 @@ public final class ScreenTextAccessibilityService extends AccessibilityService {
             if (all.length() > 0) all.append('\n');
             all.append(line);
         }
-        return all.toString();
+        String captured = all.toString();
+        getSharedPreferences(PREFS, MODE_PRIVATE).edit().putString("last_screen_text", captured).apply();
+        return captured;
     }
 
     private void collectNodeText(AccessibilityNodeInfo node, Set<String> lines) {
@@ -433,8 +436,8 @@ public final class ScreenTextAccessibilityService extends AccessibilityService {
     }
 
     private String firstMeaningfulSentences(String text) {
-        String clean = normalize(text);
-        String[] chunks = clean.split("(?<=[.!?။])\\s+|\\n+");
+        String clean = text == null ? "" : text.replace('\u00a0', ' ').trim();
+        String[] chunks = clean.split("(?<=[.!?။])\\s+|\\R+");
         StringBuilder result = new StringBuilder();
         int count = 0;
         for (String chunk : chunks) {
@@ -524,7 +527,7 @@ public final class ScreenTextAccessibilityService extends AccessibilityService {
                             String value = normalize(line.getText());
                             Rect bounds = line.getBoundingBox();
                             if (value.length() < 2 || bounds == null) continue;
-                            if (!targeted && bounds.bottom <= dp(28)) continue;
+                            if (!targeted && (bounds.bottom <= dp(28) || bounds.height() < dp(9))) continue;
                             if (!value.matches("(?s).*\\p{L}.*")) continue;
                             if (found.length() > 0) found.append(' ');
                             found.append(value);
