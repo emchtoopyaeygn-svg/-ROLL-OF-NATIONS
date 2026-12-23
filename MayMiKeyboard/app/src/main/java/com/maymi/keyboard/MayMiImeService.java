@@ -14,6 +14,8 @@ import android.widget.PopupWindow;
 import android.widget.FrameLayout;
 import android.widget.HorizontalScrollView;
 import android.graphics.Color;
+import android.animation.ObjectAnimator;
+import android.animation.ValueAnimator;
 import android.graphics.Typeface;
 import android.graphics.drawable.GradientDrawable;
 import android.graphics.drawable.ColorDrawable;
@@ -164,6 +166,14 @@ public class MayMiImeService extends InputMethodService {
     private android.widget.ProgressBar handwritingProgress;
     private boolean voiceListening=false;
     private int voiceSessionId=0;
+    private ImageView voiceToolbarMic;
+    private TextView voiceRecordingDot;
+    private FrameLayout voiceMicFrame;
+    private ObjectAnimator voicePulseAnimator;
+    private long voiceRecordingStartedAt=0L;
+    private String voiceLiveTranscript="";
+    private final Handler voiceUiHandler=new Handler(Looper.getMainLooper());
+    private Runnable voiceTimerRunnable;
     private Observer<List<WorkInfo>> voiceDownloadObserver;
     private int bg=Color.rgb(22,22,24), keyBg=Color.rgb(44,44,46),
         functionBg=Color.rgb(58,58,62), ink=Color.WHITE, muted=Color.rgb(198,205,218),
@@ -1057,15 +1067,30 @@ public class MayMiImeService extends InputMethodService {
             handwritingLanguage=myanglishMode?"myanglish":(english?"en-US":"my");rebuild();});
     }
     private void addVoiceFunction(LinearLayout row){
+        FrameLayout frame=new FrameLayout(this);
+        frame.setBackground(round(functionBg,dp(9)));
         ImageView mic=new ImageView(this);
         mic.setImageResource(R.drawable.ic_gboard_mic);
         mic.setColorFilter(ink);
         mic.setScaleType(ImageView.ScaleType.CENTER_INSIDE);
         mic.setPadding(dp(4),0,dp(4),0);
-        mic.setBackground(round(functionBg,dp(9)));
-        mic.setContentDescription("အသံဖြင့် စာရိုက်ရန်");
-        row.addView(mic,mainToolbarTabParams());
-        mic.setOnClickListener(v->startVoiceTyping());
+        FrameLayout.LayoutParams iconParams=new FrameLayout.LayoutParams(-1,-1);
+        frame.addView(mic,iconParams);
+        TextView dot=new TextView(this);
+        dot.setText("●");
+        dot.setTextColor(Color.rgb(239,68,68));
+        dot.setTextSize(9);
+        dot.setVisibility(View.GONE);
+        FrameLayout.LayoutParams dotParams=new FrameLayout.LayoutParams(dp(14),dp(14),Gravity.TOP|Gravity.END);
+        dotParams.setMargins(0,dp(1),dp(2),0);
+        frame.addView(dot,dotParams);
+        frame.setContentDescription("အသံဖြင့် စာရိုက်ရန်");
+        row.addView(frame,mainToolbarTabParams());
+        voiceMicFrame=frame;
+        voiceToolbarMic=mic;
+        voiceRecordingDot=dot;
+        frame.setOnClickListener(v->startVoiceTyping());
+        updateVoiceRecordingVisuals(false);
     }
     private void addSettingsShortcut(LinearLayout row){
         ImageView settings=new ImageView(this);
@@ -2094,10 +2119,12 @@ public class MayMiImeService extends InputMethodService {
             speechRecognizer.setRecognitionListener(new RecognitionListener(){
                 @Override public void onReadyForSpeech(Bundle params){
                     if(session!=voiceSessionId)return;
-                    voiceListening=true;showVoiceStatus("စကားပြောပါ...");
+                    voiceListening=true;startVoiceVisualFeedback();showVoiceStatus("စကားပြောပါ...");
                 }
                 @Override public void onBeginningOfSpeech(){if(session==voiceSessionId)voiceListening=true;}
-                @Override public void onRmsChanged(float rmsdB){}
+                @Override public void onRmsChanged(float rmsdB){
+                    if(session==voiceSessionId)updateVoiceRms(rmsdB);
+                }
                 @Override public void onBufferReceived(byte[] buffer){}
                 @Override public void onEndOfSpeech(){
                     if(session==voiceSessionId)showVoiceStatus("ပြောထားတဲ့အသံကို စာသားပြောင်းနေပါတယ်…");
@@ -2127,16 +2154,27 @@ public class MayMiImeService extends InputMethodService {
                 }
                 @Override public void onResults(Bundle results){
                     if(session!=voiceSessionId)return;
-                    voiceListening=false;
-                    ArrayList<String> values=results==null?null:
+                    ArrayList<String> matches=results==null?null:
                             results.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION);
-                    showVoiceCandidates(values==null?new ArrayList<>():values);
+                    String finalText=matches==null||matches.isEmpty()?"":matches.get(0);
+                    voiceListening=false;
+                    stopVoiceVisualFeedback();
+                    if(!finalText.trim().isEmpty())commitVoiceTranscript(finalText);
+                    else showVoiceStatus("စာသားမတွေ့ပါ။ ထပ်ပြောကြည့်ပါ။");
                     destroySpeechRecognizer();
                 }
                 @Override public void onPartialResults(Bundle partialResults){
                     if(session!=voiceSessionId||partialResults==null)return;
-                    ArrayList<String> partial=partialResults.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION);
-                    if(partial!=null&&!partial.isEmpty())showVoiceStatus("ကြားရတာ — "+partial.get(0));
+                    ArrayList<String> matches=partialResults.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION);
+                    if(matches!=null&&!matches.isEmpty()){
+                        String partialText=matches.get(0);
+                        voiceLiveTranscript=partialText;
+                        InputConnection ic=getCurrentInputConnection();
+                        if(ic!=null){
+                            try{ic.setComposingText(partialText,1);}catch(RuntimeException ignored){}
+                        }
+                        showVoiceStatus("ကြားရသည်: "+partialText);
+                    }
                 }
                 @Override public void onEvent(int eventType,Bundle params){}
             });
@@ -2152,6 +2190,7 @@ public class MayMiImeService extends InputMethodService {
             intent.putExtra(RecognizerIntent.EXTRA_MAX_RESULTS,4);
             speechRecognizer.startListening(intent);
             voiceListening=true;
+            startVoiceVisualFeedback();
             showVoiceStatus("စကားပြောပါ...");
         }catch(Exception error){
             if(session==voiceSessionId){
@@ -2164,6 +2203,7 @@ public class MayMiImeService extends InputMethodService {
         if(session!=voiceSessionId)return;
         destroySpeechRecognizer();
         voiceListening=true;
+        startVoiceVisualFeedback();
         showVoiceStatus("စကားပြောပါ...");
         final String whisperLanguage=(english||myanglishMode)?"en":"my";
         MayMiOfflineVoice.start(this,whisperLanguage,new MayMiOfflineVoice.Listener(){
@@ -2173,7 +2213,12 @@ public class MayMiImeService extends InputMethodService {
             @Override public void onCandidates(List<String> values){
                 if(session!=voiceSessionId)return;
                 voiceListening=false;
-                showVoiceCandidates(values);
+                stopVoiceVisualFeedback();
+                String finalText=values==null||values.isEmpty()?"":values.get(0);
+                if(!finalText.trim().isEmpty())handler.post(()->{
+                    if(session==voiceSessionId)commitVoiceTranscript(finalText);
+                });
+                else showVoiceStatus("စာသားမတွေ့ပါ။ ထပ်ပြောကြည့်ပါ။");
             }
             @Override public void onError(String message){
                 if(session!=voiceSessionId)return;
@@ -2210,10 +2255,81 @@ public class MayMiImeService extends InputMethodService {
         if(candidates==null)return;
         candidates.removeAllViews();
         TextView status=new TextView(this);
-        status.setText(message);status.setTextColor(muted);status.setTextSize(12);
+        status.setText(message);status.setTextColor(voiceListening?Color.rgb(239,68,68):muted);status.setTextSize(12);
         status.setGravity(Gravity.CENTER);status.setSingleLine(true);
         status.setEllipsize(android.text.TextUtils.TruncateAt.MIDDLE);
         candidates.addView(status,new LinearLayout.LayoutParams(-1,dp(34)));
+        if(voiceListening){
+            TextView timer=new TextView(this);
+            timer.setTextColor(Color.rgb(239,68,68));timer.setTextSize(11);
+            timer.setGravity(Gravity.CENTER);
+            candidates.addView(timer,new LinearLayout.LayoutParams(-1,dp(18)));
+            if(voiceTimerRunnable!=null)voiceUiHandler.removeCallbacks(voiceTimerRunnable);
+            voiceTimerRunnable=()->{
+                if(!voiceListening||timer.getParent()==null)return;
+                long seconds=Math.max(0,(android.os.SystemClock.elapsedRealtime()-voiceRecordingStartedAt)/1000L);
+                timer.setText(String.format(java.util.Locale.ROOT,"%02d:%02d",seconds/60,seconds%60));
+                voiceUiHandler.postDelayed(voiceTimerRunnable,250);
+            };
+            voiceTimerRunnable.run();
+        }
+    }
+    private void commitVoiceTranscript(String text){
+        if(text==null||text.trim().isEmpty())return;
+        String committed=text.trim();
+        if(!english&&!myanglishMode){
+            committed=MyanmarSpellChecker.normalizeAndValidate(committed);
+            if(committed.isEmpty())return;
+        }
+        InputConnection ic=getCurrentInputConnection();
+        if(ic!=null){
+            try{
+                ic.commitText(committed+" ",1);
+                typedBuffer+=committed;
+                typedBuffer=MyanmarTextBuffer.keepLastCodePoints(typedBuffer,40);
+            }catch(RuntimeException ignored){}
+        }
+        voiceLiveTranscript="";
+        showVoiceStatus("ထည့်ပြီးပါပြီ။ ဆက်ပြောနိုင်ပါတယ်။");
+        refreshCandidates();
+    }
+    private void startVoiceVisualFeedback(){
+        voiceRecordingStartedAt=android.os.SystemClock.elapsedRealtime();
+        voiceLiveTranscript="";
+        updateVoiceRecordingVisuals(true);
+        if(voiceMicFrame!=null){
+            voicePulseAnimator=ObjectAnimator.ofFloat(voiceMicFrame,"scaleX",1f,1.45f);
+            voicePulseAnimator.setDuration(850);
+            voicePulseAnimator.setRepeatCount(ValueAnimator.INFINITE);
+            voicePulseAnimator.setRepeatMode(ValueAnimator.REVERSE);
+            voicePulseAnimator.start();
+        }
+    }
+    private void updateVoiceRms(float rmsdB){
+        if(!voiceListening||voiceMicFrame==null)return;
+        float strength=Math.max(0f,Math.min(1f,(rmsdB+55f)/55f));
+        float scale=1f+(0.12f*strength);
+        voiceMicFrame.setScaleY(scale);
+        voiceMicFrame.setAlpha(0.72f+(0.28f*strength));
+    }
+    private void updateVoiceRecordingVisuals(boolean recording){
+        if(voiceToolbarMic==null||voiceMicFrame==null)return;
+        if(recording){
+            voiceToolbarMic.setColorFilter(Color.rgb(239,68,68));
+            voiceMicFrame.setBackground(round(0x33EF4444,dp(9)));
+            if(voiceRecordingDot!=null)voiceRecordingDot.setVisibility(View.VISIBLE);
+        }else{
+            voiceToolbarMic.setColorFilter(ink);
+            voiceMicFrame.setBackground(round(functionBg,dp(9)));
+            if(voiceRecordingDot!=null)voiceRecordingDot.setVisibility(View.GONE);
+            voiceMicFrame.setScaleX(1f);voiceMicFrame.setScaleY(1f);voiceMicFrame.setAlpha(1f);
+        }
+    }
+    private void stopVoiceVisualFeedback(){
+        voiceUiHandler.removeCallbacksAndMessages(null);
+        voiceTimerRunnable=null;
+        if(voicePulseAnimator!=null){voicePulseAnimator.cancel();voicePulseAnimator=null;}
+        updateVoiceRecordingVisuals(false);
     }
     private void showVoiceCandidates(List<String> values){
         if(candidates==null)return;
@@ -2252,6 +2368,7 @@ public class MayMiImeService extends InputMethodService {
     }
     private void stopVoiceTyping(){
         voiceListening=false;
+        stopVoiceVisualFeedback();
         voiceSessionId++;
         destroySpeechRecognizer();
         MayMiOfflineVoice.stop();
