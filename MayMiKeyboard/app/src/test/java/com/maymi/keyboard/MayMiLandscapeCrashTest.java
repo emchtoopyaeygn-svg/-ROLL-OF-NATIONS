@@ -155,22 +155,6 @@ public class MayMiLandscapeCrashTest {
         return count;
     }
 
-    private static boolean hasMeasuredTextLabel(View view) {
-        if (view instanceof TextView) {
-            TextView label = (TextView) view;
-            return label.getVisibility() == View.VISIBLE
-                    && label.getMeasuredWidth() > 0
-                    && label.getMeasuredHeight() > 0
-                    && label.getTextSize() > 0;
-        }
-        if (view instanceof ViewGroup) {
-            ViewGroup group = (ViewGroup) view;
-            for (int i = 0; i < group.getChildCount(); i++) {
-                if (hasMeasuredTextLabel(group.getChildAt(i))) return true;
-            }
-        }
-        return false;
-    }
 
     private static void setBoolean(Object target, String name, boolean value) throws Exception {
         java.lang.reflect.Field field = target.getClass().getDeclaredField(name);
