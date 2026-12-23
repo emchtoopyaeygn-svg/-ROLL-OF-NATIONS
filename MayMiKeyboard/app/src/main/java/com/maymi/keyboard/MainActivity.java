@@ -53,6 +53,7 @@ public class MainActivity extends Activity {
 
     private void renderSettingsScreen() {
         SharedPreferences prefs=getSharedPreferences(PREFS,MODE_PRIVATE);
+        liquidSettingsTheme=prefs.getBoolean("isPremiumUnlocked",false)&&"liquid_glass".equals(prefs.getString("keyboard_theme","dark"));
         LinearLayout root=new LinearLayout(this);
         root.setOrientation(LinearLayout.VERTICAL);
         root.setPadding(dp(18),dp(24),dp(18),dp(30));
@@ -171,8 +172,6 @@ public class MainActivity extends Activity {
         note.setPadding(0,dp(18),0,0);root.addView(note);
         setContentView(settingsScroll);
         if(getIntent().getBooleanExtra("setup_voice",false))root.post(this::showVoiceSetupDialog);
-    }
-
     }
 
     private void addLanguageSelector(LinearLayout root, SharedPreferences prefs) {
