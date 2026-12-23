@@ -20,7 +20,7 @@ final class MyanmarComposingBuffer {
                 buffer.append(unit);
                 // If a base is already in this syllable, E is already in logical
                 // position. It is pending only at the start of a syllable.
-                pendingThawetho = previous < 0 || isSyllableFinal(previous);
+                pendingThawetho = previous < 0 || previous == 0x1031 || isSyllableFinal(previous);
             } else if (cp <= Character.MAX_VALUE && isMyanmarBaseChar((char) cp)
                     && pendingThawetho) {
                 if (buffer.length() > 0 && buffer.charAt(buffer.length() - 1) == '\u1031') {

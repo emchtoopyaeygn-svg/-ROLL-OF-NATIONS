@@ -29,6 +29,22 @@ public class MyanmarComposingBufferTest {
         assertEquals("မေတ", composing.toString());
     }
 
+    @Test public void consecutiveThawethoSyllablesStayInLogicalOrder() {
+        StringBuilder composing = new StringBuilder();
+        boolean pending = false;
+        pending = MyanmarComposingBuffer.append(composing, "\u1031", pending);
+        pending = MyanmarComposingBuffer.append(composing, "ရ", pending);
+        assertEquals("ရေ", composing.toString());
+        pending = MyanmarComposingBuffer.append(composing, "\u1031", pending);
+        assertTrue(pending);
+        pending = MyanmarComposingBuffer.append(composing, "ရ", pending);
+        assertFalse(pending);
+        pending = MyanmarComposingBuffer.append(composing, "\u102C", pending);
+        pending = MyanmarComposingBuffer.append(composing, "လ", pending);
+        pending = MyanmarComposingBuffer.append(composing, "\u102C\u1038", pending);
+        assertEquals("ရေရောလား", composing.toString());
+    }
+
     @Test public void composingBufferDoesNotDuplicateCharacters() {
         StringBuilder composing = new StringBuilder();
         boolean pending = false;
