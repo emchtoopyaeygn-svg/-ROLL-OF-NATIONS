@@ -81,7 +81,7 @@ object MayMiOfflineVoice {
                     var lastPartialAt=0
                     var speechStarted=false
                     var silenceMs=0L
-                    while(!stopFlag.get() && total<RATE*2*20) {
+                    while(!stopFlag.get() && total<RATE*2*10) {
                         val n=rec.read(buffer,0,buffer.size)
                         if(n>0){
                             out.write(buffer,0,n)
