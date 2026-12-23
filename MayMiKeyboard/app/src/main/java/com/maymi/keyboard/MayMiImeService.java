@@ -268,6 +268,7 @@ public class MayMiImeService extends InputMethodService {
         }
         if(panel!=null)panel.setBackground(liquidGlassTheme?liquidPanelBackground():new ColorDrawable(bg));
         if(keyboardRoot!=null)keyboardRoot.setBackground(liquidGlassTheme?liquidPanelBackground():new ColorDrawable(bg));
+        if(previewPopup!=null){try{previewPopup.dismiss();}catch(Exception ignored){}previewPopup=null;initializePreviewPopup();}
     }
 
     private LanguageMode currentLanguageMode(){
@@ -318,7 +319,7 @@ public class MayMiImeService extends InputMethodService {
     @Override public View onCreateInputView(){
         loadPaliDictionaryAsync();
         panel=new LinearLayout(this); panel.setOrientation(LinearLayout.VERTICAL);
-        panel.setPadding(dp(4),keyDp(4),dp(4),keyDp(5)); panel.setBackgroundColor(bg);
+        panel.setPadding(dp(4),keyDp(4),dp(4),keyDp(5)); panel.setBackground(liquidGlassTheme?liquidPanelBackground():new ColorDrawable(bg));
         rebuild();
         initializePreviewPopup();
         keyboardRoot=new FrameLayout(this);
@@ -1135,6 +1136,7 @@ public class MayMiImeService extends InputMethodService {
         TextView v=new TextView(this); v.setText(label); v.setTextSize(size); v.setTextColor(ink);
         v.setGravity(Gravity.CENTER); v.setSingleLine(true); v.setMaxLines(1);
         v.setEllipsize(null); v.setTypeface(Typeface.DEFAULT);
+        if(liquidGlassTheme)v.setShadowLayer(dp(1),0,dp(1),0x668ABFFF);
         v.setPadding(dp(2),0,dp(2),0);
         androidx.core.widget.TextViewCompat.setAutoSizeTextTypeUniformWithConfiguration(
                 v,11,18,1,android.util.TypedValue.COMPLEX_UNIT_SP);
