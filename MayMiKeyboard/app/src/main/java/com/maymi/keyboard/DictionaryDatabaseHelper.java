@@ -20,8 +20,18 @@ public final class DictionaryDatabaseHelper extends SQLiteOpenHelper {
     private static final String DB_NAME = "maymi_assets.db";
     private static final int DB_VERSION = 3;
     private final Context appContext;
+    private static volatile DictionaryDatabaseHelper instance;
 
-    public DictionaryDatabaseHelper(Context context) {
+    public static DictionaryDatabaseHelper getInstance(Context context) {
+        if (instance == null) {
+            synchronized (DictionaryDatabaseHelper.class) {
+                if (instance == null) instance = new DictionaryDatabaseHelper(context.getApplicationContext());
+            }
+        }
+        return instance;
+    }
+
+    private DictionaryDatabaseHelper(Context context) {
         super(context.getApplicationContext(), DB_NAME, null, DB_VERSION);
         appContext = context.getApplicationContext();
         setWriteAheadLoggingEnabled(true);
