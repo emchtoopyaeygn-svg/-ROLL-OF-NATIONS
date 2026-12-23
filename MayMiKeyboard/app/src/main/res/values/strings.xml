@@ -32,7 +32,4 @@
     <string name="status_not_enabled">Not enabled</string>
     <string name="status_selected">Selected</string>
     <string name="status_not_selected">Not selected</string>
-    <string name="overlay_permission_prompt">Step 1 — Enable permission to display over other apps.</string>
-    <string name="accessibility_permission_prompt">Step 2 — Enable HBoard Screen Text Reader.</string>
-    <string name="bubble_start_failed">The bubble could not start. Please check permissions.</string>
 </resources>
