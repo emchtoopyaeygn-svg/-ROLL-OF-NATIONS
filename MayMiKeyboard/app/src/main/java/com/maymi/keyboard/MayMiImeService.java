@@ -41,6 +41,8 @@ import androidx.emoji2.bundled.BundledEmojiCompatConfig;
 import androidx.emoji2.widget.EmojiTextView;
 import androidx.recyclerview.widget.RecyclerView;
 import androidx.recyclerview.widget.GridLayoutManager;
+import androidx.core.view.ViewCompat;
+import androidx.core.view.WindowInsetsCompat;
 import android.util.LruCache;
 import android.view.ViewGroup;
 import java.util.ArrayList;
@@ -362,7 +364,7 @@ public class MayMiImeService extends InputMethodService {
     }
     private View onCreateInputViewInternal(){
         panel=new LinearLayout(this); panel.setOrientation(LinearLayout.VERTICAL);
-        panel.setPadding(dp(4),keyDp(4),dp(4),keyDp(5)); panel.setBackground(liquidGlassTheme?liquidPanelBackground():new ColorDrawable(bg));
+        panel.setPadding(dp(4),0,dp(4),0); panel.setBackground(liquidGlassTheme?liquidPanelBackground():new ColorDrawable(bg));
         rebuild();
         initializePreviewPopup();
         keyboardRoot=new FrameLayout(this);
@@ -373,6 +375,12 @@ public class MayMiImeService extends InputMethodService {
         FrameLayout.LayoutParams contentParams=new FrameLayout.LayoutParams(
                 contentWidth,FrameLayout.LayoutParams.WRAP_CONTENT,Gravity.CENTER);
         keyboardRoot.addView(panel,contentParams);
+        ViewCompat.setOnApplyWindowInsetsListener(keyboardRoot,(view,insets)->{
+            int navigationBottom=insets.getInsets(WindowInsetsCompat.Type.navigationBars()).bottom;
+            view.setPadding(0,0,0,Math.max(dp(14),navigationBottom));
+            return insets;
+        });
+        ViewCompat.requestApplyInsets(keyboardRoot);
         return keyboardRoot;
     }
     @Override public void onStartInputView(android.view.inputmethod.EditorInfo info,boolean restarting){
@@ -489,14 +497,14 @@ public class MayMiImeService extends InputMethodService {
         addPaliFunction(top);
         addHandwritingFunction(top);
         addSettingsShortcut(top);
-        panel.addView(top,new LinearLayout.LayoutParams(-1,dp(44)));
+        panel.addView(top,new LinearLayout.LayoutParams(-1,dp(42)));
 
         candidates=new LinearLayout(this);
         candidates.setGravity(Gravity.CENTER_VERTICAL);
         candidates.setPadding(0,dp(3),0,dp(3));
         candidates.setClipToPadding(false);
         candidates.setClipChildren(false);
-        panel.addView(candidates,new LinearLayout.LayoutParams(-1,keyDp(41)));
+        panel.addView(candidates,new LinearLayout.LayoutParams(-1,dp(42)));
         refreshCandidates();
 
         if(symbols){
@@ -536,7 +544,7 @@ public class MayMiImeService extends InputMethodService {
             addBottom(bottom,".",1.0f,()->finishWith("."));
         }
         addBottomIcon(bottom,R.drawable.ic_keyboard_enter,"Enter",1.5f,this::enterAction);
-        panel.addView(bottom,new LinearLayout.LayoutParams(-1,keyDp(43)));
+        panel.addView(bottom,new LinearLayout.LayoutParams(-1,dp(48)));
     }
     private void showEmojiPicker(){
         
@@ -797,8 +805,8 @@ public class MayMiImeService extends InputMethodService {
             boolean upper=shift||englishCapsLock;
             String display=upper?value.toUpperCase(java.util.Locale.ROOT):value.toLowerCase(java.util.Locale.ROOT);
             TextView v=key(display,false,17);
-            LinearLayout.LayoutParams p=new LinearLayout.LayoutParams(0,keyDp(45),1f);
-            p.setMargins(dp(1),keyDp(2),dp(1),keyDp(2));row.addView(v,p);
+            LinearLayout.LayoutParams p=new LinearLayout.LayoutParams(0,dp(52),1f);
+            p.setMargins(dp(1.5f),dp(2),dp(1.5f),dp(2));row.addView(v,p);
             bindCharacterKey(v,()->{
                 String out=(shift||englishCapsLock)?value.toUpperCase(java.util.Locale.ROOT):value.toLowerCase(java.util.Locale.ROOT);
                 typeText(out);
@@ -807,14 +815,14 @@ public class MayMiImeService extends InputMethodService {
             v.setOnLongClickListener(w->{showAlternates(v,value);return true;});
         }
         addActionIconKey(row,R.drawable.ic_keyboard_backspace,"Backspace",1.5f,this::backspace);
-        panel.addView(row,new LinearLayout.LayoutParams(-1,keyDp(49)));
+        panel.addView(row,new LinearLayout.LayoutParams(-1,dp(56)));
     }
     private void addEnglishShiftKey(LinearLayout row){
         ImageView v=new ImageView(this);v.setImageResource(R.drawable.ic_keyboard_shift);
         v.setColorFilter(englishCapsLock?accent:ink);v.setScaleType(ImageView.ScaleType.CENTER_INSIDE);
         v.setBackground(createKeyBackground(true));v.setContentDescription("Shift / Caps Lock");
-        LinearLayout.LayoutParams p=new LinearLayout.LayoutParams(0,keyDp(45),1.5f);
-        p.setMargins(dp(1),keyDp(2),dp(1),keyDp(2));row.addView(v,p);
+        LinearLayout.LayoutParams p=new LinearLayout.LayoutParams(0,dp(52),1.5f);
+        p.setMargins(dp(1.5f),dp(2),dp(1.5f),dp(2));row.addView(v,p);
         bindActionKey(v,()->{
             long now=android.os.SystemClock.uptimeMillis();
             if(englishCapsLock){englishCapsLock=false;shift=false;}
