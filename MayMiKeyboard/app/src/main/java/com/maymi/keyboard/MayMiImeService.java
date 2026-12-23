@@ -1356,9 +1356,10 @@ public class MayMiImeService extends InputMethodService {
         LinearLayout actions=new LinearLayout(this);
         actions.setGravity(Gravity.CENTER);
         addBottom(actions,"ရှင်းရန်",1f,this::clearHandwritingInput);
-        addBottom(actions,"Space",1f,()->finishHandwritingAndTypeSpace());
-        addBottom(actions,"⌫",1f,this::backspaceHandwriting);
-        addBottom(actions,"↵",1f,()->{finishHandwritingInput();enterAction();});
+        addBottom(actions,"↶",0.8f,this::undoHandwritingStroke);
+        addBottom(actions,"Space",1.2f,()->finishHandwritingAndTypeSpace());
+        addBottom(actions,"⌫",0.8f,this::backspaceHandwriting);
+        addBottom(actions,"↵",0.8f,()->{finishHandwritingInput();enterAction();});
         panel.addView(actions,new LinearLayout.LayoutParams(-1,dp(43)));
         ensureHandwritingRecognizer();
     }
@@ -1571,6 +1572,28 @@ public class MayMiImeService extends InputMethodService {
         if(handwritingCandidateRow!=null)handwritingCandidateRow.removeAllViews();
         setHandwritingStatus("စာရေးရန် အသင့်ဖြစ်ပါပြီ။");
     }
+    private void undoHandwritingStroke(){
+        if(handwritingCanvas==null)return;
+        cancelHandwritingAutoCommit();
+        handwritingRequestGate.invalidate();
+        handwritingRecognitionPending=false;
+        handwritingHasCurrentResult=false;
+        handwritingCanvas.undo();
+        if(handwritingCanvas.getStrokeCount()>0){
+            setHandwritingStatus("နောက်ဆုံးမျဉ်းကြောင်းကို ပြန်ဖျက်ပြီးပါပြီ။ ပြန်ဖတ်နေပါတယ်…");
+            recognizeHandwriting();
+            scheduleHandwritingAutoCommit();
+        }else{
+            InputConnection ic=getCurrentInputConnection();
+            if(ic!=null&&!handwritingComposingText.isEmpty()){
+                ic.setComposingText("",1);
+                ic.finishComposingText();
+            }
+            handwritingComposingText="";
+            if(handwritingCandidateRow!=null)handwritingCandidateRow.removeAllViews();
+            setHandwritingStatus("နောက်ဆုံးမျဉ်းကြောင်းကို ဖျက်ပြီးပါပြီ။");
+        }
+    }
     private void finishHandwritingAndTypeSpace(){
         finishHandwritingInput();
         typeText(" ");
@@ -1681,7 +1704,20 @@ public class MayMiImeService extends InputMethodService {
             return;
         }
         try{
-            speechRecognizer=SpeechRecognizer.createSpeechRecognizer(this);
+            // On Android 12+, explicitly bind to the on-device recognizer.
+            // A generic recognizer plus EXTRA_PREFER_OFFLINE is only a hint and
+            // some providers may ignore it.
+            if(android.os.Build.VERSION.SDK_INT>=android.os.Build.VERSION_CODES.S){
+                if(!SpeechRecognizer.isOnDeviceRecognitionAvailable(this)){
+                    startOfflineVoiceTyping(session);
+                    return;
+                }
+                speechRecognizer=SpeechRecognizer.createOnDeviceSpeechRecognizer(this);
+            }else{
+                // API 24-30 has no public on-device factory; request offline mode
+                // and fall back to the bundled local Whisper model on provider errors.
+                speechRecognizer=SpeechRecognizer.createSpeechRecognizer(this);
+            }
             speechRecognizer.setRecognitionListener(new RecognitionListener(){
                 @Override public void onReadyForSpeech(Bundle params){
                     if(session!=voiceSessionId)return;
@@ -1698,7 +1734,11 @@ public class MayMiImeService extends InputMethodService {
                     voiceListening=false;
                     destroySpeechRecognizer();
                     if(error==SpeechRecognizer.ERROR_CLIENT || error==SpeechRecognizer.ERROR_SERVER
-                            || error==SpeechRecognizer.ERROR_SERVER_DISCONNECTED){
+                            || error==SpeechRecognizer.ERROR_SERVER_DISCONNECTED
+                            || error==SpeechRecognizer.ERROR_LANGUAGE_NOT_SUPPORTED
+                            || error==SpeechRecognizer.ERROR_LANGUAGE_UNAVAILABLE
+                            || error==SpeechRecognizer.ERROR_NETWORK
+                            || error==SpeechRecognizer.ERROR_NETWORK_TIMEOUT){
                         startOfflineVoiceTyping(session);
                         return;
                     }
