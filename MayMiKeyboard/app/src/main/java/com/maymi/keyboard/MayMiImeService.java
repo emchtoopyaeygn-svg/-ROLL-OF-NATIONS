@@ -620,7 +620,7 @@ public class MayMiImeService extends InputMethodService {
         // A fixed, compact keyboard-sized surface prevents the IME from expanding full-screen.
         if(keyboardRoot!=null){
             FrameLayout.LayoutParams fixed=(FrameLayout.LayoutParams)panel.getLayoutParams();
-            if(fixed!=null){fixed.height=dp(352);fixed.width=dp(Math.min(
+            if(fixed!=null){fixed.height=dp(356);fixed.width=dp(Math.min(
                     getResources().getConfiguration().screenWidthDp>0
                             ?getResources().getConfiguration().screenWidthDp:520,520));
                 fixed.gravity=Gravity.CENTER;panel.setLayoutParams(fixed);}
@@ -647,13 +647,13 @@ public class MayMiImeService extends InputMethodService {
         language.setTextColor(ink);language.setTextSize(13);language.setGravity(Gravity.CENTER);
         language.setSingleLine(true);language.setBackground(createKeyBackground(true));
         language.setContentDescription("Return to keyboard");
-        bottom.addView(language,new LinearLayout.LayoutParams(dp(42),dp(44)));
+        bottom.addView(language,new LinearLayout.LayoutParams(dp(42),dp(48)));
         bindActionKey(language,this::closeEmojiPicker);
 
         LinearLayout icons=new LinearLayout(this);
         icons.setGravity(Gravity.CENTER);
         icons.setOrientation(LinearLayout.HORIZONTAL);
-        LinearLayout.LayoutParams iconsParams=new LinearLayout.LayoutParams(0,dp(44),1f);
+        LinearLayout.LayoutParams iconsParams=new LinearLayout.LayoutParams(0,dp(48),1f);
         iconsParams.setMargins(dp(2),0,dp(2),0);
         bottom.addView(icons,iconsParams);
         for(int i=0;i<EmojiPickerData.CATEGORY_ICONS.length;i++){
@@ -666,7 +666,7 @@ public class MayMiImeService extends InputMethodService {
             tab.setBackground(i==selectedEmojiCategory
                     ?round(liquidGlassTheme?functionBg:(darkThemeActive()?Color.rgb(65,69,91):Color.rgb(185,191,213)),dp(18))
                     :(liquidGlassTheme?round(functionBg,dp(18)):borderlessSelectableBackground()));
-            LinearLayout.LayoutParams tabParams=new LinearLayout.LayoutParams(0,dp(36),1f);
+            LinearLayout.LayoutParams tabParams=new LinearLayout.LayoutParams(0,dp(42),1f);
             tabParams.setMargins(dp(1),0,dp(1),0);
             icons.addView(tab,tabParams);
             bindActionKey(tab,()->{
