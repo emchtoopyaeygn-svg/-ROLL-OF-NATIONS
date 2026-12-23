@@ -188,6 +188,7 @@ public class MayMiImeService extends InputMethodService {
     private boolean hasActiveVoiceComposing=false;
     private long voiceRecognitionStartedAt=0L;
     private long lastDirectMyanmarCommitAt=0L;
+    private boolean browserOrAutocompleteField=false;
     private Observer<List<WorkInfo>> voiceDownloadObserver;
     private int bg=Color.rgb(22,22,24), keyBg=Color.rgb(44,44,46),
         functionBg=Color.rgb(58,58,62), ink=Color.WHITE, muted=Color.rgb(198,205,218),
@@ -427,6 +428,7 @@ public class MayMiImeService extends InputMethodService {
         lastAutoCorrectOriginal="";lastAutoCorrectCorrected="";lastAutoCorrectTerminator="";
         lastTextKeyProcessAt=0;
         privateInputField=isPasswordInput(info);
+        browserOrAutocompleteField=isBrowserOrAutocompleteField(info);
         shift=english&&!myanglishMode&&!privateInputField&&isEnglishSentenceStart();
         englishCapsLock=false;lastEnglishShiftTap=0;
         lastSpaceTapTime=0;
@@ -439,13 +441,26 @@ public class MayMiImeService extends InputMethodService {
         super.onUpdateSelection(oldSelStart,oldSelEnd,newSelStart,newSelEnd,candidatesStart,candidatesEnd);
         long now=android.os.SystemClock.uptimeMillis();
         boolean moved=oldSelStart!=newSelStart||oldSelEnd!=newSelEnd;
-        boolean directCommitCallback=android.os.SystemClock.uptimeMillis()-lastDirectMyanmarCommitAt<450L;
+        long directCommitGrace=browserOrAutocompleteField?700L:450L;
+        boolean directCommitCallback=android.os.SystemClock.uptimeMillis()-lastDirectMyanmarCommitAt<directCommitGrace;
         boolean manualCursorMove=moved&&Math.abs(newSelStart-oldSelStart)>1&&!directCommitCallback;
         if(manualCursorMove){
             typedBuffer="";activeWordBuffer.setLength(0);activeSyllableBuilder.setLength(0);hasPendingThawetho=false;myanglishPhraseBuffer="";
             latestQueryId.incrementAndGet();dictionaryRequestSequence.incrementAndGet();
             refreshCandidates();
         }
+    }
+    private boolean isBrowserOrAutocompleteField(android.view.inputmethod.EditorInfo info){
+        if(info==null)return false;
+        int variation=info.inputType&android.text.InputType.TYPE_MASK_VARIATION;
+        boolean webVariation=variation==android.text.InputType.TYPE_TEXT_VARIATION_URI
+                ||variation==android.text.InputType.TYPE_TEXT_VARIATION_WEB_EDIT_TEXT;
+        boolean autocomplete=(info.inputType&android.text.InputType.TYPE_TEXT_FLAG_AUTO_COMPLETE)!=0;
+        String packageName=info.packageName==null?"":info.packageName.toLowerCase(java.util.Locale.ROOT);
+        boolean browserPackage=packageName.contains("chrome")||packageName.contains("browser")
+                ||packageName.contains("webview")||packageName.contains("firefox")
+                ||packageName.contains("edge");
+        return webVariation||autocomplete||browserPackage;
     }
     private boolean isPasswordInput(android.view.inputmethod.EditorInfo info){
         if(info==null)return false;
