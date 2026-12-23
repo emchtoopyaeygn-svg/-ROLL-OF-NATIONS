@@ -2630,9 +2630,10 @@ public class MayMiImeService extends InputMethodService {
     private void appendMyanmarComposingText(String value,InputConnection ic){
         if(value==null||value.isEmpty())return;
         int cp=value.codePointAt(0);
+        boolean startsPreposedE=cp==0x1031&&activeSyllableBuilder.length()>0;
         boolean newBase=isMyanmarBaseKey(value)&&activeSyllableBuilder.length()>0
                 &&!hasPendingThawetho&&!activeSyllableEndsWithStackMarker();
-        if(newBase){
+        if(startsPreposedE||newBase){
             // The previous syllable is already committed. Never keep it in the
             // replacement window for the next syllable.
             activeSyllableBuilder.setLength(0);
