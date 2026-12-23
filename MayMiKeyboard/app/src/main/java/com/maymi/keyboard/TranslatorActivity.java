@@ -19,6 +19,7 @@ import android.widget.LinearLayout;
 import android.widget.ScrollView;
 import android.widget.TextView;
 import android.widget.Toast;
+import android.widget.Switch;
 
 import com.google.mlkit.vision.common.InputImage;
 import com.google.mlkit.vision.text.TextRecognition;
@@ -152,6 +153,63 @@ public class TranslatorActivity extends Activity {
         LinearLayout.LayoutParams actionsParams = matchWrap();
         actionsParams.topMargin = dp(10);
         root.addView(actions,actionsParams);
+
+        TextView gameTranslatorTitle=new TextView(this);
+        gameTranslatorTitle.setText("Floating Game Translator  •  MLBB");
+        gameTranslatorTitle.setTextColor(Color.rgb(171,181,255));
+        gameTranslatorTitle.setTextSize(15);
+        gameTranslatorTitle.setTypeface(null,Typeface.BOLD);
+        LinearLayout.LayoutParams gameTitleParams=matchWrap();gameTitleParams.topMargin=dp(18);
+        root.addView(gameTranslatorTitle,gameTitleParams);
+
+        TextView gameTranslatorNote=new TextView(this);
+        gameTranslatorNote.setText("ဂိမ်းမျက်နှာပြင်ပေါ်က Bubble ကို တစ်ချက်နှိပ်မှသာ Screenshot ဖတ်ပြီး English Chat ကို မြန်မာလို ပြန်ပေးပါမယ်။");
+        gameTranslatorNote.setTextColor(Color.rgb(190,198,214));
+        gameTranslatorNote.setTextSize(12);
+        gameTranslatorNote.setPadding(0,dp(5),0,dp(6));
+        root.addView(gameTranslatorNote,matchWrap());
+
+        LinearLayout gameToggleRow=new LinearLayout(this);
+        gameToggleRow.setGravity(Gravity.CENTER_VERTICAL);
+        TextView gameToggleLabel=new TextView(this);
+        gameToggleLabel.setText("Floating Game Translator ဖွင့်ရန်");
+        gameToggleLabel.setTextColor(Color.WHITE);
+        gameToggleLabel.setTextSize(14);
+        gameToggleRow.addView(gameToggleLabel,new LinearLayout.LayoutParams(0,dp(52),1));
+        Switch gameToggle=new Switch(this);
+        gameToggle.setChecked(GameTranslatorSetup.isEnabled(this));
+        gameToggle.setOnCheckedChangeListener((button,checked)->{
+            GameTranslatorSetup.setEnabled(this,checked);
+            if(!checked)return;
+            if(!GameTranslatorSetup.hasOverlayPermission(this)){
+                Toast.makeText(this,"အဆင့် ၁ — Floating Overlay ခွင့်ပြုချက်ကို ဖွင့်ပါ။",Toast.LENGTH_LONG).show();
+                GameTranslatorSetup.requestOverlayPermission(this);
+            }else if(!GameTranslatorSetup.isAccessibilityEnabled(this)){
+                Toast.makeText(this,"အဆင့် ၂ — MayMi Screen Text Reader ကို ဖွင့်ပါ။",Toast.LENGTH_LONG).show();
+                GameTranslatorSetup.openAccessibilitySettings(this);
+            }else if(!ScreenTextAccessibilityService.startGameOverlay()){
+                Toast.makeText(this,"Bubble မစတင်နိုင်သေးပါ။ ခွင့်ပြုချက်များကို ပြန်စစ်ပါ။",Toast.LENGTH_LONG).show();
+            }
+        });
+        gameToggleRow.addView(gameToggle);
+        LinearLayout.LayoutParams gameToggleParams=matchWrap();gameToggleParams.topMargin=dp(3);
+        root.addView(gameToggleRow,gameToggleParams);
+
+        Button overlayStep=button("၁။ Overlay ခွင့်ပြုချက် ဖွင့်ရန်");
+        overlayStep.setOnClickListener(v->GameTranslatorSetup.requestOverlayPermission(this));
+        LinearLayout.LayoutParams overlayStepParams=matchWrap();overlayStepParams.topMargin=dp(4);
+        root.addView(overlayStep,overlayStepParams);
+        Button accessibilityStep=button("၂။ Accessibility Settings ဖွင့်ရန်");
+        accessibilityStep.setOnClickListener(v->GameTranslatorSetup.openAccessibilitySettings(this));
+        LinearLayout.LayoutParams accessibilityStepParams=matchWrap();accessibilityStepParams.topMargin=dp(4);
+        root.addView(accessibilityStep,accessibilityStepParams);
+
+        TextView restrictedTip=new TextView(this);
+        restrictedTip.setText("APK ကို ကိုယ်တိုင်ထည့်သွင်းထားလို့ Accessibility ခလုတ် မီးခိုးရောင်ဖြစ်နေရင် App Info ထဲက “Allow restricted settings” ကို အရင်နှိပ်ပြီး Accessibility Settings ကို ပြန်ဝင်ပါ။");
+        restrictedTip.setTextColor(Color.rgb(155,162,178));
+        restrictedTip.setTextSize(12);
+        restrictedTip.setPadding(0,dp(6),0,dp(4));
+        root.addView(restrictedTip,matchWrap());
 
         TextView offlineInfo = new TextView(this);
         offlineInfo.setText("Offline: SQLite Dictionary + Phrasebook (<10MB)  •  Online: Google Translate REST + Local Cache");
