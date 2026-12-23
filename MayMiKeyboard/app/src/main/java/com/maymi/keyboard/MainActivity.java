@@ -205,7 +205,6 @@ public class MainActivity extends Activity {
     }
 
     private void buildPremiumCard(SharedPreferences prefs){
-    private void buildPremiumCard(SharedPreferences prefs){
         TextView heading=label(ui(R.string.premium_title),18,Color.WHITE,true);premiumCard.addView(heading);
         TextView sub=label(ui(R.string.premium_subtitle),12,Color.rgb(171,181,255),false);
         sub.setPadding(0,dp(3),0,dp(12));premiumCard.addView(sub);
