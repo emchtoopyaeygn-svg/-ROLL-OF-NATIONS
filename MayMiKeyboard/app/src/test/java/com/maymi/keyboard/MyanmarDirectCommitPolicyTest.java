@@ -1,0 +1,41 @@
+package com.maymi.keyboard;
+
+import org.junit.Test;
+import static org.junit.Assert.*;
+
+public class MyanmarDirectCommitPolicyTest {
+    private String simulateDirectCommit(String input) {
+        StringBuilder editor = new StringBuilder();
+        StringBuilder active = new StringBuilder();
+        boolean pendingE = false;
+        for (int i = 0; i < input.length();) {
+            int cp = input.codePointAt(i);
+            String unit = new String(Character.toChars(cp));
+            if (MyanmarDirectCommitPolicy.startsNewSyllable(active, unit, pendingE)) {
+                active.setLength(0);
+                pendingE = false;
+            }
+            int previousLength = active.length();
+            pendingE = MyanmarComposingBuffer.append(active, unit, pendingE);
+            if (previousLength > 0) editor.setLength(editor.length() - previousLength);
+            editor.append(active);
+            i += Character.charCount(cp);
+        }
+        return editor.toString();
+    }
+
+    @Test public void directCommitPreservesLongMyanmarSentence() {
+        String value = "မင်းနဲ့ စာရိုက်ရင်းပျက်တာ";
+        assertEquals(value, simulateDirectCommit(value));
+    }
+    @Test public void directCommitPreservesPreposedAndVowelOrdering() {
+        assertEquals("ပြောင်းလဲ", simulateDirectCommit("ပြောင်းလဲ"));
+        assertEquals("သုံး", simulateDirectCommit("သုံး"));
+    }
+    @Test public void directCommitPreservesKinziAndStacking() {
+        assertEquals("သင်္ကေတ", simulateDirectCommit("သင်္ကေတ"));
+    }
+    @Test public void directCommitPreservesPreviouslyReportedSyllableSequence() {
+        assertEquals("ခုနကဆို", simulateDirectCommit("ခုနကဆို"));
+    }
+}
