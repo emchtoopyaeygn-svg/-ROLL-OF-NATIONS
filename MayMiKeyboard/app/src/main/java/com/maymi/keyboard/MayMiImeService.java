@@ -1614,6 +1614,7 @@ public class MayMiImeService extends InputMethodService {
         addPaliPunctuationBottom(bottom,"၊",1.0f);
         addPaliBottomView(bottom,key("။",true,15),1.0f);
         bindActionKey(bottom.getChildAt(bottom.getChildCount()-1),()->finishWith("။"));
+        addPaliBottomIcon(bottom,R.drawable.ic_keyboard_backspace,"Backspace",1.4f,this::backspace);
         addPaliBottomIcon(bottom,R.drawable.ic_return_24,"Enter",1.5f,this::enterAction);
         panel.addView(bottom,new LinearLayout.LayoutParams(-1,dp(48)));
     }
