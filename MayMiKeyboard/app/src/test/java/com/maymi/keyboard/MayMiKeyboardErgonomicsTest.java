@@ -19,7 +19,7 @@ import org.robolectric.annotation.Config;
 import java.lang.reflect.Field;
 
 @RunWith(RobolectricTestRunner.class)
-@Config(sdk = 28)
+@Config(sdk = 33)
 public class MayMiKeyboardErgonomicsTest {
     private static Object field(Object target,String name)throws Exception{
         Field f=target.getClass().getDeclaredField(name);
