@@ -1229,6 +1229,7 @@ public class MayMiImeService extends InputMethodService {
                     return true;
                 }
                 return true;
+                }catch(Throwable t){logImeFailure("Bottom Backspace touch",t);stopDeleteRepeat();view.setPressed(false);view.setScaleX(1f);view.setScaleY(1f);view.setTranslationY(0f);return true;}
             });
         }else{
             v.setOnTouchListener((view,event)->{
