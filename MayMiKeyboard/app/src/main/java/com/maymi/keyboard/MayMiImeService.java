@@ -2594,6 +2594,7 @@ public class MayMiImeService extends InputMethodService {
             return;
         }
         if(prefix.isEmpty()){
+            if(candidates.getChildCount()>0){candidates.removeAllViews();lastRenderedSuggestionKey="";}
             if(mode==LanguageMode.MYANGLISH)return;
             if(mode==LanguageMode.PALI){
                 InputConnection ic=getCurrentInputConnection();
