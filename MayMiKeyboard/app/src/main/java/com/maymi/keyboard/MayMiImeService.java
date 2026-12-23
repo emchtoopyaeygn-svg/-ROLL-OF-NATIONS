@@ -2430,6 +2430,7 @@ public class MayMiImeService extends InputMethodService {
             lexiconLoadStarted=true;
         }
         try{dictionaryExecutor.execute(()->{
+            try{
             List<String> loadedPali=new ArrayList<>();
             List<String> loadedMyanmar=new ArrayList<>();
 
@@ -2498,6 +2499,10 @@ public class MayMiImeService extends InputMethodService {
             if(!serviceDestroyed)handler.post(()->{
                 if(!serviceDestroyed)refreshCandidates();
             });
+            }catch(Throwable t){
+                lexiconLoadStarted=false;
+                android.util.Log.e("MayMiImeService","Background lexicon loading failed",t);
+            }
         });}catch(Throwable t){lexiconLoadStarted=false;android.util.Log.e("MayMiImeService","Lexicon loading could not be scheduled",t);}
     }
 
