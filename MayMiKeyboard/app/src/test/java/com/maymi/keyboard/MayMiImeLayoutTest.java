@@ -25,6 +25,39 @@ public class MayMiImeLayoutTest {
         verifyConfiguration("w640dp-h360dp-land", 640, 360);
     }
 
+    @Test public void shiftedMyanmarThirdRowUsesReadableAutoSizeAndRequestedWeights() throws Exception {
+        RuntimeEnvironment.setQualifiers("w360dp-h640dp");
+        ServiceController<MayMiImeService> controller =
+                Robolectric.buildService(MayMiImeService.class).create();
+        try {
+            MayMiImeService service = controller.get();
+            View root = service.onCreateInputView();
+            setBoolean(service, "english", false);
+            setBoolean(service, "symbols", false);
+            setBoolean(service, "shift", true);
+            invokeRebuild(service);
+
+            LinearLayout panel = (LinearLayout) ((ViewGroup) root).getChildAt(0);
+            LinearLayout row = (LinearLayout) panel.getChildAt(4);
+            String[] expected = {"ဍ", "ဏ္ဍ", "ဋ", "၎", "ဩ", "ဪ", "ဦ", "ဧ", "ဤ"};
+            float[] weights = {1.0f, 1.15f, 0.92f, 0.92f, 1.0f, 1.25f, 0.92f, 0.92f, 0.92f};
+            assertEquals(9.0f, row.getWeightSum(), 0.001f);
+            assertEquals(expected.length, row.getChildCount());
+            for (int i = 0; i < expected.length; i++) {
+                android.widget.TextView key = (android.widget.TextView) row.getChildAt(i);
+                LinearLayout.LayoutParams params = (LinearLayout.LayoutParams) key.getLayoutParams();
+                assertEquals(expected[i], key.getText().toString());
+                assertEquals("weight for " + expected[i], weights[i], params.weight, 0.001f);
+                assertEquals("minimum font size for " + expected[i], 14,
+                        androidx.core.widget.TextViewCompat.getAutoSizeMinTextSize(key));
+                assertEquals("maximum font size for " + expected[i], 18,
+                        androidx.core.widget.TextViewCompat.getAutoSizeMaxTextSize(key));
+            }
+        } finally {
+            controller.destroy();
+        }
+    }
+
     private void verifyConfiguration(String qualifiers, int widthDp, int heightDp) throws Exception {
         RuntimeEnvironment.setQualifiers(qualifiers);
         ServiceController<MayMiImeService> controller =
