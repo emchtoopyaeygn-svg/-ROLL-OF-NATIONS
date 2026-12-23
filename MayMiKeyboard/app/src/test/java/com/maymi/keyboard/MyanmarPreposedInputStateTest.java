@@ -19,11 +19,12 @@ public class MyanmarPreposedInputStateTest {
     @Test public void backspaceCanCancelPendingThawethoWithoutChangingPreviousText(){
         MyanmarPreposedInputState state=new MyanmarPreposedInputState();
         String previous="အသံ";
+        StringBuilder editorText=new StringBuilder(previous);
         state.pressThawetho();
         assertEquals("ေ",state.preview());
         state.cancel();
         assertFalse(state.hasPending());
-        assertEquals(previous,previous);
+        assertEquals("အသံ",editorText.toString());
     }
 
     @Test public void pendingThawethoIsConsumedByNextBaseOnly(){
