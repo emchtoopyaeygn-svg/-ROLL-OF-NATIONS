@@ -2632,7 +2632,9 @@ public class MayMiImeService extends InputMethodService {
         int cp=value.codePointAt(0);
         boolean startsPreposedE=cp==0x1031&&activeSyllableBuilder.length()>0;
         boolean newBase=isMyanmarBaseKey(value)&&activeSyllableBuilder.length()>0
-                &&!hasPendingThawetho&&!activeSyllableEndsWithStackMarker();
+                &&!hasPendingThawetho&&!activeSyllableEndsWithStackMarker()
+                &&(activeSyllableEndsWithFinalMark()
+                   ||(countMyanmarBases(activeSyllableBuilder)>1&&hasMyanmarVowelMark(activeSyllableBuilder)));
         if(startsPreposedE||newBase){
             // The previous syllable is already committed. Never keep it in the
             // replacement window for the next syllable.
@@ -2656,6 +2658,20 @@ public class MayMiImeService extends InputMethodService {
         if(activeSyllableBuilder.length()==0)return false;
         int cp=Character.codePointBefore(activeSyllableBuilder,activeSyllableBuilder.length());
         return cp==0x1039;
+    }
+    private boolean activeSyllableEndsWithFinalMark(){
+        if(activeSyllableBuilder.length()==0)return false;
+        int cp=Character.codePointBefore(activeSyllableBuilder,activeSyllableBuilder.length());
+        return cp==0x103A||cp==0x1037||cp==0x1038;
+    }
+    private int countMyanmarBases(CharSequence value){
+        int count=0;
+        for(int i=0;i<value.length();){int cp=Character.codePointAt(value,i);if(cp<=Character.MAX_VALUE&&isMyanmarBaseChar((char)cp))count++;i+=Character.charCount(cp);}
+        return count;
+    }
+    private boolean hasMyanmarVowelMark(CharSequence value){
+        for(int i=0;i<value.length();){int cp=Character.codePointAt(value,i);if((cp>=0x102B&&cp<=0x1032)||cp==0x1036)return true;i+=Character.charCount(cp);}
+        return false;
     }
     private void finishMyanmarComposing(InputConnection ic,String terminator){
         if(ic==null)return;
