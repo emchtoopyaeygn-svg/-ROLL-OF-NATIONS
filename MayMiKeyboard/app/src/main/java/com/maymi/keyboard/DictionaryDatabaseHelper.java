@@ -15,10 +15,10 @@ import java.util.List;
 import java.util.Locale;
 import java.util.concurrent.ExecutorService;
 
-/** Indexed offline importer for Pali/Myanmar, Myanmar spelling and Myanglish assets. */
+/** Indexed offline importer for Pali/Myanmar words and Myanmar spelling assets. */
 public final class DictionaryDatabaseHelper extends SQLiteOpenHelper {
     private static final String DB_NAME = "maymi_assets.db";
-    private static final int DB_VERSION = 4;
+    private static final int DB_VERSION = 5;
     private final Context appContext;
     private static volatile DictionaryDatabaseHelper instance;
 
@@ -48,8 +48,6 @@ public final class DictionaryDatabaseHelper extends SQLiteOpenHelper {
         db.execSQL("CREATE TABLE spellcheck (id INTEGER PRIMARY KEY, misspelled TEXT NOT NULL UNIQUE, corrected TEXT NOT NULL, normalized TEXT NOT NULL)");
         db.execSQL("CREATE INDEX spellcheck_misspelled_idx ON spellcheck(normalized)");
         db.execSQL("CREATE INDEX spellcheck_corrected_idx ON spellcheck(corrected)");
-        db.execSQL("CREATE TABLE myanglish (id INTEGER PRIMARY KEY, alias TEXT NOT NULL, normalized TEXT NOT NULL UNIQUE, compact TEXT NOT NULL, output TEXT NOT NULL)");
-        db.execSQL("CREATE INDEX myanglish_prefix_idx ON myanglish(compact)");
         db.execSQL("CREATE TABLE dictionary (id INTEGER PRIMARY KEY, category TEXT NOT NULL, word TEXT NOT NULL, frequency INTEGER NOT NULL, UNIQUE(category,word))");
         db.execSQL("CREATE INDEX dictionary_category_word_frequency_idx ON dictionary(category,word COLLATE NOCASE,frequency DESC)");
         db.execSQL("CREATE TABLE import_state (asset TEXT PRIMARY KEY, imported_at INTEGER NOT NULL, row_count INTEGER NOT NULL)");
@@ -69,6 +67,7 @@ public final class DictionaryDatabaseHelper extends SQLiteOpenHelper {
             db.execSQL("CREATE TABLE IF NOT EXISTS dictionary (id INTEGER PRIMARY KEY, category TEXT NOT NULL, word TEXT NOT NULL, frequency INTEGER NOT NULL, UNIQUE(category,word))");
             db.execSQL("CREATE INDEX IF NOT EXISTS dictionary_category_word_frequency_idx ON dictionary(category,word COLLATE NOCASE,frequency DESC)");
         }
+        if (oldVersion < 5) db.execSQL("DROP TABLE IF EXISTS myanglish");
     }
 
     /** Imports base assets once and refreshes the expandable spelling asset each launch. */
@@ -82,7 +81,6 @@ public final class DictionaryDatabaseHelper extends SQLiteOpenHelper {
                     if (!isImported(db, "all_assets_v4")) {
                         int count = importPali(db);
                         count += importMyanmarWords(db);
-                        count += importPairs(db, "myanglish_dict.txt", "myanglish");
                         ContentValues state = new ContentValues();
                         state.put("asset", "all_assets_v4");
                         state.put("imported_at", System.currentTimeMillis());
@@ -92,7 +90,7 @@ public final class DictionaryDatabaseHelper extends SQLiteOpenHelper {
                     }
                     // Always reread this small text file: appending new spelling pairs
                     // updates corrections and the autocomplete word index without code changes.
-                    importPairs(db, "myanmar_spellcheck.txt", "spellcheck");
+                    importSpellcheck(db);
                     if (!isImported(db, "english_10000_v1")) {
                         int englishCount;
                         try { englishCount = importEnglishWords(db); }
@@ -200,51 +198,36 @@ public final class DictionaryDatabaseHelper extends SQLiteOpenHelper {
         return id == -1 ? 0 : 1;
     }
 
-    private int importPairs(SQLiteDatabase db, String asset, String table) throws Exception {
+
+    private int importSpellcheck(SQLiteDatabase db) throws Exception {
         int count = 0;
         try (BufferedReader reader = new BufferedReader(new InputStreamReader(
-                appContext.getAssets().open(asset), StandardCharsets.UTF_8), 32768)) {
+                appContext.getAssets().open("myanmar_spellcheck.txt"), StandardCharsets.UTF_8), 32768)) {
             String line;
             while ((line = reader.readLine()) != null) {
                 int split = line.indexOf('=');
                 if (split <= 0 || split == line.length() - 1) continue;
                 String alias = line.substring(0, split).trim();
-                String rawOutput = Normalizer.normalize(
-                        line.substring(split + 1).trim(), Normalizer.Form.NFC);
-                String output = "spellcheck".equals(table)
-                        ? MyanmarSpellChecker.normalizeAndValidate(rawOutput) : rawOutput;
+                String rawOutput = Normalizer.normalize(line.substring(split + 1).trim(), Normalizer.Form.NFC);
+                String output = MyanmarSpellChecker.normalizeAndValidate(rawOutput);
                 String key = normalize(alias);
                 if (key.isEmpty() || output.isEmpty()) continue;
                 ContentValues values = new ContentValues();
-                if ("spellcheck".equals(table)) {
-                    values.put("misspelled", alias);
-                    values.put("corrected", output);
-                    values.put("normalized", key);
-                } else {
-                    values.put("alias", alias);
-                    values.put("normalized", key);
-                    values.put("compact", compact(alias));
-                    values.put("output", output);
-                }
-                long id = db.insertWithOnConflict(table, null, values, SQLiteDatabase.CONFLICT_REPLACE);
+                values.put("misspelled", alias);
+                values.put("corrected", output);
+                values.put("normalized", key);
+                long id = db.insertWithOnConflict("spellcheck", null, values, SQLiteDatabase.CONFLICT_REPLACE);
                 if (id != -1) count++;
-                if ("spellcheck".equals(table)) {
-                    String[] correctedWords = output.split("\\s+");
-                    List<String> wordsToIndex = new ArrayList<>();
-                    wordsToIndex.add(output);
-                    for (String token : correctedWords) {
-                        if (!token.isEmpty() && !wordsToIndex.contains(token)) {
-                            wordsToIndex.add(token);
-                        }
-                    }
-                    for (String correctedWord : wordsToIndex) {
-                        ContentValues wordValues = new ContentValues();
-                        wordValues.put("word", correctedWord);
-                        wordValues.put("unstacked_key", unstackedKey(correctedWord));
-                        wordValues.put("frequency", 1);
-                        db.insertWithOnConflict("myanmar_words", null, wordValues,
-                                SQLiteDatabase.CONFLICT_IGNORE);
-                    }
+                String[] correctedWords = output.split("\\s+");
+                List<String> wordsToIndex = new ArrayList<>();
+                wordsToIndex.add(output);
+                for (String token : correctedWords) if (!token.isEmpty() && !wordsToIndex.contains(token)) wordsToIndex.add(token);
+                for (String correctedWord : wordsToIndex) {
+                    ContentValues wordValues = new ContentValues();
+                    wordValues.put("word", correctedWord);
+                    wordValues.put("unstacked_key", unstackedKey(correctedWord));
+                    wordValues.put("frequency", 1);
+                    db.insertWithOnConflict("myanmar_words", null, wordValues, SQLiteDatabase.CONFLICT_IGNORE);
                 }
             }
         }
@@ -257,9 +240,6 @@ public final class DictionaryDatabaseHelper extends SQLiteOpenHelper {
                 .replaceAll("\\s+", " ");
     }
 
-    private static String compact(String value) {
-        return normalize(value).replace(" ", "");
-    }
 
     private static String upperBound(String prefix) { return prefix + Character.MAX_VALUE; }
 
@@ -393,9 +373,6 @@ public final class DictionaryDatabaseHelper extends SQLiteOpenHelper {
         return result;
     }
 
-    public List<String> myanglishPrefix(String prefix, int limit) {
-        return queryWords("myanglish", "compact", compact(prefix), "output", limit);
-    }
 
     private List<String> queryWords(String table, String keyColumn, String prefix,
                                     String outputColumn, int limit) {
