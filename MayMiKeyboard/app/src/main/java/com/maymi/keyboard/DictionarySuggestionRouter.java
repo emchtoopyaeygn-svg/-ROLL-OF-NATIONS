@@ -11,8 +11,6 @@ public final class DictionarySuggestionRouter {
         List<String> myanmarWords(String prefix);
         List<String> myanmarSpellcheck(String prefix);
         List<String> englishWords(String prefix);
-        List<String> myanglishDictionary(String prefix);
-        List<String> myanglishPhonetic(String prefix);
         List<String> paliWordsAndPhrases(String prefix);
     }
 
@@ -26,10 +24,6 @@ public final class DictionarySuggestionRouter {
                 break;
             case ENGLISH:
                 append(out, sources.englishWords(prefix), limit);
-                break;
-            case MYANGLISH:
-                append(out, sources.myanglishDictionary(prefix), limit);
-                append(out, sources.myanglishPhonetic(prefix), limit);
                 break;
             case PALI:
                 append(out, sources.paliWordsAndPhrases(prefix), limit);
