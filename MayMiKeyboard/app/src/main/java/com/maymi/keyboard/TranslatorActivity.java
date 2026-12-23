@@ -70,6 +70,15 @@ public class TranslatorActivity extends Activity {
         handleIncomingIntent(intent);
     }
 
+    @Override protected void onResume(){
+        super.onResume();
+        if(GameTranslatorSetup.isEnabled(this)
+                && GameTranslatorSetup.hasOverlayPermission(this)
+                && GameTranslatorSetup.isAccessibilityEnabled(this)){
+            ScreenTextAccessibilityService.startGameOverlay();
+        }
+    }
+
     private void buildUi() {
         ScrollView scroll = new ScrollView(this);
         scroll.setBackgroundColor(Color.rgb(22,25,32));
