@@ -79,7 +79,16 @@ public class MayMiImeLayoutTest {
                 invokeRebuild(service);
                 measureAndCheck(root, widthDp, heightDp);
                 LinearLayout panel = (LinearLayout) getField(service, "panel");
-                assertTrue("top bar must have four feature tabs plus settings", ((LinearLayout) panel.getChildAt(0)).getChildCount() == 5);
+                LinearLayout top = (LinearLayout) panel.getChildAt(0);
+                assertEquals("two feature tabs plus Settings", 3, top.getChildCount());
+                LinearLayout.LayoutParams paliParams = (LinearLayout.LayoutParams) top.getChildAt(0).getLayoutParams();
+                LinearLayout.LayoutParams handwritingParams = (LinearLayout.LayoutParams) top.getChildAt(1).getLayoutParams();
+                LinearLayout.LayoutParams settingsParams = (LinearLayout.LayoutParams) top.getChildAt(2).getLayoutParams();
+                assertEquals(1.0f, paliParams.weight, 0.001f);
+                assertEquals(1.0f, handwritingParams.weight, 0.001f);
+                assertEquals(0.0f, settingsParams.weight, 0.001f);
+                assertEquals(paliParams.height, handwritingParams.height);
+                assertEquals(Math.round(38 * RuntimeEnvironment.getApplication().getResources().getDisplayMetrics().density), settingsParams.width);
             }
         } finally {
             controller.destroy();
