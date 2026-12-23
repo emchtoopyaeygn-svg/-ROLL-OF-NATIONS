@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="accessibility_service_description">Reads the game screenshot only when you tap the Floating Bubble and translates visible English chat text. Passwords are not read automatically.</string>
+    <string name="accessibility_service_description">Reads visible text only when you tap or drag the Floating Screen Translator. Text from other apps is processed for the requested translation; secure screens may block screenshots.</string>
     <string name="header_subtitle">Keyboard Settings</string>
     <string name="section_getting_started">Getting Started</string>
     <string name="enable_keyboard">1. Enable Keyboard</string>
@@ -17,9 +17,9 @@
     <string name="key_popup_preview">Key Popup Preview</string>
     <string name="word_suggestions">Word Suggestions</string>
     <string name="myanmar_auto_correction">Myanmar Auto-Correction</string>
-    <string name="section_game_translation">In-Game Translation</string>
-    <string name="game_translator_note">In landscape games, including Mobile Legends, tap the bubble to capture and translate chat.</string>
-    <string name="floating_game_translator">Floating Game Translator</string>
+    <string name="section_game_translation">Screen Translation</string>
+    <string name="game_translator_note">Drag the 文 bubble over text in any app—chats, posts, articles, videos, PDFs, or games—to translate it without leaving the screen. Tap the docked bubble to translate visible screen text.</string>
+    <string name="floating_game_translator">Floating Screen Translator</string>
     <string name="overlay_permission">1. Enable Floating Overlay Permission</string>
     <string name="accessibility_permission">2. Enable Accessibility Permission</string>
     <string name="restricted_settings_tip">Note: If Accessibility is disabled or greyed out after installing the APK, open App Info and enable “Allow restricted settings”, then return to Accessibility Settings.</string>
