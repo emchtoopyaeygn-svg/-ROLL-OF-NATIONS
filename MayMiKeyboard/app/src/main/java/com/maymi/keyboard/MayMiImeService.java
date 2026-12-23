@@ -1637,22 +1637,27 @@ public class MayMiImeService extends InputMethodService {
         @Override public Holder onCreateViewHolder(ViewGroup parent,int viewType){
             TextView item=new TextView(MayMiImeService.this);
             item.setTextColor(ink);
-            item.setTextSize(21);
-            item.setTypeface(Typeface.DEFAULT_BOLD);
+            // Keep Pali conjuncts crisp: heavy bold strokes can visually merge
+            // virama/medial marks in stacked Myanmar glyphs on some Android fonts.
+            item.setTypeface(Typeface.create("sans-serif",Typeface.NORMAL));
             item.setGravity(Gravity.CENTER);
             item.setSingleLine(true);
             item.setMaxLines(1);
-            item.setIncludeFontPadding(false);
-            item.setPadding(dp(2),0,dp(2),0);
+            item.setIncludeFontPadding(true);
+            item.setLetterSpacing(0f);
+            item.setPadding(dp(2),dp(1),dp(2),dp(1));
             item.setBackground(createKeyBackground(false));
             RecyclerView.LayoutParams params=new RecyclerView.LayoutParams(
-                    ViewGroup.LayoutParams.MATCH_PARENT,dp(44));
+                    ViewGroup.LayoutParams.MATCH_PARENT,dp(46));
             params.setMargins(dp(2),dp(2),dp(2),dp(2));
             item.setLayoutParams(params);
             return new Holder(item);
         }
         @Override public void onBindViewHolder(Holder holder,int position){
             String conjunct=PALI[position];
+            // Three-code-point conjuncts need a touch more breathing room.
+            int codePoints=conjunct.codePointCount(0,conjunct.length());
+            holder.label.setTextSize(codePoints>=3?18.5f:20f);
             holder.label.setText(conjunct);
             holder.label.setContentDescription(conjunct);
             bindCharacterKey(holder.label,()->typeText(conjunct),conjunct);
