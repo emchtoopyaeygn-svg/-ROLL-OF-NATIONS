@@ -379,7 +379,10 @@ public class MayMiImeService extends InputMethodService {
         if(!paliMode){
             symbols=false;shift=false;englishCapsLock=false;lastEnglishShiftTap=0;
         }
-        if(!previousMode.equals(currentLanguageModeKey()))clearLanguageComposingState();
+        if(!previousMode.equals(currentLanguageModeKey())){
+            if(handwriting)exitHandwritingMode();
+            clearLanguageComposingState();
+        }
     }
 
     private void playKeySound(int effect){
@@ -449,7 +452,7 @@ public class MayMiImeService extends InputMethodService {
         autoCommitRunnable=null;
         cancelPendingHandwritingRecognition();
         handwritingDownloadTag="";
-        if(handwriting)finishHandwritingInput();
+        exitHandwritingMode();
         clearPendingPreposed(getCurrentInputConnection());
         closeHandwritingRecognizer();
         dismissKeyPopups();
@@ -554,6 +557,7 @@ public class MayMiImeService extends InputMethodService {
         stopVoiceTyping();
         emojiPicker=true;
         selectedEmojiCategory=selectedEmojiCategory<0?1:selectedEmojiCategory;
+        exitHandwritingMode();
         symbols=false;shift=false;paliMode=false;handwriting=false;
         rebuild();
     }
@@ -2022,6 +2026,7 @@ public class MayMiImeService extends InputMethodService {
         MayMiOfflineVoice.stop();
     }
     @Override public void onDestroy(){
+        recognitionGenerationId++;
         handwritingHandler.removeCallbacksAndMessages(null);
         handler.removeCallbacksAndMessages(null);
         autoCommitRunnable=null;
