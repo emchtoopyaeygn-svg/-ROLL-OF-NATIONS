@@ -18,7 +18,7 @@ import java.util.ArrayList;
 import java.util.List;
 
 @RunWith(RobolectricTestRunner.class)
-@Config(sdk = 28)
+@Config(sdk = 33)
 public class MayMiCrashSafetyTest {
     private static void collect(View view,List<View> keys){
         if(view.getContentDescription()!=null
