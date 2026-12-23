@@ -217,6 +217,10 @@ public class MayMiImeService extends InputMethodService {
 
     @Override public boolean onEvaluateFullscreenMode(){return false;}
 
+    // Never allow Android/HyperOS to replace the game chat editor with the
+    // fullscreen extracted-text UI (the white OK bar).
+    @Override public View onCreateExtractTextView(){return null;}
+
     @Override public void onCreate(){
         try{onCreateInternal();}catch(Throwable t){logImeFailure("onCreate",t);}
     }
@@ -279,8 +283,15 @@ public class MayMiImeService extends InputMethodService {
 
     @Override public void onConfigurationChanged(android.content.res.Configuration newConfig){
         super.onConfigurationChanged(newConfig);
-        applyKeyboardPreferences();
-        if(panel!=null)rebuild();
+        try{
+            applyKeyboardPreferences();
+            if(panel!=null)rebuild();
+            if(keyboardRoot!=null)keyboardRoot.requestLayout();
+        }catch(Throwable t){
+            // A transient game/landscape configuration failure must not leave
+            // the IME stuck on the recovery placeholder.
+            logImeFailure("onConfigurationChanged",t);
+        }
     }
 
     private void applyKeyboardPreferences(){
@@ -1417,7 +1428,15 @@ public class MayMiImeService extends InputMethodService {
         GradientDrawable d=new GradientDrawable();d.setColor(color);d.setCornerRadius(radius);
         d.setStroke(dp(1),Color.rgb(82,91,108));return d;
     }
-    private int dp(float n){return Math.round(n*getResources().getDisplayMetrics().density);}
+    private float safeDisplayDensity(){
+        try{
+            android.content.res.Resources resources=getResources();
+            float density=resources!=null&&resources.getDisplayMetrics()!=null
+                    ?resources.getDisplayMetrics().density:2.75f;
+            return density>0f&&Float.isFinite(density)?density:2.75f;
+        }catch(Throwable ignored){return 2.75f;}
+    }
+    private int dp(float n){return Math.round(n*safeDisplayDensity());}
     // Keep the 44dp toolbar fully tappable; scale the remaining 289dp stack to fit the screen-height cap.
     private float keyboardHeightScale(){
         android.content.res.Configuration c=getResources().getConfiguration();
@@ -1428,7 +1447,18 @@ public class MayMiImeService extends InputMethodService {
         return Math.min(1f,Math.max(0.45f,(cap-44f)/289f));
     }
     private boolean isLandscape(){return getResources().getConfiguration().orientation==android.content.res.Configuration.ORIENTATION_LANDSCAPE;}
-    private int keyDp(float value){return dp(isLandscape()?value:value*keyboardHeightScale());}
+    private int keyDp(int portraitDp){
+        float density=safeDisplayDensity();
+        boolean landscape=false;
+        try{
+            android.content.res.Resources resources=getResources();
+            android.content.res.Configuration configuration=resources==null?null:resources.getConfiguration();
+            landscape=configuration!=null&&configuration.orientation==android.content.res.Configuration.ORIENTATION_LANDSCAPE;
+        }catch(Throwable ignored){}
+        float scaled=landscape?portraitDp:portraitDp*keyboardHeightScale();
+        return Math.max(1,Math.round(scaled*density));
+    }
+    private int keyDp(float portraitDp){return keyDp(Math.round(portraitDp));}
     private void dismissKeyPopups(){
         if(previewPopup!=null){try{previewPopup.dismiss();}catch(Exception ignored){}}
     }
