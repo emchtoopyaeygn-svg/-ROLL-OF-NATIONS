@@ -406,7 +406,7 @@ public class MayMiImeService extends InputMethodService {
         panel.addView(candidates,new LinearLayout.LayoutParams(-1,keyDp(30))); refreshCandidates();
 
         if(symbols){
-            addKeyRow(SYM[0],0,SYM.length);
+            addSymbolNumberRow();
             addKeyRow(SYM[1],1,SYM.length);
             addSymbolsActionRow(SYM[2]);
         }else if(english){
@@ -427,7 +427,7 @@ public class MayMiImeService extends InputMethodService {
 
         // Gboard-like six-control navigation row with the requested proportions.
         LinearLayout bottom=new LinearLayout(this); bottom.setGravity(Gravity.CENTER);
-        String symbolLabel=english?"123":"?၁၂၃";
+        String symbolLabel=symbols?(english?"ABC":"ကခဂ"):(english?"123":"?၁၂၃");
         String spaceLabel=myanglishMode?"Myanglish":(english?"English":"မြန်မာ");
         String punctuation=english?".":"၊";
         addBottom(bottom,symbolLabel,1.4f,()->{symbols=!symbols;shift=false;rebuild();});
@@ -525,6 +525,25 @@ public class MayMiImeService extends InputMethodService {
             lastEnglishShiftTap=now;
             rebuild();
         });
+    }
+    private void addSymbolNumberRow(){
+        LinearLayout row=new LinearLayout(this);row.setGravity(Gravity.CENTER);
+        String[] values=english
+                ?new String[]{"1","2","3","4","5","6","7","8","9","0"}
+                :new String[]{"၁","၂","၃","၄","၅","၆","၇","၈","၉","၀"};
+        String[] arabic={"1","2","3","4","5","6","7","8","9","0"};
+        for(int i=0;i<values.length;i++){
+            final String value=values[i];
+            final String alternate=arabic[i];
+            TextView v=key(value,false,17);
+            LinearLayout.LayoutParams p=new LinearLayout.LayoutParams(0,keyDp(45),1f);
+            p.setMargins(dp(1),keyDp(2),dp(1),keyDp(2));row.addView(v,p);
+            v.setOnClickListener(w->typeText(value));
+            if(!english){
+                v.setOnLongClickListener(w->{typeText(alternate);return true;});
+            }
+        }
+        panel.addView(row,new LinearLayout.LayoutParams(-1,keyDp(49)));
     }
     private void addSymbolsActionRow(String[] values){
         LinearLayout row=new LinearLayout(this);row.setGravity(Gravity.CENTER);
