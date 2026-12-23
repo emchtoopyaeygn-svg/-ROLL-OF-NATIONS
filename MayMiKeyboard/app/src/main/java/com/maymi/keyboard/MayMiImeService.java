@@ -614,7 +614,7 @@ public class MayMiImeService extends InputMethodService {
         language.setSingleLine(true);language.setBackground(createKeyBackground(true));
         language.setContentDescription("Return to keyboard");
         bottom.addView(language,new LinearLayout.LayoutParams(dp(42),dp(36)));
-        language.setOnClickListener(v->closeEmojiPicker());
+        bindActionKey(language,this::closeEmojiPicker);
 
         LinearLayout icons=new LinearLayout(this);
         icons.setGravity(Gravity.CENTER);
@@ -635,7 +635,7 @@ public class MayMiImeService extends InputMethodService {
             LinearLayout.LayoutParams tabParams=new LinearLayout.LayoutParams(0,dp(36),1f);
             tabParams.setMargins(dp(1),0,dp(1),0);
             icons.addView(tab,tabParams);
-            tab.setOnClickListener(v->{
+            bindActionKey(tab,()->{
                 selectedEmojiCategory=category;
                 if(emojiGridAdapter!=null){
                     emojiGridAdapter.items=emojiItemsForCategory(category);
@@ -800,7 +800,7 @@ public class MayMiImeService extends InputMethodService {
         v.setBackground(createKeyBackground(true));v.setContentDescription("Shift / Caps Lock");
         LinearLayout.LayoutParams p=new LinearLayout.LayoutParams(0,keyDp(45),1.5f);
         p.setMargins(dp(1),keyDp(2),dp(1),keyDp(2));row.addView(v,p);
-        v.setOnClickListener(w->{
+        bindActionKey(v,()->{
             long now=android.os.SystemClock.uptimeMillis();
             if(englishCapsLock){englishCapsLock=false;shift=false;}
             else if(lastEnglishShiftTap>0&&now-lastEnglishShiftTap<=350){englishCapsLock=true;shift=true;}
@@ -1469,7 +1469,7 @@ public class MayMiImeService extends InputMethodService {
         keyboard.setContentDescription("စာရိုက်ရန် ကီးဘုတ်သို့ ပြန်သွားရန်");
         LinearLayout.LayoutParams keyboardParams=new LinearLayout.LayoutParams(dp(38),dp(32));
         header.addView(keyboard,keyboardParams);
-        keyboard.setOnClickListener(v->closePaliPanel());
+        bindActionKey(keyboard,this::closePaliPanel);
         panel.addView(header,new LinearLayout.LayoutParams(-1,dp(38)));
 
         RecyclerView grid=new RecyclerView(this);
@@ -1489,17 +1489,17 @@ public class MayMiImeService extends InputMethodService {
 
         addPaliBottomView(bottom,key("?၁၂၃",true,12),1.3f);
         bottom.getChildAt(0).setContentDescription("သင်္ကေတများ ဖွင့်ရန်");
-        bottom.getChildAt(0).setOnClickListener(v->{paliMode=false;symbols=true;shift=false;rebuild();});
+        bindActionKey(bottom.getChildAt(0),()->{paliMode=false;symbols=true;shift=false;rebuild();});
         addPaliBottomIcon(bottom,R.drawable.ic_keyboard_emoji,"Emoji",1.0f,this::showEmojiPicker);
         addPaliBottomIcon(bottom,R.drawable.ic_keyboard_globe,"ဘာသာစကားပြောင်းရန်",1.0f,this::cycleInputMode);
         TextView space=key("ပါဠိ",true,15);
         space.setTypeface(Typeface.DEFAULT_BOLD);
         space.setContentDescription("ပါဠိ စကားလုံးကြား အကွာအဝေး ထည့်ရန်");
         addPaliBottomView(bottom,space,3.2f);
-        space.setOnClickListener(v->finishWith(" "));
+        bindActionKey(space,()->finishWith(" "));
         addPaliPunctuationBottom(bottom,"၊",1.0f);
         addPaliBottomView(bottom,key("။",true,15),1.0f);
-        bottom.getChildAt(bottom.getChildCount()-1).setOnClickListener(v->finishWith("။"));
+        bindActionKey(bottom.getChildAt(bottom.getChildCount()-1),()->finishWith("။"));
         addPaliBottomIcon(bottom,R.drawable.ic_return_24,"Enter",1.5f,this::enterAction);
         panel.addView(bottom,new LinearLayout.LayoutParams(-1,dp(44)));
     }
@@ -1536,7 +1536,7 @@ public class MayMiImeService extends InputMethodService {
     private void addPaliPunctuationBottom(LinearLayout row,String value,float weight){
         TextView punctuation=key(value,true,15);
         addPaliBottomView(row,punctuation,weight);
-        punctuation.setOnClickListener(v->finishWith(value));
+        bindActionKey(punctuation,()->finishWith(value));
         punctuation.setOnLongClickListener(v->{showAlternates(v,value);return true;});
     }
 
@@ -1549,7 +1549,7 @@ public class MayMiImeService extends InputMethodService {
         icon.setBackground(createKeyBackground(true));
         icon.setContentDescription(description);
         addPaliBottomView(row,icon,weight);
-        icon.setOnClickListener(v->action.run());
+        bindActionKey(icon,action);
     }
 
     private final class PaliConjunctAdapter extends RecyclerView.Adapter<PaliConjunctAdapter.Holder>{
@@ -1578,7 +1578,7 @@ public class MayMiImeService extends InputMethodService {
             String conjunct=PALI[position];
             holder.label.setText(conjunct);
             holder.label.setContentDescription(conjunct);
-            holder.label.setOnClickListener(v->typeText(conjunct));
+            bindCharacterKey(holder.label,()->typeText(conjunct),conjunct);
         }
         @Override public int getItemCount(){return PALI.length;}
     }
@@ -1623,7 +1623,7 @@ public class MayMiImeService extends InputMethodService {
         TextView button=key(label,true,13);
         button.setBackground(round(selected?Color.rgb(75,101,160):functionBg,dp(8)));
         button.setTextColor(ink);
-        button.setOnClickListener(v->action.run());
+        bindActionKey(button,action);
         return button;
     }
     private void buildHandwritingPanel(){
@@ -1649,7 +1649,7 @@ public class MayMiImeService extends InputMethodService {
         LinearLayout.LayoutParams backParams=new LinearLayout.LayoutParams(dp(38),dp(36));
         backParams.setMargins(dp(2),keyDp(2),dp(2),keyDp(2));
         modes.addView(back,backParams);
-        back.setOnClickListener(v->{
+        bindActionKey(back,()->{
             exitHandwritingMode();
             english=false;paliMode=false;handwriting=false;
             symbols=false;shift=false;englishCapsLock=false;lastEnglishShiftTap=0;
