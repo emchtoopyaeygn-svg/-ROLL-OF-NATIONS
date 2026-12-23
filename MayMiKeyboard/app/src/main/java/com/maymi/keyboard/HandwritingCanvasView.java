@@ -6,6 +6,7 @@ import android.graphics.Color;
 import android.graphics.Paint;
 import android.graphics.Path;
 import android.graphics.RectF;
+import android.graphics.DashPathEffect;
 import android.view.MotionEvent;
 import android.view.View;
 import com.google.mlkit.vision.digitalink.recognition.Ink;
@@ -45,8 +46,19 @@ public final class HandwritingCanvasView extends View {
         guidePaint.setColor(Color.rgb(218,225,236));
         guidePaint.setStrokeWidth(1.5f);
         guidePaint.setStyle(Paint.Style.STROKE);
+        guidePaint.setPathEffect(new DashPathEffect(new float[]{dp(5),dp(4)},0));
         setBackgroundColor(Color.rgb(244,246,250));
         setFocusable(true);
+    }
+    public void setThemeColors(int foreground,int surface){
+        inkPaint.setColor(foreground);
+        backgroundPaint.setColor(surface==Color.rgb(22,22,24)?Color.rgb(38,39,43):Color.rgb(248,249,252));
+        guidePaint.setColor(surface==Color.rgb(22,22,24)?Color.rgb(91,94,104):Color.rgb(178,184,198));
+        invalidate();
+    }
+    @Override public boolean dispatchTouchEvent(MotionEvent event){
+        if(getVisibility()!=View.VISIBLE||!isEnabled())return false;
+        return super.dispatchTouchEvent(event);
     }
     @Override protected void onDraw(Canvas canvas){
         super.onDraw(canvas);
@@ -63,6 +75,7 @@ public final class HandwritingCanvasView extends View {
         if(activeStroke!=null)activeStroke.addPoint(Ink.Point.create(x,y,time));
     }
     @Override public boolean onTouchEvent(MotionEvent event){
+        if(getVisibility()!=View.VISIBLE||!isEnabled())return false;
         float x=event.getX(),y=event.getY();
         long time=event.getEventTime();
         switch(event.getActionMasked()){
