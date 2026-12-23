@@ -15,6 +15,7 @@ jobs:
       - uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: '8.9'
+          cache-disabled: false
       - name: Download Pali offline lexicon
         working-directory: MayMiKeyboard
         run: |
@@ -47,10 +48,10 @@ jobs:
           PY
       - name: Run unit tests
         working-directory: MayMiKeyboard
-        run: gradle --no-daemon testDebugUnitTest
+        run: gradle --no-daemon --max-workers=2 testDebugUnitTest
       - name: Build debug APK
         working-directory: MayMiKeyboard
-        run: gradle --no-daemon assembleDebug
+        run: gradle --no-daemon --max-workers=2 assembleDebug
       - uses: actions/upload-artifact@v4
         with:
           name: MayMiKeyboard-debug
