@@ -1586,6 +1586,16 @@ public class MayMiImeService extends InputMethodService {
         bindActionKey(keyboard,this::closePaliPanel);
         panel.addView(header,new LinearLayout.LayoutParams(-1,dp(38)));
 
+        // Keep the active Pali typing context visible while the conjunct picker is open.
+        // Reuse the regular candidate renderer so typed text and Pali suggestions stay in sync.
+        candidates=new LinearLayout(this);
+        candidates.setGravity(Gravity.CENTER_VERTICAL);
+        candidates.setPadding(dp(2),dp(2),dp(2),dp(2));
+        candidates.setClipToPadding(false);
+        candidates.setClipChildren(false);
+        candidates.setBackgroundColor(Color.TRANSPARENT);
+        panel.addView(candidates,new LinearLayout.LayoutParams(-1,dp(34)));
+
         RecyclerView grid=new RecyclerView(this);
         grid.setLayoutManager(new GridLayoutManager(this,5));
         grid.setHasFixedSize(true);
