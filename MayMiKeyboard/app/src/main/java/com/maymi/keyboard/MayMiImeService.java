@@ -1228,7 +1228,11 @@ public class MayMiImeService extends InputMethodService {
             typedBuffer=typedBuffer.substring(0,end);
             ic.setComposingText(typedBuffer,1);refreshCandidates();return;
         }
-        CharSequence before=ic.getTextBeforeCursor(256,0);
+        if(!english&&!typedBuffer.isEmpty()){
+            deleteBeforeCodePoints(ic,typedBuffer.codePointCount(0,typedBuffer.length()));
+            typedBuffer="";activeWordBuffer.setLength(0);refreshCandidates();return;
+        }
+        CharSequence before=ic.getTextBeforeCursor(24,0);
         if(before==null||before.length()==0)return;
         int end=before.length();
         while(end>0&&Character.isWhitespace(Character.codePointBefore(before,end)))end-=Character.charCount(Character.codePointBefore(before,end));
