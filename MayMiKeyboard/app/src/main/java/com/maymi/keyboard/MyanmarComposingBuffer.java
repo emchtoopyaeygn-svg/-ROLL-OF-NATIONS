@@ -8,51 +8,69 @@ final class MyanmarComposingBuffer {
         return (c >= '\u1000' && c <= '\u102A') || c == '\u103F';
     }
 
-    /** Appends typed Unicode and returns whether a pre-base E is awaiting its base. */
+    /**
+     * Appends typed Unicode while accepting visual/Zawgyi-style keystroke order.
+     * The boolean is the pending preposed-E state retained by the IME caller;
+     * pending medial-ra is represented by a trailing U+103C in the composing buffer.
+     */
     static boolean append(StringBuilder buffer, String value, boolean pendingThawetho) {
         if (buffer == null || value == null || value.isEmpty()) return pendingThawetho;
         for (int offset = 0; offset < value.length();) {
             int cp = value.codePointAt(offset);
             String unit = new String(Character.toChars(cp));
-            boolean endsWithE = buffer.length() > 0
-                    && buffer.charAt(buffer.length() - 1) == '\u1031';
 
             if (cp == 0x1031) {
+                // E typed at any point is held for the next base, never moved
+                // backwards onto a consonant that has already been completed.
                 buffer.append(unit);
-                // Visual-order E is always typed before its consonant;
-                // keep it pending until the next Myanmar base arrives.
                 pendingThawetho = true;
-            } else if (pendingThawetho) {
-                if (cp <= Character.MAX_VALUE && isMyanmarBaseChar((char) cp)) {
-                    if (endsWithE) buffer.setLength(buffer.length() - 1);
-                    buffer.append(unit).append('\u1031');
-                } else {
-                    // A separator or non-base character ends this pending input sequence.
-                    buffer.append(unit);
-                }
-                pendingThawetho = false;
-            } else if (endsWithE && isMyanmarMedial(cp)) {
-                // Medials are encoded before E in logical Unicode order.
-                buffer.setLength(buffer.length() - 1);
-                buffer.append(unit).append('\u1031');
-            } else if (endsWithE && cp == 0x1039) {
-                // Keep the virama and the following stacked base before E.
-                buffer.setLength(buffer.length() - 1);
-                buffer.append(unit).append('\u1031');
-            } else if (endsWithE && buffer.length() >= 2
-                    && buffer.charAt(buffer.length() - 2) == '\u1039'
-                    && cp <= Character.MAX_VALUE && isMyanmarBaseChar((char) cp)) {
-                buffer.setLength(buffer.length() - 1);
-                buffer.append(unit).append('\u1031');
-            } else {
+            } else if (pendingThawetho && isMyanmarBaseCodePoint(cp)) {
+                boolean hadE = buffer.length() > 0
+                        && buffer.charAt(buffer.length() - 1) == '\u1031';
+                if (hadE) buffer.setLength(buffer.length() - 1);
+                boolean hadPendingRa = buffer.length() > 0
+                        && buffer.charAt(buffer.length() - 1) == '\u103C'
+                        && isPreposedRaPosition(buffer, buffer.length() - 1);
+                if (hadPendingRa) buffer.setLength(buffer.length() - 1);
                 buffer.append(unit);
+                if (hadPendingRa) buffer.append('\u103C');
+                if (hadE) buffer.append('\u1031');
+                pendingThawetho = false;
+            } else if (cp == 0x103C && isPreposedRaPosition(buffer, buffer.length())) {
+                // Ra before a base is pending, rather than a medial on the
+                // preceding syllable. It is consumed when the next base arrives.
+                buffer.append(unit);
+            } else {
+                // A pending E followed by a separator/non-base is retained as
+                // literal input but cannot leak across that boundary.
+                buffer.append(unit);
+                if (pendingThawetho) pendingThawetho = false;
             }
-            if (isCanonicalDependentMark(cp)) {
+
+            if (isCanonicalDependentMark(cp) || isMyanmarBaseCodePoint(cp)) {
                 reorderTrailingDependentMarks(buffer);
             }
             offset += Character.charCount(cp);
         }
         return pendingThawetho;
+    }
+
+    private static boolean isMyanmarBaseCodePoint(int cp) {
+        return cp <= Character.MAX_VALUE && isMyanmarBaseChar((char) cp);
+    }
+
+    private static boolean isPreposedRaPosition(StringBuilder buffer, int index) {
+        if (index == 0) return true;
+        int previous = Character.codePointBefore(buffer, index);
+        return Character.isWhitespace(previous)
+                || isBoundaryPunctuation(previous)
+                || previous == 0x1039
+                || isSyllableFinal(previous);
+    }
+
+    private static boolean isBoundaryPunctuation(int cp) {
+        return cp == '.' || cp == ',' || cp == '!' || cp == '?'
+                || cp == ';' || cp == ':' || cp == '\u104A' || cp == '\u104B';
     }
 
     
