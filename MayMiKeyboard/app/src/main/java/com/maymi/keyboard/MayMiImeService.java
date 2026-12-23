@@ -251,7 +251,6 @@ public class MayMiImeService extends InputMethodService {
                     });
                 }catch(Throwable t){android.util.Log.e("MayMiImeService","Asset dictionary initialization failed",t);}
                 try{
-                try{
                     myanmarSpellChecker=new MyanmarSpellChecker(this,()->handler.post(()->{
                         if(serviceDestroyed||myanmarSpellChecker==null)return;
                         synchronized(myanmarWords){
