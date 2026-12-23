@@ -2598,11 +2598,21 @@ public class MayMiImeService extends InputMethodService {
             if(mode==LanguageMode.PALI){
                 InputConnection ic=getCurrentInputConnection();
                 CharSequence before=ic==null?null:ic.getTextBeforeCursor(24,0);
-                if(paliPhrasePredictor!=null)paliPhrasePredictor.nextWordsAsync(before,next->{
-                    if(requestId!=dictionaryRequestSequence.get()||currentLanguageMode()!=mode
-                            ||candidates==null||!typedBuffer.isEmpty())return;
-                    if(!next.isEmpty())renderCandidateWords(next);
-                });
+                if(assetDictionaryDb!=null){
+                    suggestionExecutor.execute(()->{
+                        if(requestId!=latestQueryId.get()||serviceDestroyed)return;
+                        List<String> next;
+                        try{next=assetDictionaryDb.nextPaliWords(before,3);}
+                        catch(Exception ignored){next=new ArrayList<>();}
+                        if(requestId!=latestQueryId.get()||serviceDestroyed)return;
+                        final List<String> result=next;
+                        handler.post(()->{
+                            if(requestId!=latestQueryId.get()||currentLanguageMode()!=mode
+                                    ||candidates==null||!typedBuffer.isEmpty())return;
+                            if(!result.isEmpty())renderCandidateWords(result);
+                        });
+                    });
+                }
             }
             return;
         }
@@ -2744,13 +2754,21 @@ public class MayMiImeService extends InputMethodService {
     private void requestPaliPrefixSuggestions(String prefix,List<String> fallback,int requestId){
         if(currentLanguageMode()!=LanguageMode.PALI||prefix==null||prefix.isEmpty()||paliPhrasePredictor==null)return;
         final List<String> fallbackCopy=new ArrayList<>(fallback);
-        paliPhrasePredictor.suggestAsync(prefix, results -> {
-            if(requestId!=latestQueryId.get()||requestId!=dictionaryRequestSequence.get()||currentLanguageMode()!=LanguageMode.PALI||candidates==null
-                    ||!prefix.equals(typedBuffer))return;
-            List<String> merged=new ArrayList<>();
-            for(String value:results)if(!merged.contains(value))merged.add(value);
-            for(String value:fallbackCopy)if(!merged.contains(value))merged.add(value);
-            if(!merged.isEmpty())renderCandidateWords(merged.subList(0,Math.min(3,merged.size())));
+        suggestionExecutor.execute(()->{
+            if(requestId!=latestQueryId.get()||serviceDestroyed)return;
+            List<String> results;
+            try{results=assetDictionaryDb.paliPrefix(prefix,3);}
+            catch(Exception ignored){results=new ArrayList<>();}
+            if(requestId!=latestQueryId.get()||serviceDestroyed)return;
+            final List<String> found=results;
+            handler.post(()->{
+                if(requestId!=latestQueryId.get()||requestId!=dictionaryRequestSequence.get()
+                        ||currentLanguageMode()!=LanguageMode.PALI||candidates==null||!prefix.equals(typedBuffer))return;
+                List<String> merged=new ArrayList<>();
+                for(String value:found)if(!merged.contains(value))merged.add(value);
+                for(String value:fallbackCopy)if(!merged.contains(value))merged.add(value);
+                if(!merged.isEmpty())renderCandidateWords(merged.subList(0,Math.min(3,merged.size())));
+            });
         });
     }
 
@@ -2759,7 +2777,9 @@ public class MayMiImeService extends InputMethodService {
         final String context=before.toString();
         final List<String> fallbackCopy=new ArrayList<>(fallback);
         try{
-            dictionaryExecutor.execute(()->{
+            suggestionExecutor.execute(()->{
+                final int myId=requestId;
+                if(myId!=latestQueryId.get()||serviceDestroyed)return;
                 List<String> indexed;
                 try{indexed=assetDictionaryDb.nextPaliWords(context,3);}
                 catch(Exception ignored){indexed=new ArrayList<>();}
