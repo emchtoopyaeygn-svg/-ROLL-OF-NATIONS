@@ -416,7 +416,7 @@ public class MayMiImeService extends InputMethodService {
         long now=android.os.SystemClock.uptimeMillis();
         boolean moved=oldSelStart!=newSelStart||oldSelEnd!=newSelEnd;
         if(moved&&now-lastTextKeyProcessAt>80L
-                &&(!typedBuffer.isEmpty()||!activeWordBuffer.isEmpty()||!myanglishPhraseBuffer.isEmpty())){
+                &&(!typedBuffer.isEmpty()||activeWordBuffer.length()>0||myanglishPhraseBuffer.length()>0)){
             typedBuffer="";activeWordBuffer.setLength(0);myanglishPhraseBuffer="";
             latestQueryId.incrementAndGet();dictionaryRequestSequence.incrementAndGet();
             refreshCandidates();
