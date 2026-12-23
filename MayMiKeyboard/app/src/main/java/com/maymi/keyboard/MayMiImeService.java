@@ -2549,11 +2549,6 @@ public class MayMiImeService extends InputMethodService {
 
     private void foundAddIfAbsent(List<String> values,String value){if(value!=null&&!values.contains(value))values.add(value);}
 
-    private static String normalizeMyanmarLookupKey(String value){
-        if(value==null)return "";
-        String normalized=java.text.Normalizer.normalize(value,java.text.Normalizer.Form.NFC).trim();
-        return normalized.replaceAll("[\\s\\u104A\\u104B.,;:!?]+$","").trim();
-    }
 
     private boolean isPaliSuggestion(String candidate){
         if(candidate==null||candidate.isEmpty())return false;
