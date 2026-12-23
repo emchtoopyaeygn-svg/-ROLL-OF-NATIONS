@@ -411,6 +411,44 @@ public final class ScreenTextAccessibilityService extends AccessibilityService {
         }
     }
 
+    private Bitmap cropChatRegion(Bitmap source, boolean targeted, float targetX, float targetY) {
+        float screenW = getResources().getDisplayMetrics().widthPixels;
+        float screenH = getResources().getDisplayMetrics().heightPixels;
+        float sx = source.getWidth() / Math.max(1f, screenW);
+        float sy = source.getHeight() / Math.max(1f, screenH);
+        float left, top, right, bottom;
+        if (targeted) {
+            float stripW = dp(420) * sx;
+            float stripH = dp(90) * sy;
+            float cx = targetX * sx;
+            float cy = targetY * sy;
+            left = Math.max(0f, Math.min(source.getWidth() - stripW, cx - stripW / 2f));
+            top = Math.max(0f, Math.min(source.getHeight() - stripH, cy - stripH / 2f));
+            right = Math.min(source.getWidth(), left + stripW);
+            bottom = Math.min(source.getHeight(), top + stripH);
+        } else {
+            left = source.getWidth() * 0.08f;
+            right = source.getWidth() * 0.52f;
+            top = source.getHeight() * 0.15f;
+            bottom = source.getHeight() * 0.88f;
+        }
+        int x = Math.max(0, Math.min(source.getWidth() - 1, Math.round(left)));
+        int y = Math.max(0, Math.min(source.getHeight() - 1, Math.round(top)));
+        int w = Math.max(1, Math.min(source.getWidth() - x, Math.round(right) - x));
+        int h = Math.max(1, Math.min(source.getHeight() - y, Math.round(bottom) - y));
+        return Bitmap.createBitmap(source, x, y, w, h);
+    }
+
+    private boolean isSystemUiText(String text) {
+        if (text == null) return true;
+        String normalized = text.toLowerCase(Locale.ROOT).replaceAll("[^a-z0-9 ]", " ")
+                .replaceAll("\\s+", " ").trim();
+        String[] blocked = {"all", "friends", "english", "public chat", "send", "join",
+                "full", "ranked", "brawl", "apprentice", "lobby"};
+        for (String word : blocked) if (normalized.equals(word)) return true;
+        return false;
+    }
+
     private void runOcr(Bitmap bitmap) {
         recognizerBusy = true;
         TextRecognizer recognizer = TextRecognition.getClient(TextRecognizerOptions.DEFAULT_OPTIONS);
@@ -424,8 +462,7 @@ public final class ScreenTextAccessibilityService extends AccessibilityService {
                             String value = line.getText() == null ? "" : line.getText().trim();
                             Rect bounds = line.getBoundingBox();
                             if (bounds == null || value.length() < 2 || value.length() > 120) continue;
-                            if (bounds.centerX() > width * 0.78f || bounds.centerY() < height * 0.30f
-                                    || bounds.centerY() > height * 0.94f) continue;
+                            if (isSystemUiText(value)) continue;
                             if (!value.matches("(?s).*\\p{IsLatin}.*")) continue;
                             String lower = value.toLowerCase(Locale.ROOT);
                             if (lower.equals("on") || lower.equals("off")) continue;
@@ -439,7 +476,7 @@ public final class ScreenTextAccessibilityService extends AccessibilityService {
                         seenLines.remove(first);
                     }
                     if (!newLines.isEmpty()) {
-                        int start = Math.max(0, newLines.size() - 2);
+                        int start = Math.max(0, newLines.size() - 3);
                         translateNewLines(newLines.subList(start, newLines.size()));
                     } else {
                         main.post(() -> showTranslation("ဖတ်လို့ရတဲ့ English Chat စာ မတွေ့ပါ။ Chat ကို ဖွင့်ပြီး Bubble ကို ထပ်နှိပ်ပါ။"));
