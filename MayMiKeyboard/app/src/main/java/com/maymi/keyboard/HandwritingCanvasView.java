@@ -114,12 +114,16 @@ public final class HandwritingCanvasView extends View {
     public int getStrokeCount(){return strokes.size();}
     public void clear(){strokes.clear();paths.clear();activeStroke=null;activePath=null;inkBuilder=Ink.builder();invalidate();}
     public void undo(){
-        if(activeStroke!=null){activeStroke=null;activePath=null;}
-        else if(!strokes.isEmpty()){
-            strokes.remove(strokes.size()-1);paths.remove(paths.size()-1);
-            List<Ink.Stroke> remaining=new ArrayList<>(strokes);
-            clear();
-            for(Ink.Stroke stroke:remaining){strokes.add(stroke);inkBuilder.addStroke(stroke);}
+        if(activeStroke!=null){
+            activeStroke=null;
+            activePath=null;
+        }else if(!strokes.isEmpty()){
+            strokes.remove(strokes.size()-1);
+            paths.remove(paths.size()-1);
+            // Rebuild only the recognition builder. Keep the remaining drawing
+            // paths visible; clear() here would erase every earlier stroke.
+            inkBuilder=Ink.builder();
+            for(Ink.Stroke stroke:strokes)inkBuilder.addStroke(stroke);
         }
         invalidate();
     }
