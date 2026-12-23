@@ -2015,6 +2015,7 @@ public class MayMiImeService extends InputMethodService {
         if(!suggestionsEnabled||privateInputField)return;
         if(mode==LanguageMode.ENGLISH)return; // English dictionary is intentionally empty until an English corpus is installed.
 
+        List<String> found=new ArrayList<>();
         if(typedBuffer.isEmpty()){
             if(mode==LanguageMode.PALI){
                 InputConnection ic=getCurrentInputConnection();
