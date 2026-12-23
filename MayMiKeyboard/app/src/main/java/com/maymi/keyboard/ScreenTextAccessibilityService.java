@@ -165,7 +165,7 @@ public final class ScreenTextAccessibilityService extends AccessibilityService {
         resultText.setTypeface(null, Typeface.BOLD);
         resultText.setMaxWidth(dp(220));
         resultText.setPadding(0, 0, dp(5), 0);
-        card.addView(resultText, new LinearLayout.LayoutParams(0, -2, 1f));
+        card.addView(resultText, new LinearLayout.LayoutParams(-2, -2));
 
         TextView close = new TextView(this);
         close.setText("✕");
@@ -353,7 +353,12 @@ public final class ScreenTextAccessibilityService extends AccessibilityService {
     @Override public void onInterrupt() {}
 
     private void captureGameWindow() {
-        if (Build.VERSION.SDK_INT < 30 || captureInFlight || !isMlbbForeground()) return;
+        if (Build.VERSION.SDK_INT < 30) {
+            Toast.makeText(this, "Screenshot ဘာသာပြန်ရန် Android 11 နှင့်အထက် လိုအပ်ပါတယ်။", Toast.LENGTH_LONG).show();
+            return;
+        }
+        if (captureInFlight || !isMlbbForeground()) return;
+        seenLines.clear();
         captureInFlight = true;
         lastCaptureAt = System.currentTimeMillis();
         TakeScreenshotCallback callback = new TakeScreenshotCallback() {
@@ -436,6 +441,8 @@ public final class ScreenTextAccessibilityService extends AccessibilityService {
                     if (!newLines.isEmpty()) {
                         int start = Math.max(0, newLines.size() - 2);
                         translateNewLines(newLines.subList(start, newLines.size()));
+                    } else {
+                        main.post(() -> showTranslation("ဖတ်လို့ရတဲ့ English Chat စာ မတွေ့ပါ။ Chat ကို ဖွင့်ပြီး Bubble ကို ထပ်နှိပ်ပါ။"));
                     }
                 })
                 .addOnFailureListener(error -> { /* retry on the next scheduled scan */ })
