@@ -1,9 +1,10 @@
 package com.maymi.keyboard;
 
 import android.accessibilityservice.AccessibilityService;
+import android.content.ClipData;
+import android.content.ClipboardManager;
 import android.content.ComponentName;
 import android.content.Context;
-import android.content.Intent;
 import android.graphics.Bitmap;
 import android.graphics.Color;
 import android.graphics.Rect;
@@ -16,17 +17,16 @@ import android.os.Looper;
 import android.provider.Settings;
 import android.text.TextUtils;
 import android.view.Display;
-import android.view.MotionEvent;
-import android.widget.Toast;
 import android.view.Gravity;
-import android.graphics.PixelFormat;
+import android.view.MotionEvent;
 import android.view.View;
 import android.view.WindowManager;
 import android.view.accessibility.AccessibilityEvent;
-import android.view.accessibility.AccessibilityWindowInfo;
 import android.view.accessibility.AccessibilityNodeInfo;
+import android.view.accessibility.AccessibilityWindowInfo;
 import android.widget.LinearLayout;
 import android.widget.TextView;
+import android.widget.Toast;
 
 import com.google.mlkit.vision.common.InputImage;
 import com.google.mlkit.vision.text.TextRecognition;
@@ -40,10 +40,8 @@ import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Locale;
 import java.util.Set;
-import java.util.concurrent.Executor;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
-import java.lang.ref.WeakReference;
 import java.util.concurrent.TimeUnit;
 
 import okhttp3.OkHttpClient;
@@ -51,155 +49,181 @@ import okhttp3.Request;
 import okhttp3.Response;
 
 /**
- * Opt-in, in-game MLBB chat translator. The overlay stays in the game;
- * OCR and translation run in the service without opening another Activity.
+ * User-triggered universal screen translator. Accessibility text is preferred;
+ * screenshots and on-device OCR are used only when the requested text is not exposed.
  */
 public final class ScreenTextAccessibilityService extends AccessibilityService {
     private static final String PREFS = "maymi_screen_reader";
-    private static final String MLBB_PACKAGE = "com.mobile.legends";
-    private static final long SCAN_INTERVAL_MS = 2500L;
-    private static final long RESULT_VISIBLE_MS = 8000L;
-    private static final int MAX_SEEN_LINES = 32;
-    private static volatile WeakReference<ScreenTextAccessibilityService> activeService = new WeakReference<>(null);
-    private static final Executor SCREENSHOT_EXECUTOR = Executors.newSingleThreadExecutor();
+    private static final long RESULT_VISIBLE_MS = 12000L;
+    private static final int MAX_RESULT_CHARS = 450;
+    private static volatile ScreenTextAccessibilityService activeService;
+    private static final ExecutorService SCREENSHOT_EXECUTOR = Executors.newSingleThreadExecutor();
     private static final OkHttpClient HTTP = new OkHttpClient.Builder()
-            .connectTimeout(5, TimeUnit.SECONDS).readTimeout(7, TimeUnit.SECONDS)
-            .callTimeout(9, TimeUnit.SECONDS).build();
+            .connectTimeout(6, TimeUnit.SECONDS).readTimeout(10, TimeUnit.SECONDS)
+            .callTimeout(12, TimeUnit.SECONDS).build();
 
     private final Handler main = new Handler(Looper.getMainLooper());
     private final ExecutorService translationExecutor = Executors.newSingleThreadExecutor();
-    private final Set<String> seenLines = new LinkedHashSet<>();
     private WindowManager windowManager;
     private OfflineDictionaryDb dictionaryDb;
-    private TextView gameBubble;
+    private TextView bubble;
     private WindowManager.LayoutParams bubbleParams;
     private LinearLayout resultCard;
-    private LinearLayout translationBubble;
+    private LinearLayout resultContent;
+    private TextView directionPill;
+    private TextView originalValue;
+    private TextView translatedValue;
     private WindowManager.LayoutParams resultParams;
-    private float touchDownRawX;
-    private float touchDownRawY;
-    private int touchDownWindowX;
-    private int touchDownWindowY;
-    private boolean bubbleDragged;
-    private boolean bubbleDockedRight = true;
+    private float downX, downY;
+    private int downWindowX, downWindowY;
+    private boolean dragged;
+    private boolean dockedRight = true;
     private boolean overlayShown;
-    private boolean autoTranslateEnabled;
+    private boolean translatorEnabled;
     private boolean captureInFlight;
-    private boolean recognizerBusy;
-    private long lastCaptureAt;
-    private Runnable pollRunnable;
-
-    public interface CaptureCallback {
-        void onCaptured(Bitmap bitmap);
-        void onError(int errorCode);
-    }
+    private String currentOriginal = "";
+    private String currentTranslation = "";
+    private boolean currentMyanmarToEnglish;
 
     @Override public void onCreate() {
         super.onCreate();
-        activeService = new WeakReference<>(this);
+        activeService = this;
         windowManager = (WindowManager) getSystemService(WINDOW_SERVICE);
         dictionaryDb = new OfflineDictionaryDb(this);
     }
 
-    public static boolean startGameOverlay() {
-        ScreenTextAccessibilityService service = activeService.get();
-        if (service == null) return false;
-        return service.enableGameTranslator();
+    public static boolean startScreenTranslator() {
+        ScreenTextAccessibilityService service = activeService;
+        return service != null && service.enableScreenTranslator();
     }
+
+    /** Compatibility alias for older Settings and TranslatorActivity call sites. */
+    public static boolean startGameOverlay() { return startScreenTranslator(); }
 
     public static void stopGameOverlay() {
-        ScreenTextAccessibilityService service = activeService.get();
-        if (service != null) service.disableGameTranslator(true);
+        ScreenTextAccessibilityService service = activeService;
+        if (service != null) service.disableScreenTranslator(true);
     }
 
-    private boolean enableGameTranslator() {
-        if (!GameTranslatorSetup.hasOverlayPermission(this)) return false;
+    private boolean enableScreenTranslator() {
+        if (!hasOverlayPermission(this)) return false;
         if (!showOverlay()) return false;
-        autoTranslateEnabled = true;
+        translatorEnabled = true;
         return true;
     }
 
-    private void disableGameTranslator(boolean remove) {
-        autoTranslateEnabled = false;
+    private void disableScreenTranslator(boolean remove) {
+        translatorEnabled = false;
         main.removeCallbacks(hideTranslation);
         if (remove) removeOverlay();
     }
 
+    private static boolean hasOverlayPermission(Context context) {
+        return Build.VERSION.SDK_INT < 23 || Settings.canDrawOverlays(context);
+    }
+
     private boolean showOverlay() {
         if (overlayShown) return true;
-        if (windowManager == null || !GameTranslatorSetup.hasOverlayPermission(this)) return false;
+        if (windowManager == null || !hasOverlayPermission(this)) return false;
 
-        TextView bubble = new TextView(this);
-        bubble.setText("文");
-        bubble.setTextColor(Color.WHITE);
-        bubble.setTextSize(18);
-        bubble.setTypeface(null, Typeface.BOLD);
-        bubble.setGravity(Gravity.CENTER);
-        bubble.setAlpha(0.85f);
-        bubble.setBackground(rounded(Color.rgb(67, 75, 112), dp(19), Color.argb(220, 205, 210, 255)));
-        bubble.setContentDescription("MayMi Game Translator");
+        TextView floating = new TextView(this);
+        floating.setText("文");
+        floating.setTextColor(Color.WHITE);
+        floating.setTextSize(18);
+        floating.setTypeface(null, Typeface.BOLD);
+        floating.setGravity(Gravity.CENTER);
+        floating.setElevation(dp(8));
+        floating.setBackground(rounded(Color.argb(225, 67, 75, 112), dp(20), Color.argb(235, 205, 210, 255)));
+        floating.setContentDescription("MayMi Floating Screen Translator");
         bubbleParams = new WindowManager.LayoutParams(
-                dp(38), dp(38),
-                Build.VERSION.SDK_INT >= 26
-                        ? WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY
+                dp(40), dp(40),
+                Build.VERSION.SDK_INT >= 26 ? WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY
                         : WindowManager.LayoutParams.TYPE_PHONE,
                 WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE
                         | WindowManager.LayoutParams.FLAG_NOT_TOUCH_MODAL
                         | WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN,
-                PixelFormat.TRANSLUCENT);
+                android.graphics.PixelFormat.TRANSLUCENT);
         bubbleParams.gravity = Gravity.TOP | Gravity.RIGHT;
         bubbleParams.x = dp(8);
-        bubbleParams.y = dp(128);
-        bubble.setOnTouchListener((view, event) -> handleBubbleTouch(event));
+        bubbleParams.y = dp(140);
+        floating.setOnTouchListener((view, event) -> handleBubbleTouch(event));
 
         LinearLayout card = new LinearLayout(this);
-        card.setOrientation(LinearLayout.HORIZONTAL);
-        card.setGravity(Gravity.CENTER_VERTICAL);
-        card.setPadding(dp(10), dp(8), dp(5), dp(8));
-        card.setBackground(rounded(Color.argb(238, 20, 24, 34), dp(13),
-                Color.argb(205, 148, 163, 184)));
+        card.setOrientation(LinearLayout.VERTICAL);
+        card.setPadding(dp(12), dp(10), dp(12), dp(10));
+        card.setElevation(dp(14));
+        card.setBackground(rounded(Color.argb(242, 24, 28, 38), dp(15), Color.argb(210, 160, 174, 196)));
         card.setVisibility(View.GONE);
 
-        LinearLayout resultList = new LinearLayout(this);
-        resultList.setOrientation(LinearLayout.VERTICAL);
-        resultList.setGravity(Gravity.CENTER_VERTICAL);
-        resultList.setPadding(0, 0, dp(5), 0);
-        card.addView(resultList, new LinearLayout.LayoutParams(dp(250), -2));
+        LinearLayout header = new LinearLayout(this);
+        header.setGravity(Gravity.CENTER_VERTICAL);
+        TextView heading = label("MayMi • Screen Translator", 12, Color.rgb(190, 198, 255), true);
+        header.addView(heading, new LinearLayout.LayoutParams(0, -2, 1));
+        directionPill = label("Auto → မြန်မာ", 11, Color.WHITE, true);
+        directionPill.setGravity(Gravity.CENTER);
+        directionPill.setPadding(dp(9), dp(6), dp(9), dp(6));
+        directionPill.setBackground(rounded(Color.rgb(65, 74, 100), dp(16), Color.rgb(128, 143, 180)));
+        directionPill.setOnClickListener(v -> toggleDirection());
+        header.addView(directionPill);
+        card.addView(header);
 
-        TextView close = new TextView(this);
-        close.setText("✕");
-        close.setTextColor(Color.rgb(220, 224, 240));
-        close.setTextSize(17);
+        TextView originalTitle = label("Original Text", 10, Color.rgb(164, 174, 194), true);
+        LinearLayout.LayoutParams titleParams = wrap();
+        titleParams.topMargin = dp(8);
+        card.addView(originalTitle, titleParams);
+        originalValue = label("", 13, Color.WHITE, false);
+        originalValue.setMaxLines(4);
+        card.addView(originalValue, wrap());
+
+        TextView translatedTitle = label("Translated Text", 10, Color.rgb(164, 174, 194), true);
+        LinearLayout.LayoutParams translatedTitleParams = wrap();
+        translatedTitleParams.topMargin = dp(7);
+        card.addView(translatedTitle, translatedTitleParams);
+        translatedValue = label("", 15, Color.WHITE, true);
+        translatedValue.setMaxLines(5);
+        card.addView(translatedValue, wrap());
+
+        LinearLayout actions = new LinearLayout(this);
+        actions.setGravity(Gravity.END | Gravity.CENTER_VERTICAL);
+        TextView copy = label("Copy", 12, Color.WHITE, true);
+        copy.setGravity(Gravity.CENTER);
+        copy.setPadding(dp(14), dp(8), dp(14), dp(8));
+        copy.setBackground(rounded(Color.rgb(58, 72, 105), dp(10), Color.rgb(115, 132, 175)));
+        copy.setOnClickListener(v -> copyTranslation());
+        actions.addView(copy);
+        TextView close = label("✕", 15, Color.WHITE, true);
         close.setGravity(Gravity.CENTER);
-        card.addView(close, new LinearLayout.LayoutParams(dp(30), dp(34)));
+        close.setPadding(dp(14), dp(8), dp(8), dp(8));
         close.setOnClickListener(v -> hideTranslation.run());
+        actions.addView(close);
+        LinearLayout.LayoutParams actionsParams = wrap();
+        actionsParams.topMargin = dp(8);
+        card.addView(actions, actionsParams);
 
         resultParams = new WindowManager.LayoutParams(
-                WindowManager.LayoutParams.WRAP_CONTENT, WindowManager.LayoutParams.WRAP_CONTENT,
-                Build.VERSION.SDK_INT >= 26
-                        ? WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY
+                WindowManager.LayoutParams.MATCH_PARENT, WindowManager.LayoutParams.WRAP_CONTENT,
+                Build.VERSION.SDK_INT >= 26 ? WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY
                         : WindowManager.LayoutParams.TYPE_PHONE,
                 WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE
                         | WindowManager.LayoutParams.FLAG_NOT_TOUCH_MODAL
                         | WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN,
-                PixelFormat.TRANSLUCENT);
+                android.graphics.PixelFormat.TRANSLUCENT);
         resultParams.gravity = Gravity.TOP | Gravity.CENTER_HORIZONTAL;
-        resultParams.y = dp(64);
+        resultParams.x = dp(12);
+        resultParams.y = dp(54);
 
         try {
-            windowManager.addView(bubble, bubbleParams);
+            windowManager.addView(floating, bubbleParams);
             windowManager.addView(card, resultParams);
-            gameBubble = bubble;
+            bubble = floating;
             resultCard = card;
-            translationBubble = resultList;
             overlayShown = true;
             return true;
-        } catch (Exception ignored) {
-            try { windowManager.removeView(bubble); } catch (Exception ignoredAgain) {}
-            try { windowManager.removeView(card); } catch (Exception ignoredAgain) {}
-            gameBubble = null;
+        } catch (Exception error) {
+            try { windowManager.removeView(floating); } catch (Exception ignored) {}
+            try { windowManager.removeView(card); } catch (Exception ignored) {}
+            bubble = null;
             resultCard = null;
-            translationBubble = null;
             bubbleParams = null;
             resultParams = null;
             overlayShown = false;
@@ -207,431 +231,471 @@ public final class ScreenTextAccessibilityService extends AccessibilityService {
         }
     }
 
+    private TextView label(String text, int size, int color, boolean bold) {
+        TextView view = new TextView(this);
+        view.setText(text);
+        view.setTextSize(size);
+        view.setTextColor(color);
+        if (bold) view.setTypeface(null, Typeface.BOLD);
+        return view;
+    }
+
+    private LinearLayout.LayoutParams wrap() { return new LinearLayout.LayoutParams(-1, -2); }
+
     private boolean handleBubbleTouch(MotionEvent event) {
-        if (bubbleParams == null || gameBubble == null) return false;
+        if (bubbleParams == null || bubble == null) return false;
         switch (event.getAction()) {
             case MotionEvent.ACTION_DOWN:
-                touchDownRawX = event.getRawX();
-                touchDownRawY = event.getRawY();
-                touchDownWindowX = Math.round(event.getRawX() - dp(19));
-                touchDownWindowY = Math.round(event.getRawY() - dp(19));
-                bubbleDragged = false;
+                downX = event.getRawX();
+                downY = event.getRawY();
+                downWindowX = Math.round(event.getRawX() - dp(20));
+                downWindowY = Math.round(event.getRawY() - dp(20));
+                dragged = false;
                 return true;
             case MotionEvent.ACTION_MOVE:
-                float dx = event.getRawX() - touchDownRawX;
-                float dy = event.getRawY() - touchDownRawY;
-                if (Math.abs(dx) > dp(5) || Math.abs(dy) > dp(5)) bubbleDragged = true;
-                if (bubbleDragged) {
+                float dx = event.getRawX() - downX;
+                float dy = event.getRawY() - downY;
+                if (Math.abs(dx) > dp(7) || Math.abs(dy) > dp(7)) dragged = true;
+                if (dragged) {
                     bubbleParams.gravity = Gravity.TOP | Gravity.LEFT;
-                    bubbleParams.x = Math.max(0, touchDownWindowX + Math.round(dx));
-                    bubbleParams.y = Math.max(dp(64), touchDownWindowY + Math.round(dy));
-                    try { windowManager.updateViewLayout(gameBubble, bubbleParams); } catch (Exception ignored) {}
+                    bubbleParams.x = Math.max(0, downWindowX + Math.round(dx));
+                    bubbleParams.y = Math.max(dp(30), downWindowY + Math.round(dy));
+                    try { windowManager.updateViewLayout(bubble, bubbleParams); } catch (Exception ignored) {}
                 }
                 return true;
             case MotionEvent.ACTION_UP:
-                if (!isMlbbForeground()) {
-                    Toast.makeText(this, "MLBB ဂိမ်းထဲမှာ Bubble ကိုနှိပ်ပါ။", Toast.LENGTH_SHORT).show();
-                } else if (bubbleDragged) {
-                    float targetX = event.getRawX();
-                    float targetY = event.getRawY();
-                    int screenWidth = getResources().getDisplayMetrics().widthPixels;
-                    if (targetX < dp(70) || targetX > screenWidth - dp(70)) {
-                        snapBubbleToNearestEdge(targetX, targetY);
-                    } else {
-                        bubbleDockedRight = false;
-                        bubbleParams.gravity = Gravity.TOP | Gravity.LEFT;
-                        bubbleParams.x = Math.max(0, Math.round(targetX - dp(19)));
-                        bubbleParams.y = Math.max(dp(64), Math.round(targetY - dp(19)));
-                        try { windowManager.updateViewLayout(gameBubble, bubbleParams); } catch (Exception ignored) {}
-                    }
-                    requestCapture(true, targetX, targetY);
+                float x = event.getRawX();
+                float y = event.getRawY();
+                if (dragged) {
+                    dockBubble(x, y);
+                    requestTargetedTranslation(x, y);
                 } else {
-                    float targetX = bubbleParams.x + dp(19);
-                    float targetY = bubbleParams.y + dp(19);
-                    requestCapture(!bubbleDockedRight, targetX, targetY);
+                    requestFullScreenTranslation();
                 }
                 return true;
             case MotionEvent.ACTION_CANCEL:
-                snapBubbleToNearestEdge(event.getRawX(), event.getRawY());
+                dockBubble(event.getRawX(), event.getRawY());
                 return true;
             default:
                 return true;
         }
     }
 
-    private void snapBubbleToNearestEdge(float rawX, float rawY) {
-        if (bubbleParams == null || gameBubble == null) return;
-        int screenWidth = getResources().getDisplayMetrics().widthPixels;
-        int screenHeight = getResources().getDisplayMetrics().heightPixels;
-        boolean left = rawX < screenWidth / 2f;
-        bubbleDockedRight = !left;
+    private void dockBubble(float rawX, float rawY) {
+        if (bubbleParams == null || bubble == null) return;
+        int width = getResources().getDisplayMetrics().widthPixels;
+        int height = getResources().getDisplayMetrics().heightPixels;
+        boolean left = rawX < width / 2f;
+        dockedRight = !left;
         bubbleParams.gravity = Gravity.TOP | (left ? Gravity.LEFT : Gravity.RIGHT);
         bubbleParams.x = dp(8);
-        int minY = dp(120);
-        int maxY = screenHeight - dp(180) - dp(38);
-        if (maxY < minY) maxY = Math.max(0, (screenHeight - dp(38)) / 2);
-        bubbleParams.y = Math.max(minY, Math.min(maxY, Math.round(rawY - dp(19))));
-        try { windowManager.updateViewLayout(gameBubble, bubbleParams); } catch (Exception ignored) {}
+        int maxY = Math.max(dp(40), height - dp(90));
+        bubbleParams.y = Math.max(dp(48), Math.min(maxY, Math.round(rawY - dp(20))));
+        try { windowManager.updateViewLayout(bubble, bubbleParams); } catch (Exception ignored) {}
     }
 
-    private void removeOverlay() {
-        if (windowManager != null) {
-            if (gameBubble != null) try { windowManager.removeView(gameBubble); } catch (Exception ignored) {}
-            if (resultCard != null) try { windowManager.removeView(resultCard); } catch (Exception ignored) {}
-        }
-        gameBubble = null;
-        resultCard = null;
-        translationBubble = null;
-        bubbleParams = null;
-        resultParams = null;
-        overlayShown = false;
+    private void hideBubbleForCapture() {
+        if (bubble != null) bubble.setVisibility(View.INVISIBLE);
     }
 
-    private GradientDrawable rounded(int color, float radius, int stroke) {
-        GradientDrawable drawable = new GradientDrawable();
-        drawable.setColor(color);
-        drawable.setCornerRadius(radius);
-        drawable.setStroke(dp(1), stroke);
-        return drawable;
+    private void restoreBubble() {
+        main.post(() -> { if (bubble != null) bubble.setVisibility(View.VISIBLE); });
     }
 
-    private int dp(float value) {
-        return Math.round(value * getResources().getDisplayMetrics().density);
+    private void requestTargetedTranslation(float x, float y) {
+        if (!translatorEnabled || captureInFlight) return;
+        hideBubbleForCapture();
+        main.postDelayed(() -> {
+            String nodeText = findTextAt(x, y);
+            if (!nodeText.isEmpty()) {
+                restoreBubble();
+                translateAndShow(nodeText);
+            } else {
+                captureScreen(true, x, y);
+            }
+        }, 90L);
     }
 
-
-
-    private void scheduleNextScan(long delay) {
-        if (!autoTranslateEnabled) return;
-        if (pollRunnable == null) {
-            pollRunnable = new Runnable() {
-                @Override public void run() {
-                    if (!autoTranslateEnabled) return;
-                    if (isMlbbForeground() && !captureInFlight && !recognizerBusy) {
-                        long wait = SCAN_INTERVAL_MS - (System.currentTimeMillis() - lastCaptureAt);
-                        if (wait <= 0) captureGameWindow();
-                    }
-                    main.postDelayed(this, SCAN_INTERVAL_MS);
-                }
-            };
-        }
-        main.removeCallbacks(pollRunnable);
-        main.postDelayed(pollRunnable, delay);
+    private void requestFullScreenTranslation() {
+        if (!translatorEnabled || captureInFlight) return;
+        hideBubbleForCapture();
+        main.postDelayed(() -> {
+            String visibleText = collectVisibleScreenText();
+            if (!visibleText.isEmpty()) {
+                restoreBubble();
+                translateAndShow(firstMeaningfulSentences(visibleText));
+            } else {
+                captureScreen(false, 0f, 0f);
+            }
+        }, 90L);
     }
 
-    private boolean isMlbbForeground() {
-        AccessibilityNodeInfo root = null;
+    private String findTextAt(float x, float y) {
+        List<AccessibilityNodeInfo> roots = getApplicationRoots();
         try {
-            root = getRootInActiveWindow();
-            if (root != null && root.getPackageName() != null
-                    && MLBB_PACKAGE.contentEquals(root.getPackageName())) return true;
+            for (AccessibilityNodeInfo root : roots) {
+                String found = findNodeAt(root, x, y);
+                if (!found.isEmpty()) return found;
+            }
+        } finally {
+            for (AccessibilityNodeInfo root : roots) root.recycle();
+        }
+        return "";
+    }
+
+    private String findNodeAt(AccessibilityNodeInfo node, float x, float y) {
+        if (node == null || !node.isVisibleToUser()) return "";
+        Rect bounds = new Rect();
+        node.getBoundsInScreen(bounds);
+        if (!bounds.contains(Math.round(x), Math.round(y))) return "";
+        String best = "";
+        for (int i = 0; i < node.getChildCount(); i++) {
+            AccessibilityNodeInfo child = node.getChild(i);
+            if (child != null) {
+                String childText = findNodeAt(child, x, y);
+                child.recycle();
+                if (!childText.isEmpty()) best = childText;
+            }
+        }
+        if (!best.isEmpty()) return best;
+        CharSequence text = node.getText();
+        if (isMeaningful(text)) return normalize(text.toString());
+        CharSequence description = node.getContentDescription();
+        return isMeaningful(description) ? normalize(description.toString()) : "";
+    }
+
+    private String collectVisibleScreenText() {
+        List<AccessibilityNodeInfo> roots = getApplicationRoots();
+        LinkedHashSet<String> lines = new LinkedHashSet<>();
+        try {
+            for (AccessibilityNodeInfo root : roots) collectNodeText(root, lines);
+        } finally {
+            for (AccessibilityNodeInfo root : roots) root.recycle();
+        }
+        StringBuilder all = new StringBuilder();
+        for (String line : lines) {
+            if (all.length() > 0) all.append('\n');
+            all.append(line);
+        }
+        return all.toString();
+    }
+
+    private void collectNodeText(AccessibilityNodeInfo node, Set<String> lines) {
+        if (node == null || !node.isVisibleToUser()) return;
+        Rect bounds = new Rect();
+        node.getBoundsInScreen(bounds);
+        // Skip status/navigation chrome and tiny clock, battery, and icon labels.
+        if (bounds.bottom <= dp(28) || bounds.height() < dp(9) || bounds.width() < dp(12)) return;
+        CharSequence text = node.getText();
+        if (isMeaningful(text)) lines.add(normalize(text.toString()));
+        else {
+            CharSequence description = node.getContentDescription();
+            if (isMeaningful(description)) lines.add(normalize(description.toString()));
+        }
+        for (int i = 0; i < node.getChildCount(); i++) {
+            AccessibilityNodeInfo child = node.getChild(i);
+            if (child != null) {
+                collectNodeText(child, lines);
+                child.recycle();
+            }
+        }
+    }
+
+    private List<AccessibilityNodeInfo> getApplicationRoots() {
+        List<AccessibilityNodeInfo> roots = new ArrayList<>();
+        try {
+            AccessibilityNodeInfo active = getRootInActiveWindow();
+            if (active != null) roots.add(active);
             for (AccessibilityWindowInfo window : getWindows()) {
                 if (window.getType() != AccessibilityWindowInfo.TYPE_APPLICATION) continue;
-                AccessibilityNodeInfo windowRoot = window.getRoot();
-                boolean match = windowRoot != null && windowRoot.getPackageName() != null
-                        && MLBB_PACKAGE.contentEquals(windowRoot.getPackageName());
-                if (windowRoot != null) windowRoot.recycle();
-                if (match) return true;
-            }
-        } catch (Exception ignored) {
-        } finally {
-            if (root != null) root.recycle();
-        }
-        return false;
-    }
-
-    @Override public void onAccessibilityEvent(AccessibilityEvent event) {
-        // Screen capture and translation are user-triggered only by tapping the floating bubble.
-    }
-
-    private void acceptAccessibilityLine(CharSequence raw) {
-        if (raw == null) return;
-        String value = raw.toString().trim();
-        if (value.length() < 2 || value.length() > 120
-                || !value.matches("(?s).*\\p{IsLatin}.*")) return;
-        String key = value.toLowerCase(Locale.ROOT).replaceAll("\\s+", " ").trim();
-        if (key.equals("on") || key.equals("off") || !seenLines.add(key)) return;
-        while (seenLines.size() > MAX_SEEN_LINES) {
-            String first = seenLines.iterator().next();
-            seenLines.remove(first);
-        }
-        translateNewLines(java.util.Collections.singletonList(value));
-    }
-
-    @Override public void onInterrupt() {}
-
-    private void requestCapture(boolean targeted, float targetX, float targetY) {
-        if (gameBubble == null) return;
-        gameBubble.setVisibility(View.INVISIBLE);
-        main.postDelayed(() -> captureGameWindow(targeted, targetX, targetY), 110L);
-    }
-
-    private void restoreBubbleAfterCapture() {
-        main.post(() -> {
-            if (gameBubble != null) gameBubble.setVisibility(View.VISIBLE);
-        });
-    }
-
-    private void captureGameWindow() {
-        captureGameWindow(false, 0f, 0f);
-    }
-
-    private void captureGameWindow(boolean targeted, float targetX, float targetY) {
-        if (Build.VERSION.SDK_INT < 30) {
-            Toast.makeText(this, "Screenshot ဘာသာပြန်ရန် Android 11 နှင့်အထက် လိုအပ်ပါတယ်။", Toast.LENGTH_LONG).show();
-            restoreBubbleAfterCapture();
-            return;
-        }
-        if (!autoTranslateEnabled || captureInFlight || !isMlbbForeground()) {
-            restoreBubbleAfterCapture();
-            return;
-        }
-        seenLines.clear();
-        captureInFlight = true;
-        lastCaptureAt = System.currentTimeMillis();
-        TakeScreenshotCallback callback = new TakeScreenshotCallback() {
-            @Override public void onSuccess(ScreenshotResult result) {
-                Bitmap software = null;
-                HardwareBuffer buffer = null;
-                try {
-                    buffer = result.getHardwareBuffer();
-                    Bitmap hardwareBitmap = buffer == null ? null : Bitmap.wrapHardwareBuffer(buffer, result.getColorSpace());
-                    if (hardwareBitmap != null) {
-                        software = hardwareBitmap.copy(Bitmap.Config.ARGB_8888, false);
-                        hardwareBitmap.recycle();
+                AccessibilityNodeInfo root = window.getRoot();
+                if (root != null) {
+                    boolean duplicate = false;
+                    for (AccessibilityNodeInfo existing : roots) {
+                        if (existing.equals(root)) { duplicate = true; break; }
                     }
-                } catch (Exception ignored) {
-                } finally {
-                    if (buffer != null) buffer.close();
+                    if (duplicate) root.recycle(); else roots.add(root);
                 }
-                if (software == null) {
-                    captureInFlight = false;
-                    restoreBubbleAfterCapture();
-                    return;
-                }
-                restoreBubbleAfterCapture();
-                Bitmap cropped = cropChatRegion(software, targeted, targetX, targetY);
-                if (cropped != software) software.recycle();
-                runOcr(cropped);
             }
+        } catch (Exception ignored) {}
+        return roots;
+    }
 
-            @Override public void onFailure(int errorCode) {
-                captureInFlight = false;
-                restoreBubbleAfterCapture();
-            }
-        };
+    private boolean isMeaningful(CharSequence value) {
+        if (value == null) return false;
+        String clean = normalize(value.toString());
+        if (clean.length() < 2 || clean.length() > 600) return false;
+        return clean.matches("(?s).*\\p{L}.*");
+    }
 
-        if (Build.VERSION.SDK_INT >= 34) {
-            try {
-                for (AccessibilityWindowInfo window : getWindows()) {
-                    if (window.getType() != AccessibilityWindowInfo.TYPE_APPLICATION) continue;
-                    AccessibilityNodeInfo root = window.getRoot();
-                    boolean isGame = root != null && root.getPackageName() != null
-                            && MLBB_PACKAGE.contentEquals(root.getPackageName());
-                    if (root != null) root.recycle();
-                    if (isGame) {
-                        takeScreenshotOfWindow(window.getId(), SCREENSHOT_EXECUTOR, callback);
+    private String normalize(String value) {
+        return value == null ? "" : value.replace('\u00a0', ' ').replaceAll("\\s+", " ").trim();
+    }
+
+    private String firstMeaningfulSentences(String text) {
+        String clean = normalize(text);
+        String[] chunks = clean.split("(?<=[.!?။])\\s+|\\n+");
+        StringBuilder result = new StringBuilder();
+        int count = 0;
+        for (String chunk : chunks) {
+            String sentence = chunk.trim();
+            if (sentence.length() < 3 || !sentence.matches("(?s).*\\p{L}.*")) continue;
+            if (result.length() > 0) result.append(' ');
+            result.append(sentence);
+            if (++count >= 3 || result.length() >= MAX_RESULT_CHARS) break;
+        }
+        if (result.length() > MAX_RESULT_CHARS) return result.substring(0, MAX_RESULT_CHARS);
+        return result.toString();
+    }
+
+    private void captureScreen(boolean targeted, float x, float y) {
+        if (Build.VERSION.SDK_INT < 30) {
+            restoreBubble();
+            Toast.makeText(this, "Screenshot OCR အတွက် Android 11 နှင့်အထက် လိုအပ်ပါတယ်။", Toast.LENGTH_LONG).show();
+            return;
+        }
+        if (captureInFlight) { restoreBubble(); return; }
+        captureInFlight = true;
+        try {
+            takeScreenshot(Display.DEFAULT_DISPLAY, SCREENSHOT_EXECUTOR, new TakeScreenshotCallback() {
+                @Override public void onSuccess(ScreenshotResult result) {
+                    Bitmap software = null;
+                    HardwareBuffer buffer = null;
+                    try {
+                        buffer = result.getHardwareBuffer();
+                        Bitmap hardware = buffer == null ? null : Bitmap.wrapHardwareBuffer(buffer, result.getColorSpace());
+                        if (hardware != null) {
+                            software = hardware.copy(Bitmap.Config.ARGB_8888, false);
+                            hardware.recycle();
+                        }
+                    } catch (Exception ignored) {
+                    } finally {
+                        if (buffer != null) buffer.close();
+                    }
+                    if (software == null) {
+                        captureInFlight = false;
+                        restoreBubble();
                         return;
                     }
+                    Bitmap cropped = cropForRequest(software, targeted, x, y);
+                    if (cropped != software) software.recycle();
+                    restoreBubble();
+                    runOcr(cropped, targeted);
                 }
-            } catch (Exception ignored) {
-            }
-        }
-        try {
-            takeScreenshot(Display.DEFAULT_DISPLAY, SCREENSHOT_EXECUTOR, callback);
-        } catch (Exception ignored) {
+
+                @Override public void onFailure(int errorCode) {
+                    captureInFlight = false;
+                    restoreBubble();
+                    main.post(() -> Toast.makeText(ScreenTextAccessibilityService.this,
+                            "ဒီမျက်နှာပြင်ကို Screenshot မဖတ်နိုင်ပါ။ Secure screen ဖြစ်နိုင်ပါတယ်။",
+                            Toast.LENGTH_LONG).show());
+                }
+            });
+        } catch (Exception error) {
             captureInFlight = false;
-            restoreBubbleAfterCapture();
+            restoreBubble();
         }
     }
 
-    private Bitmap cropChatRegion(Bitmap source, boolean targeted, float targetX, float targetY) {
-        float screenW = getResources().getDisplayMetrics().widthPixels;
-        float screenH = getResources().getDisplayMetrics().heightPixels;
-        float sx = source.getWidth() / Math.max(1f, screenW);
-        float sy = source.getHeight() / Math.max(1f, screenH);
-        float left, top, right, bottom;
-        if (targeted) {
-            float stripW = dp(420) * sx;
-            float stripH = dp(90) * sy;
-            float cx = targetX * sx;
-            float cy = targetY * sy;
-            left = Math.max(0f, Math.min(source.getWidth() - stripW, cx - stripW / 2f));
-            top = Math.max(0f, Math.min(source.getHeight() - stripH, cy - stripH / 2f));
-            right = Math.min(source.getWidth(), left + stripW);
-            bottom = Math.min(source.getHeight(), top + stripH);
-        } else {
-            left = source.getWidth() * 0.08f;
-            right = source.getWidth() * 0.52f;
-            top = source.getHeight() * 0.15f;
-            bottom = source.getHeight() * 0.88f;
-        }
-        int x = Math.max(0, Math.min(source.getWidth() - 1, Math.round(left)));
-        int y = Math.max(0, Math.min(source.getHeight() - 1, Math.round(top)));
-        int w = Math.max(1, Math.min(source.getWidth() - x, Math.round(right) - x));
-        int h = Math.max(1, Math.min(source.getHeight() - y, Math.round(bottom) - y));
-        return Bitmap.createBitmap(source, x, y, w, h);
+    private Bitmap cropForRequest(Bitmap source, boolean targeted, float x, float y) {
+        if (!targeted) return source;
+        float displayWidth = getResources().getDisplayMetrics().widthPixels;
+        float displayHeight = getResources().getDisplayMetrics().heightPixels;
+        float sx = source.getWidth() / Math.max(1f, displayWidth);
+        float sy = source.getHeight() / Math.max(1f, displayHeight);
+        float halfW = dp(190) * sx;
+        float halfH = dp(105) * sy;
+        float cx = x * sx;
+        float cy = y * sy;
+        int left = Math.max(0, Math.min(source.getWidth() - 1, Math.round(cx - halfW)));
+        int top = Math.max(0, Math.min(source.getHeight() - 1, Math.round(cy - halfH)));
+        int right = Math.max(left + 1, Math.min(source.getWidth(), Math.round(cx + halfW)));
+        int bottom = Math.max(top + 1, Math.min(source.getHeight(), Math.round(cy + halfH)));
+        return Bitmap.createBitmap(source, left, top, right - left, bottom - top);
     }
 
-    private boolean isSystemUiText(String text) {
-        if (text == null) return true;
-        String normalized = text.toLowerCase(Locale.ROOT).replaceAll("[^a-z0-9 ]", " ")
-                .replaceAll("\\s+", " ").trim();
-        String[] blocked = {"all", "friends", "english", "public chat", "send", "join",
-                "full", "ranked", "brawl", "apprentice", "lobby"};
-        for (String word : blocked) if (normalized.equals(word)) return true;
-        return false;
-    }
-
-    private void runOcr(Bitmap bitmap) {
-        recognizerBusy = true;
+    private void runOcr(Bitmap bitmap, boolean targeted) {
         TextRecognizer recognizer = TextRecognition.getClient(TextRecognizerOptions.DEFAULT_OPTIONS);
         recognizer.process(InputImage.fromBitmap(bitmap, 0))
                 .addOnSuccessListener(result -> {
-                    List<String> newLines = new ArrayList<>();
-                    int width = bitmap.getWidth();
-                    int height = bitmap.getHeight();
+                    StringBuilder found = new StringBuilder();
                     for (com.google.mlkit.vision.text.Text.TextBlock block : result.getTextBlocks()) {
                         for (com.google.mlkit.vision.text.Text.Line line : block.getLines()) {
-                            String value = line.getText() == null ? "" : line.getText().trim();
+                            String value = normalize(line.getText());
                             Rect bounds = line.getBoundingBox();
-                            if (bounds == null || value.length() < 2 || value.length() > 120) continue;
-                            if (isSystemUiText(value)) continue;
-                            if (!value.matches("(?s).*\\p{IsLatin}.*")) continue;
-                            String lower = value.toLowerCase(Locale.ROOT);
-                            if (lower.equals("on") || lower.equals("off")) continue;
-                            String key = lower.replaceAll("\\s+", " ").trim();
-                            if (key.isEmpty() || !seenLines.add(key)) continue;
-                            newLines.add(value);
+                            if (value.length() < 2 || bounds == null) continue;
+                            if (!targeted && bounds.bottom <= dp(28)) continue;
+                            if (!value.matches("(?s).*\\p{L}.*")) continue;
+                            if (found.length() > 0) found.append(' ');
+                            found.append(value);
                         }
                     }
-                    while (seenLines.size() > MAX_SEEN_LINES) {
-                        String first = seenLines.iterator().next();
-                        seenLines.remove(first);
-                    }
-                    if (!newLines.isEmpty()) {
-                        int start = Math.max(0, newLines.size() - 3);
-                        translateNewLines(newLines.subList(start, newLines.size()));
+                    String text = targeted ? normalize(found.toString()) : firstMeaningfulSentences(found.toString());
+                    if (text.isEmpty()) {
+                        showMessage("ဒီနေရာမှာ ဖတ်လို့ရတဲ့စာ မတွေ့ပါ။ စာသားကို ပိုနီးနီးချိန်ပြီး ထပ်စမ်းပါ။");
                     } else {
-                        main.post(() -> showTranslation(java.util.Collections.singletonList(
-                                new String[]{"", "ဖတ်လို့ရတဲ့ English Chat စာ မတွေ့ပါ။ Chat ကို ဖွင့်ပြီး Bubble ကို ထပ်နှိပ်ပါ."})));
+                        translateAndShow(text);
                     }
                 })
-                .addOnFailureListener(error -> { /* retry on the next scheduled scan */ })
+                .addOnFailureListener(error -> showMessage("OCR ဖတ်မရပါ။ နောက်တစ်ကြိမ် ထပ်စမ်းပါ။"))
                 .addOnCompleteListener(task -> {
                     recognizer.close();
                     bitmap.recycle();
-                    recognizerBusy = false;
                     captureInFlight = false;
                 });
     }
 
-    private String gamingPhraseTranslation(String source) {
-        String key = source.toLowerCase(Locale.ROOT).replaceAll("[^a-z0-9 ]", " ")
-                .replaceAll("\\s+", " ").trim();
-        if ("play po".equals(key)) return "ကစားပေးပါနော်";
-        if ("core mid".equals(key)) return "မစ်လမ်းက အဓိကကစားသမား";
-        if ("grind mmr".equals(key)) return "MMR တက်အောင် ကြိုးစားကစားမယ်";
-        if ("play".equals(key)) return "ကစားပါ";
-        if ("po".equals(key)) return "နော် (ယဉ်ကျေးစွာ ပြောဆိုသည့် အသုံးအနှုန်း)";
-        return null;
-    }
-
-    private void translateNewLines(List<String> lines) {
-        List<String> batch = new ArrayList<>(lines);
+    private void translateAndShow(String source) {
+        String text = source == null ? "" : source.trim();
+        if (text.isEmpty()) return;
+        if (text.length() > MAX_RESULT_CHARS) text = text.substring(0, MAX_RESULT_CHARS);
+        final String original = text;
+        final boolean myToEn = containsMyanmar(original);
+        currentOriginal = original;
+        currentMyanmarToEnglish = myToEn;
+        updateDirectionPill();
+        showResult(original, "ဘာသာပြန်နေပါတယ်…");
         translationExecutor.execute(() -> {
-            List<String[]> rendered = new ArrayList<>();
-            for (String source : batch) {
-                String translated = gamingPhraseTranslation(source);
-                try {
-                    if (translated == null && dictionaryDb != null)
-                        translated = dictionaryDb.getCachedTranslation(source, "auto", "my");
-                    if (translated == null && dictionaryDb != null) {
-                        OfflineDictionaryDb.Entry entry = dictionaryDb.findEnglish(source);
-                        if (entry != null && entry.script != null && !entry.script.trim().isEmpty())
-                            translated = entry.script;
-                    }
-                    if (translated == null) {
-                        translated = requestOnlineTranslation(source);
-                        if (translated != null && dictionaryDb != null)
-                            dictionaryDb.putCachedTranslation(source, "auto", "my", translated);
-                    }
-                } catch (Exception ignored) {}
-                if (translated == null || translated.trim().isEmpty())
-                    translated = "ဘာသာပြန်မရသေးပါ။ အင်တာနက်စစ်ပါ။";
-                rendered.add(new String[]{source, translated});
-            }
-            main.post(() -> showTranslation(rendered));
+            String from = myToEn ? "my" : "auto";
+            String to = myToEn ? "en" : "my";
+            String translated = null;
+            try {
+                if (dictionaryDb != null) translated = dictionaryDb.getCachedTranslation(original, from, to);
+                if (translated == null && dictionaryDb != null) {
+                    OfflineDictionaryDb.Entry entry = myToEn
+                            ? dictionaryDb.findMyanmarTranslation(original)
+                            : dictionaryDb.findEnglish(original);
+                    if (entry != null) translated = myToEn ? entry.englishMeaning : entry.script;
+                }
+                if (translated == null || translated.trim().isEmpty()) {
+                    translated = requestOnlineTranslation(original, from, to);
+                    if (translated != null && dictionaryDb != null)
+                        dictionaryDb.putCachedTranslation(original, from, to, translated);
+                }
+            } catch (Exception ignored) {}
+            final String answer = translated == null || translated.trim().isEmpty()
+                    ? "ဘာသာပြန်မရသေးပါ။ အင်တာနက်ချိတ်ဆက်မှုကို စစ်ဆေးပါ။" : translated;
+            main.post(() -> {
+                currentTranslation = answer;
+                showResult(original, answer);
+            });
         });
     }
 
-    private String requestOnlineTranslation(String source) {
+    private boolean containsMyanmar(String text) {
+        int myanmar = 0, latin = 0;
+        for (int i = 0; i < text.length();) {
+            int cp = text.codePointAt(i);
+            i += Character.charCount(cp);
+            if ((cp >= 0x1000 && cp <= 0x109F) || (cp >= 0xAA60 && cp <= 0xAA7F)) myanmar++;
+            else if (Character.isLetter(cp) && cp < 0x0250) latin++;
+        }
+        return myanmar > latin;
+    }
+
+    private void updateDirectionPill() {
+        if (directionPill != null)
+            directionPill.setText(currentMyanmarToEnglish ? "မြန်မာ → English" : "Auto → မြန်မာ");
+    }
+
+    private void toggleDirection() {
+        if (currentOriginal.isEmpty()) return;
+        currentMyanmarToEnglish = !currentMyanmarToEnglish;
+        updateDirectionPill();
+        final String source = currentOriginal;
+        final boolean myToEn = currentMyanmarToEnglish;
+        translationExecutor.execute(() -> {
+            String translated = requestOnlineTranslation(source, myToEn ? "my" : "auto", myToEn ? "en" : "my");
+            final String answer = translated == null || translated.trim().isEmpty()
+                    ? "ဘာသာပြန်မရသေးပါ။ အင်တာနက်ချိတ်ဆက်မှုကို စစ်ဆေးပါ။" : translated;
+            main.post(() -> {
+                currentTranslation = answer;
+                showResult(source, answer);
+            });
+        });
+    }
+
+    private String requestOnlineTranslation(String source, String from, String to) {
         try {
             String query = URLEncoder.encode(source, StandardCharsets.UTF_8.name());
-            String url = "https://translate.googleapis.com/translate_a/single?client=gtx&sl=auto&tl=my&dt=t&q=" + query;
-            Request request = new Request.Builder().url(url).get().header("Accept", "application/json").build();
+            String url = "https://translate.googleapis.com/translate_a/single?client=gtx&sl="
+                    + from + "&tl=" + to + "&dt=t&q=" + query;
+            Request request = new Request.Builder().url(url).get()
+                    .header("Accept", "application/json").build();
             try (Response response = HTTP.newCall(request).execute()) {
                 if (!response.isSuccessful() || response.body() == null) return null;
                 org.json.JSONArray root = new org.json.JSONArray(response.body().string());
                 org.json.JSONArray segments = root.optJSONArray(0);
                 if (segments == null) return null;
-                StringBuilder out = new StringBuilder();
+                StringBuilder output = new StringBuilder();
                 for (int i = 0; i < segments.length(); i++) {
                     org.json.JSONArray segment = segments.optJSONArray(i);
-                    if (segment != null && segment.length() > 0) out.append(segment.optString(0, ""));
+                    if (segment != null && segment.length() > 0) output.append(segment.optString(0, ""));
                 }
-                String translated = out.toString().trim();
-                return translated.isEmpty() ? null : translated;
+                String result = output.toString().trim();
+                return result.isEmpty() ? null : result;
             }
-        } catch (Exception ignored) {
-            return null;
-        }
+        } catch (Exception ignored) { return null; }
     }
 
-    private void showTranslation(List<String[]> items) {
-        if (translationBubble == null || resultCard == null || items == null || items.isEmpty()) return;
-        translationBubble.removeAllViews();
-        int start = Math.max(0, items.size() - 3);
-        for (int i = start; i < items.size(); i++) {
-            String[] pair = items.get(i);
-            LinearLayout item = new LinearLayout(this);
-            item.setOrientation(LinearLayout.VERTICAL);
-            item.setPadding(0, dp(2), 0, dp(5));
-            TextView original = new TextView(this);
-            original.setText(pair[0]);
-            original.setTextColor(Color.rgb(148, 163, 184));
-            original.setTextSize(11);
-            original.setMaxWidth(dp(245));
-            original.setMaxLines(2);
-            item.addView(original, new LinearLayout.LayoutParams(-1, -2));
-            TextView translated = new TextView(this);
-            translated.setText(pair[1]);
-            translated.setTextColor(Color.WHITE);
-            translated.setTextSize(14);
-            translated.setTypeface(null, Typeface.BOLD);
-            translated.setMaxWidth(dp(245));
-            translated.setMaxLines(3);
-            item.addView(translated, new LinearLayout.LayoutParams(-1, -2));
-            translationBubble.addView(item, new LinearLayout.LayoutParams(-1, -2));
-        }
+    private void showResult(String original, String translated) {
+        if (resultCard == null || originalValue == null || translatedValue == null) return;
+        originalValue.setText(original);
+        translatedValue.setText(translated);
         resultCard.setVisibility(View.VISIBLE);
         main.removeCallbacks(hideTranslation);
         main.postDelayed(hideTranslation, RESULT_VISIBLE_MS);
+    }
+
+    private void showMessage(String message) {
+        main.post(() -> {
+            if (resultCard == null) return;
+            originalValue.setText(message);
+            translatedValue.setText("");
+            resultCard.setVisibility(View.VISIBLE);
+            main.removeCallbacks(hideTranslation);
+            main.postDelayed(hideTranslation, RESULT_VISIBLE_MS);
+        });
+    }
+
+    private void copyTranslation() {
+        if (currentTranslation == null || currentTranslation.trim().isEmpty()) return;
+        ClipboardManager clipboard = (ClipboardManager) getSystemService(CLIPBOARD_SERVICE);
+        if (clipboard != null) {
+            clipboard.setPrimaryClip(ClipData.newPlainText("MayMi translation", currentTranslation));
+            Toast.makeText(this, "ဘာသာပြန်စာ ကူးယူပြီးပါပြီ။", Toast.LENGTH_SHORT).show();
+        }
     }
 
     private final Runnable hideTranslation = () -> {
         if (resultCard != null) resultCard.setVisibility(View.GONE);
     };
 
+    private GradientDrawable rounded(int color, float radius, int stroke) {
+        GradientDrawable shape = new GradientDrawable();
+        shape.setColor(color);
+        shape.setCornerRadius(radius);
+        shape.setStroke(dp(1), stroke);
+        return shape;
+    }
+
+    private int dp(float value) {
+        return Math.round(value * getResources().getDisplayMetrics().density);
+    }
+
+    @Override public void onAccessibilityEvent(AccessibilityEvent event) {
+        // Content is read only after the user taps or drags the floating translator.
+    }
+
+    @Override public void onInterrupt() {}
+
     @Override public void onServiceConnected() {
         super.onServiceConnected();
-        if (GameTranslatorSetup.isEnabled(this) && GameTranslatorSetup.hasOverlayPermission(this)) {
-            enableGameTranslator();
-        }
+        if (GameTranslatorSetup.isEnabled(this) && hasOverlayPermission(this)) enableScreenTranslator();
     }
 
     @Override public void onDestroy() {
-        autoTranslateEnabled = false;
+        translatorEnabled = false;
         main.removeCallbacksAndMessages(null);
         removeOverlay();
         translationExecutor.shutdownNow();
@@ -639,8 +703,23 @@ public final class ScreenTextAccessibilityService extends AccessibilityService {
             dictionaryDb.close();
             dictionaryDb = null;
         }
-        if (activeService.get() == this) activeService = new WeakReference<>(null);
+        if (activeService == this) activeService = null;
         super.onDestroy();
+    }
+
+    private void removeOverlay() {
+        if (windowManager != null) {
+            if (bubble != null) try { windowManager.removeView(bubble); } catch (Exception ignored) {}
+            if (resultCard != null) try { windowManager.removeView(resultCard); } catch (Exception ignored) {}
+        }
+        bubble = null;
+        resultCard = null;
+        bubbleParams = null;
+        resultParams = null;
+        directionPill = null;
+        originalValue = null;
+        translatedValue = null;
+        overlayShown = false;
     }
 
     public static boolean isEnabled(Context context) {
