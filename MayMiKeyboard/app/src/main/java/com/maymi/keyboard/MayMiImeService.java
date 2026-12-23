@@ -1213,7 +1213,11 @@ public class MayMiImeService extends InputMethodService {
     }
     private TextView key(String label,boolean function,int size){
         TextView v=new TextView(this); v.setText(label); v.setTextSize(size); v.setTextColor(ink);
-        v.setGravity(Gravity.CENTER); v.setSingleLine(true); v.setTypeface(Typeface.DEFAULT);
+        v.setGravity(Gravity.CENTER); v.setSingleLine(true); v.setMaxLines(1);
+        v.setEllipsize(null); v.setTypeface(Typeface.DEFAULT);
+        v.setPadding(dp(2),0,dp(2),0);
+        androidx.core.widget.TextViewCompat.setAutoSizeTextTypeUniformWithConfiguration(
+                v,11,18,1,android.util.TypedValue.COMPLEX_UNIT_SP);
         v.setIncludeFontPadding(false); v.setBackground(createKeyBackground(function));
         // Flat surfaces avoid dozens of simultaneous hardware elevation layers.
         v.setOnTouchListener((view,event)->{
