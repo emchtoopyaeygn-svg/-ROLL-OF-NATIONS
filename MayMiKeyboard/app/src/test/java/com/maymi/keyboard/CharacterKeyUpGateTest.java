@@ -4,16 +4,31 @@ import org.junit.Test;
 import static org.junit.Assert.*;
 
 public class CharacterKeyUpGateTest {
-    @Test public void actionDownDoesNotInsertAndActionUpIsDebounced() {
+    @Test public void actionDownDoesNotInsertAndActionUpInsertsOnce() {
         CharacterKeyUpGate gate = new CharacterKeyUpGate();
         StringBuilder output = new StringBuilder();
-        String[] keys = {"မ", "စ", "မ", "\u103A", "\u1038"};
-        long[] times = {100L, 150L, 200L, 250L, 300L};
-        for (int i = 0; i < keys.length; i++) {
-            // ACTION_DOWN intentionally has no text insertion.
-            if (gate.accept(keys[i], times[i])) output.append(keys[i]);
-            assertFalse(gate.accept(keys[i], times[i] + 20L));
-        }
-        assertEquals("မစမ်း", output.toString());
+        gate.onDown("မ");
+        assertTrue(gate.accept("မ"));
+        output.append("မ");
+        assertFalse(gate.accept("မ"));
+        assertEquals("မ", output.toString());
+    }
+
+    @Test public void repeatedSameKeyTapsAreNotSuppressedByElapsedTime() {
+        CharacterKeyUpGate gate = new CharacterKeyUpGate();
+        StringBuilder output = new StringBuilder();
+        gate.onDown("မ");
+        if (gate.accept("မ")) output.append("မ");
+        gate.onDown("မ");
+        if (gate.accept("မ")) output.append("မ");
+        assertEquals("မမ", output.toString());
+    }
+
+    @Test public void mismatchedOrCancelledGestureDoesNotInsert() {
+        CharacterKeyUpGate gate = new CharacterKeyUpGate();
+        gate.onDown("မ");
+        assertFalse(gate.accept("စ"));
+        gate.reset();
+        assertFalse(gate.accept("မ"));
     }
 }
