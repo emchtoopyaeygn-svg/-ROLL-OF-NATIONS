@@ -258,7 +258,7 @@ public class MayMiImeService extends InputMethodService {
             dark=mask==android.content.res.Configuration.UI_MODE_NIGHT_YES;
         }
         if(liquidGlassTheme){
-            bg=Color.rgb(20,25,36);keyBg=Color.rgb(42,48,61);functionBg=Color.rgb(31,138,180);
+            bg=0x1AFFFFFF;keyBg=0x26FFFFFF;functionBg=0x38FFFFFF;
             ink=Color.WHITE;muted=Color.rgb(218,226,240);accent=Color.rgb(151,204,255);
         }else if(dark){
             bg=Color.rgb(22,22,24);keyBg=Color.rgb(44,44,46);functionBg=Color.rgb(58,58,62);
@@ -269,7 +269,7 @@ public class MayMiImeService extends InputMethodService {
         }
         if(panel!=null)panel.setBackground(liquidGlassTheme?liquidPanelBackground():new ColorDrawable(bg));
         if(keyboardRoot!=null)keyboardRoot.setBackground(liquidGlassTheme?liquidPanelBackground():new ColorDrawable(bg));
-        if(handwritingCanvas!=null)handwritingCanvas.setThemeColors(ink,liquidGlassTheme?0xCC141B29:bg);
+        if(handwritingCanvas!=null)handwritingCanvas.setThemeColors(ink,liquidGlassTheme?0x1FFFFFFF:bg);
         if(previewPopup!=null){try{previewPopup.dismiss();}catch(Exception ignored){}previewPopup=null;initializePreviewPopup();}
     }
 
@@ -965,6 +965,7 @@ public class MayMiImeService extends InputMethodService {
         TextView label=new TextView(this);
         label.setText("လက်ရေး");
         label.setTextColor(ink);
+        if(liquidGlassTheme)label.setShadowLayer(dp(3),0,dp(1),0xCC000000);
         label.setTextSize(12);
         label.setTypeface(Typeface.create("sans-serif-medium",Typeface.NORMAL));
         tab.addView(label);
@@ -1025,6 +1026,7 @@ public class MayMiImeService extends InputMethodService {
         TextView label=new TextView(this);
         label.setText("ဘာသာပြန်");
         label.setTextColor(ink);
+        if(liquidGlassTheme)label.setShadowLayer(dp(3),0,dp(1),0xCC000000);
         label.setTextSize(11);
         label.setTypeface(Typeface.create("sans-serif-medium",Typeface.NORMAL));
         tab.addView(label);
@@ -1172,7 +1174,7 @@ public class MayMiImeService extends InputMethodService {
         TextView v=new TextView(this); v.setText(label); v.setTextSize(size); v.setTextColor(ink);
         v.setGravity(Gravity.CENTER); v.setSingleLine(true); v.setMaxLines(1);
         v.setEllipsize(null); v.setTypeface(Typeface.DEFAULT);
-        if(liquidGlassTheme)v.setShadowLayer(dp(1),0,dp(1),0x668ABFFF);
+        if(liquidGlassTheme){v.setTextColor(Color.WHITE);v.setTypeface(Typeface.DEFAULT,Typeface.BOLD);v.setShadowLayer(dp(3),0,dp(1),0xCC000000);}
         v.setPadding(dp(2),0,dp(2),0);
         androidx.core.widget.TextViewCompat.setAutoSizeTextTypeUniformWithConfiguration(
                 v,11,18,1,android.util.TypedValue.COMPLEX_UNIT_SP);
@@ -1194,9 +1196,9 @@ public class MayMiImeService extends InputMethodService {
     private android.graphics.drawable.Drawable createKeyBackground(boolean function){
         if(liquidGlassTheme){
             GradientDrawable glass=new GradientDrawable();
-            glass.setColor(function?0x268AB4F8:0x33FFFFFF);
-            glass.setCornerRadius(dp(8));
-            glass.setStroke(dp(1),function?0x4DFFFFFF:0x59FFFFFF);
+            glass.setColor(function?0x38FFFFFF:0x26FFFFFF);
+            glass.setCornerRadius(dp(10));
+            glass.setStroke(dp(1),function?0x8CFFFFFF:0x73FFFFFF);
             return glass;
         }
         GradientDrawable face=round(function?functionBg:keyBg,dp(function?8:5));
@@ -1209,18 +1211,18 @@ public class MayMiImeService extends InputMethodService {
     }
     private GradientDrawable liquidPanelBackground(){
         GradientDrawable glass=new GradientDrawable();
-        glass.setColor(0xCC161D2E);
+        glass.setColor(0x1AFFFFFF);
         glass.setCornerRadius(dp(12));
-        glass.setStroke(dp(1),0x59FFFFFF);
+        glass.setStroke(dp(1),0x80FFFFFF);
         return glass;
     }
     private GradientDrawable round(int color,int radius){
         if(liquidGlassTheme&&(color==functionBg||color==Color.rgb(75,101,160)
                 ||color==Color.rgb(65,69,91))){
             GradientDrawable glass=new GradientDrawable();
-            glass.setColor(0x268AB4F8);
+            glass.setColor(0x38FFFFFF);
             glass.setCornerRadius(radius);
-            glass.setStroke(dp(1),0x4DFFFFFF);
+            glass.setStroke(dp(1),0x8CFFFFFF);
             return glass;
         }
         GradientDrawable d=new GradientDrawable();d.setColor(color);d.setCornerRadius(radius);
@@ -1246,8 +1248,9 @@ public class MayMiImeService extends InputMethodService {
         TextView bubble=new TextView(this);bubble.setTextSize(27);bubble.setTextColor(liquidGlassTheme?Color.WHITE:Color.rgb(30,31,36));bubble.setGravity(Gravity.CENTER);
         if(liquidGlassTheme){
             GradientDrawable glass=new GradientDrawable();
-            glass.setColor(0xE61E293B);
-            glass.setCornerRadius(dp(12));glass.setStroke(dp(1),0x80FFFFFF);bubble.setBackground(glass);
+            glass.setColor(0xB3FFFFFF);
+            glass.setCornerRadius(dp(12));glass.setStroke(dp(1),0xCCFFFFFF);bubble.setBackground(glass);
+            bubble.setTextColor(Color.WHITE);bubble.setShadowLayer(dp(3),0,dp(1),0xCC000000);
         }else bubble.setBackground(round(Color.WHITE,dp(12)));
         previewPopup=new PopupWindow(bubble,dp(58),dp(62),false);
         previewPopup.setBackgroundDrawable(new ColorDrawable(Color.TRANSPARENT));previewPopup.setElevation(dp(8));
@@ -1273,7 +1276,7 @@ public class MayMiImeService extends InputMethodService {
         hidePreview(); if(alternatePopup!=null)alternatePopup.dismiss();
         String[] options=alternates(base);
         LinearLayout choices=new LinearLayout(this);choices.setPadding(dp(5),dp(5),dp(5),dp(5));
-        choices.setBackground(round(Color.rgb(48,50,58),dp(12)));
+        choices.setBackground(liquidGlassTheme?round(Color.WHITE,dp(12)):round(Color.rgb(48,50,58),dp(12)));
         for(String option:options){
             TextView t=new TextView(this);t.setText(option);t.setTextSize(19);t.setTextColor(Color.WHITE);
             t.setGravity(Gravity.CENTER);t.setPadding(dp(9),dp(7),dp(9),dp(7));
@@ -1544,7 +1547,7 @@ public class MayMiImeService extends InputMethodService {
         handwritingCandidateRow.setGravity(Gravity.CENTER);
         handwritingContainer.addView(handwritingCandidateRow,new LinearLayout.LayoutParams(-1,dp(39)));
 
-        handwritingCanvas=new HandwritingCanvasView(this);handwritingCanvas.setEnabled(true);handwritingCanvas.setThemeColors(ink,liquidGlassTheme?0xCC141B29:bg);
+        handwritingCanvas=new HandwritingCanvasView(this);handwritingCanvas.setEnabled(true);handwritingCanvas.setThemeColors(ink,liquidGlassTheme?0x1FFFFFFF:bg);
         handwritingCanvas.setOnStrokeStartedListener(()->{
             // Keep the current composing text while a multi-stroke character is being drawn.
             cancelHandwritingAutoCommit();
@@ -1914,14 +1917,15 @@ public class MayMiImeService extends InputMethodService {
             final String value=words.get(i);
             TextView option=key(value,false,17);
             boolean darkCandidates=liquidGlassTheme||bg==Color.rgb(22,22,24);
-            option.setTextColor(darkCandidates?Color.WHITE:Color.rgb(15,23,42));
+            option.setTextColor(liquidGlassTheme||darkCandidates?Color.WHITE:Color.rgb(15,23,42));
             option.setTypeface(Typeface.DEFAULT,Typeface.BOLD);
+            if(liquidGlassTheme)option.setShadowLayer(dp(3),0,dp(1),0xCC000000);
             option.setGravity(Gravity.CENTER);
             option.setSingleLine(true);
             GradientDrawable candidateSurface=new GradientDrawable();
-            candidateSurface.setColor(darkCandidates?Color.rgb(44,53,72):Color.rgb(226,232,240));
-            candidateSurface.setCornerRadius(dp(8));
-            candidateSurface.setStroke(dp(1),darkCandidates?0x59FFFFFF:Color.rgb(203,213,225));
+            candidateSurface.setColor(liquidGlassTheme?0x26FFFFFF:(darkCandidates?Color.rgb(44,53,72):Color.rgb(226,232,240)));
+            candidateSurface.setCornerRadius(dp(10));
+            candidateSurface.setStroke(dp(1),liquidGlassTheme?0x73FFFFFF:(darkCandidates?0x59FFFFFF:Color.rgb(203,213,225)));
             option.setBackground(candidateSurface);
             LinearLayout.LayoutParams p=new LinearLayout.LayoutParams(0,dp(36),1);
             p.setMargins(dp(2),dp(1),dp(2),dp(1));
@@ -2804,7 +2808,8 @@ public class MayMiImeService extends InputMethodService {
             boolean orthographyMatch=currentLanguageMode()==LanguageMode.MYANMAR&&myanmarSpellChecker!=null
                     &&word.equals(myanmarSpellChecker.correct(typedBuffer));
             t.setText((orthographyMatch?"✓ ":"")+word);t.setTextSize(13);
-            t.setTextColor(primary?Color.WHITE:ink);
+            t.setTextColor(liquidGlassTheme?Color.WHITE:(primary?Color.WHITE:ink));
+            if(liquidGlassTheme){t.setTypeface(Typeface.DEFAULT,Typeface.BOLD);t.setShadowLayer(dp(3),0,dp(1),0xCC000000);}
             if(orthographyMatch)t.setBackground(round(Color.rgb(65,91,76),dp(7)));
             t.setGravity(Gravity.CENTER);t.setSingleLine(true);t.setEllipsize(android.text.TextUtils.TruncateAt.END);
             t.setPadding(dp(6),0,dp(6),0);
