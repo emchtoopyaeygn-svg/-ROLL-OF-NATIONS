@@ -151,7 +151,7 @@ public class TranslatorActivity extends Activity {
         LinearLayout.LayoutParams screenshotParams = new LinearLayout.LayoutParams(0,dp(52),1.25f);
         screenshotParams.leftMargin = dp(8);
         actions.addView(screenshot,screenshotParams);
-        Button scanGame=actionButton("Scan Game Chat");
+        Button scanGame=actionButton("Start Screen Translator");
         scanGame.setOnClickListener(v->scanGameChat());
         LinearLayout.LayoutParams scanParams=new LinearLayout.LayoutParams(0,dp(52),1.15f);
         scanParams.leftMargin=dp(8);actions.addView(scanGame,scanParams);
@@ -164,7 +164,7 @@ public class TranslatorActivity extends Activity {
         root.addView(actions,actionsParams);
 
         TextView gameTranslatorTitle=new TextView(this);
-        gameTranslatorTitle.setText("Floating Game Translator  •  MLBB");
+        gameTranslatorTitle.setText("Floating Screen Translator");
         gameTranslatorTitle.setTextColor(Color.rgb(171,181,255));
         gameTranslatorTitle.setTextSize(15);
         gameTranslatorTitle.setTypeface(null,Typeface.BOLD);
@@ -172,7 +172,7 @@ public class TranslatorActivity extends Activity {
         root.addView(gameTranslatorTitle,gameTitleParams);
 
         TextView gameTranslatorNote=new TextView(this);
-        gameTranslatorNote.setText("ဂိမ်းမျက်နှာပြင်ပေါ်က Bubble ကို တစ်ချက်နှိပ်မှသာ Screenshot ဖတ်ပြီး English Chat ကို မြန်မာလို ပြန်ပေးပါမယ်။");
+        gameTranslatorNote.setText("文 ခလုတ်ကို Facebook၊ Messenger၊ TikTok၊ Telegram၊ Chrome၊ PDF နဲ့ ဂိမ်းတွေထဲက စာသားပေါ် ဆွဲချပြီး App မပြောင်းဘဲ ဘာသာပြန်နိုင်ပါတယ်။ တစ်ချက်နှိပ်ရင် မြင်နေရတဲ့ မျက်နှာပြင်စာသားကို ဘာသာပြန်ပေးပါမယ်။");
         gameTranslatorNote.setTextColor(Color.rgb(190,198,214));
         gameTranslatorNote.setTextSize(12);
         gameTranslatorNote.setPadding(0,dp(5),0,dp(6));
@@ -181,7 +181,7 @@ public class TranslatorActivity extends Activity {
         LinearLayout gameToggleRow=new LinearLayout(this);
         gameToggleRow.setGravity(Gravity.CENTER_VERTICAL);
         TextView gameToggleLabel=new TextView(this);
-        gameToggleLabel.setText("Floating Game Translator ဖွင့်ရန်");
+        gameToggleLabel.setText("Floating Screen Translator ဖွင့်ရန်");
         gameToggleLabel.setTextColor(Color.WHITE);
         gameToggleLabel.setTextSize(14);
         gameToggleRow.addView(gameToggleLabel,new LinearLayout.LayoutParams(0,dp(52),1));
@@ -304,9 +304,9 @@ public class TranslatorActivity extends Activity {
                     boolean inserted=MayMiImeService.insertTextIntoCurrentEditor(value);
                     if(!inserted){
                         ClipboardManager manager=(ClipboardManager)getSystemService(Context.CLIPBOARD_SERVICE);
-                        if(manager!=null)manager.setPrimaryClip(ClipData.newPlainText("MayMi game reply",value));
-                        Toast.makeText(getApplicationContext(),"ဂိမ်း Chat ထဲမှာ Paste လုပ်နိုင်အောင် ပြန်စာကို Clipboard ထဲ သိမ်းထားပါတယ်။",Toast.LENGTH_LONG).show();
-                    }else Toast.makeText(getApplicationContext(),"ဂိမ်း Chat ထဲ ပြန်စာထည့်ပြီးပါပြီ။",Toast.LENGTH_LONG).show();
+                        if(manager!=null)manager.setPrimaryClip(ClipData.newPlainText("MayMi screen translation",value));
+                        Toast.makeText(getApplicationContext(),"Paste လုပ်နိုင်အောင် စာသားကို Clipboard ထဲ သိမ်းထားပါတယ်။",Toast.LENGTH_LONG).show();
+                    }else Toast.makeText(getApplicationContext(),"စာသား ထည့်ပြီးပါပြီ။",Toast.LENGTH_LONG).show();
                 },900);
             }else{
                 boolean inserted=MayMiImeService.insertTextIntoCurrentEditor(value);
@@ -325,22 +325,22 @@ public class TranslatorActivity extends Activity {
         setContentView(scroll);
     }
 
-    private void scanGameChat(){
-        if(android.os.Build.VERSION.SDK_INT<30){status.setText("ဂိမ်းမျက်နှာပြင်ကို တိုက်ရိုက်ဖတ်ရန် Android 11 နှင့်အထက် လိုအပ်ပါတယ်။");return;}
+    private void scanScreenTranslator(){
+        if(android.os.Build.VERSION.SDK_INT<30){status.setText("မျက်နှာပြင် Screenshot OCR အတွက် Android 11 နှင့်အထက် လိုအပ်ပါတယ်။");return;}
         if(!ScreenTextAccessibilityService.isEnabled(this)){
-            status.setText("Game Chat ဖတ်ရန် MayMi Screen Reader Accessibility ကို ဖွင့်ပေးပါ။");
+            status.setText("မျက်နှာပြင်စာသား ဖတ်ရန် MayMi Screen Reader Accessibility ကို ဖွင့်ပေးပါ။");
             startActivity(new Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS));return;
         }
         if(!ScreenTextAccessibilityService.startGameOverlay()){
-            status.setText("Game Scanner ကို စတင်မရပါ။ Accessibility Service ကို ပြန်ဖွင့်ပါ။");return;
+            status.setText("Screen Translator ကို စတင်မရပါ။ Accessibility Service ကို ပြန်ဖွင့်ပါ။");return;
         }
-        Toast.makeText(this,"ဂိမ်းကို ပြန်ဖွင့်ပါ။ Chat စာတွေကို အလိုအလျောက် မြန်မာလိုပြန်ပြပါမယ်။ အပေါ်ထောင့်က ON/OFF နဲ့ ပိတ်နိုင်ပါတယ်။",Toast.LENGTH_LONG).show();
+        Toast.makeText(this,"မည်သည့် App မဆို 文 ခလုတ်ကို ဆွဲချ သို့မဟုတ် တစ်ချက်နှိပ်ပြီး စာသားကို ဘာသာပြန်နိုင်ပါပြီ။",Toast.LENGTH_LONG).show();
         finish();
     }
 
     private void runGameOcr(android.graphics.Bitmap bitmap){
         if(bitmap==null){status.setText("Screenshot မရရှိပါ။");return;}
-        status.setText("ML Kit က ဂိမ်း Chat စာသားတွေကို ဖတ်နေပါတယ်…");
+        status.setText("ML Kit က မျက်နှာပြင်စာသားကို ဖတ်နေပါတယ်…");
         TextRecognizer recognizer=TextRecognition.getClient(TextRecognizerOptions.DEFAULT_OPTIONS);
         recognizer.process(InputImage.fromBitmap(bitmap,0)).addOnSuccessListener(result->{
             StringBuilder lines=new StringBuilder();
@@ -352,9 +352,9 @@ public class TranslatorActivity extends Activity {
                     }
                 }
             }
-            if(lines.length()==0){status.setText("ဂိမ်းထဲမှာ ဖတ်လို့ရတဲ့ English စာ မတွေ့ပါ။ Chat ကို ဖွင့်ပြီး စာတွေမြင်ရချိန် Scan ထပ်လုပ်ပါ။");return;}
+            if(lines.length()==0){status.setText("ဒီမျက်နှာပြင်မှာ OCR ဖတ်လို့ရတဲ့ စာသား မတွေ့ပါ။");return;}
             String captured=lines.toString();input.setText(captured);setDirectionForText(captured);
-            status.setText("Game Chat စာ "+result.getTextBlocks().size()+" block ဖတ်ပြီး ဘာသာပြန်နေပါတယ်…");
+            status.setText("မျက်နှာပြင်စာသား "+result.getTextBlocks().size()+" block ဖတ်ပြီး ဘာသာပြန်နေပါတယ်…");
             translateText();
         }).addOnFailureListener(error->status.setText("ML Kit OCR မအောင်မြင်ပါ။")).addOnCompleteListener(task->{recognizer.close();bitmap.recycle();});
     }
@@ -443,7 +443,7 @@ public class TranslatorActivity extends Activity {
         gameScanMode=intent.getBooleanExtra("game_scan",false);
         if(sourceText!=null&&!sourceText.trim().isEmpty()){
             input.setText(sourceText);setDirectionForText(sourceText);
-            status.setText(intent.getBooleanExtra("game_scan",false)?"ဂိမ်း Chat ကို ဖတ်ပြီးပါပြီ။ ဘာသာပြန်နေပါတယ်…":"စာသားရရှိပါပြီ။ ဘာသာပြန်နေပါတယ်…");
+            status.setText("မျက်နှာပြင်စာသား ရရှိပါပြီ။ ဘာသာပြန်နေပါတယ်…");
             main.post(this::translateText);
         }
         String action = intent.getAction();
