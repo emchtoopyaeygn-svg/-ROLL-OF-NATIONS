@@ -152,7 +152,7 @@ public class TranslatorActivity extends Activity {
         screenshotParams.leftMargin = dp(8);
         actions.addView(screenshot,screenshotParams);
         Button scanGame=actionButton("Start Screen Translator");
-        scanGame.setOnClickListener(v->scanGameChat());
+        scanGame.setOnClickListener(v->scanScreenTranslator());
         LinearLayout.LayoutParams scanParams=new LinearLayout.LayoutParams(0,dp(52),1.15f);
         scanParams.leftMargin=dp(8);actions.addView(scanGame,scanParams);
         Button readScreen=actionButton("Read Screen Text");
