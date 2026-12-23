@@ -12,7 +12,7 @@ import java.util.List;
 import java.util.Locale;
 
 /**
- * Offline-first dictionary and phrasebook with an explicit local translation cache.
+ * Offline Myanmar lexicon used for keyboard spelling and prefix suggestions.
  * Clipboard, handwriting, and audio data are never persisted here.
  */
 public final class OfflineDictionaryDb extends SQLiteOpenHelper {
@@ -179,18 +179,6 @@ public final class OfflineDictionaryDb extends SQLiteOpenHelper {
             db.endTransaction();
         }
     }
-
-    /** Cached full-sentence translations are stored locally for repeat offline use. */
-
-
-    /** Searches both Myanmar and Pali starter entries for backward compatibility. */
-
-    /** Searches only the requested language code ("my" or "pi") when supplied. */
-
-
-    /** Looks up a built-in English phrase and returns its Myanmar script translation. */
-
-    /** Looks up a Myanmar phrase and returns its built-in English meaning. */
 
     /** Searches both Myanmar and Pali starter entries for backward compatibility. */
     public Entry findMyanmar(String text) {
