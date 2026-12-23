@@ -1054,15 +1054,6 @@ public class MayMiImeService extends InputMethodService {
         tab.setGravity(Gravity.CENTER);
         tab.setOrientation(LinearLayout.HORIZONTAL);
         tab.setBackground(createKeyBackground(true));
-        TextView mark=new TextView(this);
-        mark.setText("က္က");
-        mark.setTextColor(ink);
-        mark.setTextSize(17);
-        mark.setTypeface(Typeface.create("sans-serif-medium",Typeface.BOLD));
-        mark.setGravity(Gravity.CENTER);
-        LinearLayout.LayoutParams markParams=new LinearLayout.LayoutParams(dp(22),dp(22));
-        markParams.setMargins(0,0,dp(5),0);
-        tab.addView(mark,markParams);
         TextView label=new TextView(this);
         label.setText("ပါဠ်ဆင့်");
         label.setTextColor(ink);
