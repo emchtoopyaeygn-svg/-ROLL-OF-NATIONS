@@ -170,7 +170,8 @@ public class MayMiImeService extends InputMethodService {
     private TextView voiceRecordingDot;
     private FrameLayout voiceMicFrame;
     private View voicePulseRing;
-    private ObjectAnimator voicePulseAnimator;
+    private ValueAnimator voicePulseAnimator;
+    private float voiceRmsStrength=0f;
     private ObjectAnimator voicePulseYAnimator;
     private ObjectAnimator voiceDotAnimator;
     private long voiceRecordingStartedAt=0L;
@@ -2250,6 +2251,7 @@ public class MayMiImeService extends InputMethodService {
             @Override public void onError(String message){
                 if(session!=voiceSessionId)return;
                 voiceListening=false;
+                stopVoiceVisualFeedback();
                 if(message!=null&&(message.contains("အသံမကြား")||message.contains("စကားသံကို စာသားမပြောင်း"))){
                     showVoiceStatus("အသံမကြားရပါ၊ ထပ်မံပြောဆိုပါ");
                 }else{
@@ -2333,15 +2335,22 @@ public class MayMiImeService extends InputMethodService {
         voiceRecordingStartedAt=android.os.SystemClock.elapsedRealtime();
         voiceLiveTranscript="";
         updateVoiceRecordingVisuals(true);
+        voiceRmsStrength=0f;
         if(voiceMicFrame!=null&&voicePulseRing!=null){
-            voicePulseAnimator=ObjectAnimator.ofFloat(voicePulseRing,"scaleX",1f,1.45f);
+            // Breathing animation is modulated by the latest microphone RMS level.
+            voicePulseAnimator=ValueAnimator.ofFloat(0f,1f);
             voicePulseAnimator.setDuration(850);
             voicePulseAnimator.setRepeatCount(ValueAnimator.INFINITE);
             voicePulseAnimator.setRepeatMode(ValueAnimator.REVERSE);
+            voicePulseAnimator.addUpdateListener(animation->{
+                if(voicePulseRing==null||!voiceListening)return;
+                float breath=1f+(0.45f*(Float)animation.getAnimatedValue());
+                float scale=Math.min(1.45f,breath*(1f+(0.12f*voiceRmsStrength)));
+                voicePulseRing.setScaleX(scale);
+                voicePulseRing.setScaleY(scale);
+                voicePulseRing.setAlpha(0.20f+(0.80f*voiceRmsStrength));
+            });
             voicePulseAnimator.start();
-            voicePulseYAnimator=ObjectAnimator.ofFloat(voicePulseRing,"scaleY",1f,1.45f);
-            voicePulseYAnimator.setDuration(850);voicePulseYAnimator.setRepeatCount(ValueAnimator.INFINITE);
-            voicePulseYAnimator.setRepeatMode(ValueAnimator.REVERSE);voicePulseYAnimator.start();
             voiceDotAnimator=ObjectAnimator.ofFloat(voiceRecordingDot,"alpha",1f,0.15f);
             voiceDotAnimator.setDuration(500);voiceDotAnimator.setRepeatCount(ValueAnimator.INFINITE);
             voiceDotAnimator.setRepeatMode(ValueAnimator.REVERSE);voiceDotAnimator.start();
@@ -2349,8 +2358,8 @@ public class MayMiImeService extends InputMethodService {
     }
     private void updateVoiceRms(float rmsdB){
         if(!voiceListening||voiceMicFrame==null)return;
-        float strength=Math.max(0f,Math.min(1f,(rmsdB+55f)/55f));
-        if(voicePulseRing!=null)voicePulseRing.setAlpha(0.20f+(0.80f*strength));
+        voiceRmsStrength=Math.max(0f,Math.min(1f,(rmsdB+55f)/55f));
+        if(voicePulseRing!=null)voicePulseRing.setAlpha(0.20f+(0.80f*voiceRmsStrength));
     }
     private void updateVoiceRecordingVisuals(boolean recording){
         if(voiceToolbarMic==null||voiceMicFrame==null)return;
@@ -2370,6 +2379,7 @@ public class MayMiImeService extends InputMethodService {
     private void stopVoiceVisualFeedback(){
         voiceUiHandler.removeCallbacksAndMessages(null);
         voiceTimerRunnable=null;
+        voiceRmsStrength=0f;
         if(voicePulseAnimator!=null){voicePulseAnimator.cancel();voicePulseAnimator=null;}
         if(voicePulseYAnimator!=null){voicePulseYAnimator.cancel();voicePulseYAnimator=null;}
         if(voiceDotAnimator!=null){voiceDotAnimator.cancel();voiceDotAnimator=null;}
