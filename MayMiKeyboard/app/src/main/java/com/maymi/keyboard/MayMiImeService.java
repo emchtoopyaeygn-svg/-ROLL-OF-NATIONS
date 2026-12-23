@@ -1155,6 +1155,7 @@ public class MayMiImeService extends InputMethodService {
                 if(actionType==MotionEvent.ACTION_DOWN){
                     stopDeleteRepeat();
                     if(vibrationEnabled)view.performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP);
+                    if("Space".equals(label))playKeySound(AudioManager.FX_KEYPRESS_SPACEBAR);
                     view.setScaleX(.96f);view.setScaleY(.96f);
                     deletePressed=true;
                     backspace();
@@ -1218,7 +1219,7 @@ public class MayMiImeService extends InputMethodService {
     private TextView key(String label,boolean function,int size){
         TextView v=new TextView(this); v.setText(label); v.setTextSize(size); v.setTextColor(ink);
         v.setGravity(Gravity.CENTER); v.setSingleLine(true); v.setTypeface(Typeface.DEFAULT);
-        v.setIncludeFontPadding(false); v.setBackground(round(function?functionBg:keyBg,dp(function?8:5)));
+        v.setIncludeFontPadding(false); v.setBackground(createKeyBackground(function));
         // Flat surfaces avoid dozens of simultaneous hardware elevation layers.
         v.setOnTouchListener((view,event)->{
             if(event.getAction()==MotionEvent.ACTION_DOWN){
@@ -1232,6 +1233,15 @@ public class MayMiImeService extends InputMethodService {
             return false;
         });
         return v;
+    }
+    private android.graphics.drawable.Drawable createKeyBackground(boolean function){
+        GradientDrawable face=round(function?functionBg:keyBg,dp(function?8:5));
+        android.graphics.drawable.Drawable shadow=getDrawable(R.drawable.bg_key_shadow);
+        android.graphics.drawable.LayerDrawable layers=new android.graphics.drawable.LayerDrawable(
+                new android.graphics.drawable.Drawable[]{shadow,face});
+        layers.setLayerInset(0,0,0,0,0);
+        layers.setLayerInset(1,0,0,0,dp(2));
+        return layers;
     }
     private GradientDrawable round(int color,int radius){
         GradientDrawable d=new GradientDrawable();d.setColor(color);d.setCornerRadius(radius);
