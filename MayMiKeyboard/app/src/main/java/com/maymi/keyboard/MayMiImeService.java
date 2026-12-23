@@ -1194,7 +1194,7 @@ public class MayMiImeService extends InputMethodService {
                 }
                 if(actionType==MotionEvent.ACTION_UP){
                     view.setPressed(false);
-                    view.setScaleX(1f);view.setScaleY(1f);
+                    view.setScaleX(1f);view.setScaleY(1f);view.setTranslationY(0f);
                     action.run();
                     return true;
                 }
