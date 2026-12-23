@@ -611,7 +611,7 @@ public class MayMiImeService extends InputMethodService {
         EmojiTextView language=new EmojiTextView(this);
         language.setText(english?"ABC":"ကခဂ");
         language.setTextColor(ink);language.setTextSize(13);language.setGravity(Gravity.CENTER);
-        language.setSingleLine(true);language.setBackground(round(functionBg,dp(14)));
+        language.setSingleLine(true);language.setBackground(createKeyBackground(true));
         language.setContentDescription("Return to keyboard");
         bottom.addView(language,new LinearLayout.LayoutParams(dp(42),dp(36)));
         language.setOnClickListener(v->closeEmojiPicker());
@@ -869,7 +869,7 @@ public class MayMiImeService extends InputMethodService {
     }
     private void addActionIconKey(LinearLayout row,int icon,String description,float weight,Runnable action){
         ImageView v=new ImageView(this);v.setImageResource(icon);v.setColorFilter(ink);
-        v.setScaleType(ImageView.ScaleType.CENTER_INSIDE);v.setBackground(round(functionBg,dp(7)));
+        v.setScaleType(ImageView.ScaleType.CENTER_INSIDE);v.setBackground(createKeyBackground(true));
         LinearLayout.LayoutParams p=new LinearLayout.LayoutParams(0,keyDp(45),weight);
         p.setMargins(dp(1),keyDp(2),dp(1),keyDp(2));row.addView(v,p);v.setContentDescription(description);
         if("Backspace".equals(description)){
@@ -912,7 +912,7 @@ public class MayMiImeService extends InputMethodService {
                     downX[0]=event.getX();downY[0]=event.getY();lastCursorX[0]=event.getX();
                     downAt[0]=android.os.SystemClock.uptimeMillis();trackpad[0]=false;
                     if(vibrationEnabled)view.performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP);
-                    view.setScaleX(.98f);view.setScaleY(.98f);return true;
+                    view.setScaleX(.98f);view.setScaleY(.98f);view.setTranslationY(dp(2));return true;
                 case MotionEvent.ACTION_MOVE:
                     float dx=event.getX()-downX[0];
                     if(!trackpad[0]&&android.os.SystemClock.uptimeMillis()-downAt[0]>=150
@@ -933,7 +933,7 @@ public class MayMiImeService extends InputMethodService {
                 case MotionEvent.ACTION_UP:
                     float delta=event.getX()-downX[0];
                     long held=android.os.SystemClock.uptimeMillis()-downAt[0];
-                    view.setScaleX(1f);view.setScaleY(1f);
+                    view.setScaleX(1f);view.setScaleY(1f);view.setTranslationY(0f);
                     if(trackpad[0])return true;
                     if(held<150&&Math.abs(delta)>=swipeThreshold){switchInputMode(delta>0?1:-1);}
                     else if(held>=150&&Math.abs(delta)>=swipeThreshold){
@@ -945,7 +945,7 @@ public class MayMiImeService extends InputMethodService {
                     }
                     return true;
                 case MotionEvent.ACTION_CANCEL:
-                    view.setScaleX(1f);view.setScaleY(1f);return true;
+                    view.setScaleX(1f);view.setScaleY(1f);view.setTranslationY(0f);return true;
                 default:return true;
             }
         });
@@ -998,12 +998,13 @@ public class MayMiImeService extends InputMethodService {
             playKeySound(AudioManager.FX_KEYPRESS_STANDARD);
             showPaliPanel();
         });
+        attach3DPressFeedback(tab);
     }
     private void addHandwritingFunction(LinearLayout row){
         LinearLayout tab=new LinearLayout(this);
         tab.setGravity(Gravity.CENTER);
         tab.setOrientation(LinearLayout.HORIZONTAL);
-        tab.setBackground(toolbarKeyBackground());
+        tab.setBackground(createKeyBackground(true));
         ImageView pen=new ImageView(this);
         pen.setImageResource(R.drawable.ic_gboard_handwriting);
         pen.setColorFilter(ink);
@@ -1022,6 +1023,7 @@ public class MayMiImeService extends InputMethodService {
         tab.setContentDescription("လက်ရေးထည့်သွင်းမှု");
         tab.setOnClickListener(v->{exitHandwritingMode();handwriting=true;isHandwritingMode=true;
             handwritingLanguage=english?"en-US":"my";rebuild();});
+        attach3DPressFeedback(tab);
     }
     private void addSettingsShortcut(LinearLayout row){
         ImageView settings=new ImageView(this);
@@ -1045,6 +1047,7 @@ public class MayMiImeService extends InputMethodService {
                 startActivity(intent);
             }catch(Exception ignored){}
         });
+        attach3DPressFeedback(settings);
     }
     private void addIconFunction(LinearLayout row,int iconResource,String description,Runnable action,float weight){
         ImageView icon=new ImageView(this);
@@ -1060,12 +1063,7 @@ public class MayMiImeService extends InputMethodService {
         icon.setOnClickListener(v->action.run());
     }
     private GradientDrawable toolbarKeyBackground(){
-        GradientDrawable d=new GradientDrawable();
-        d.setColor(liquidGlassTheme?0x2660A5FA:functionBg);
-        d.setCornerRadius(dp(8));
-        int border=liquidGlassTheme?0x73FFFFFF:(ink==Color.WHITE?Color.rgb(71,85,105):Color.rgb(100,116,139));
-        d.setStroke(dp(1),border);
-        return d;
+        return (GradientDrawable)createKeyBackground(true);
     }
     private LinearLayout.LayoutParams mainToolbarTabParams(){
         LinearLayout.LayoutParams params=new LinearLayout.LayoutParams(0,dp(42),1f);
@@ -1087,6 +1085,7 @@ public class MayMiImeService extends InputMethodService {
         styleToolbarLabel(v);
         row.addView(v,mainToolbarTabParams());
         v.setOnClickListener(w->action.run());
+        attach3DPressFeedback(v);
     }
     private void bindCharacterKey(View view,Runnable insertAction,String previewText){
         view.setOnTouchListener((key,event)->{
@@ -1095,12 +1094,12 @@ public class MayMiImeService extends InputMethodService {
                 characterKeyUpGate.onDown(previewText);
                 if(vibrationEnabled)key.performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP);
                 playKeySound(AudioManager.FX_KEYPRESS_STANDARD);
-                key.setScaleX(.96f);key.setScaleY(.96f);
+                key.setScaleX(.96f);key.setScaleY(.96f);key.setTranslationY(dp(2));
                 if(popupEnabled)showPreview(key,previewText);
                 return true;
             }
             if(action==MotionEvent.ACTION_UP){
-                key.setScaleX(1f);key.setScaleY(1f);
+                key.setScaleX(1f);key.setScaleY(1f);key.setTranslationY(0f);
                 if(!characterKeyUpGate.accept(previewText)){
                     handler.postDelayed(this::hidePreview,80);
                     return true;
@@ -1155,7 +1154,7 @@ public class MayMiImeService extends InputMethodService {
                 if(actionType==MotionEvent.ACTION_DOWN){
                     stopDeleteRepeat();
                     if(vibrationEnabled)view.performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP);
-                    view.setScaleX(.96f);view.setScaleY(.96f);
+                    view.setScaleX(.96f);view.setScaleY(.96f);view.setTranslationY(dp(2));
                     deletePressed=true;backspace();
                     deleteRepeatTask=()->{
                         if(!deletePressed)return;
@@ -1165,7 +1164,7 @@ public class MayMiImeService extends InputMethodService {
                     return true;
                 }
                 if(actionType==MotionEvent.ACTION_UP||actionType==MotionEvent.ACTION_CANCEL){
-                    stopDeleteRepeat();view.setScaleX(1f);view.setScaleY(1f);
+                    stopDeleteRepeat();view.setScaleX(1f);view.setScaleY(1f);view.setTranslationY(0f);
                     handler.postDelayed(MayMiImeService.this::hidePreview,80);
                     return true;
                 }
@@ -1264,6 +1263,19 @@ public class MayMiImeService extends InputMethodService {
             layers.setLayerInset(2,dp(1),0,dp(1),dp(3.5f));
         }
         return layers;
+    }
+    private void attach3DPressFeedback(View view){
+        view.setOnTouchListener((target,event)->{
+            int action=event.getActionMasked();
+            if(action==MotionEvent.ACTION_DOWN){
+                target.setTranslationY(dp(2));
+                target.setPressed(true);
+            }else if(action==MotionEvent.ACTION_UP||action==MotionEvent.ACTION_CANCEL){
+                target.setTranslationY(0f);
+                target.setPressed(false);
+            }
+            return false;
+        });
     }
     private int darkenColor(int color,float amount){
         int a=Color.alpha(color);
@@ -1444,7 +1456,7 @@ public class MayMiImeService extends InputMethodService {
         keyboard.setImageResource(R.drawable.ic_keyboard_24);
         keyboard.setColorFilter(ink);
         keyboard.setScaleType(ImageView.ScaleType.CENTER_INSIDE);
-        keyboard.setBackground(round(functionBg,dp(9)));
+        keyboard.setBackground(createKeyBackground(true));
         keyboard.setContentDescription("စာရိုက်ရန် ကီးဘုတ်သို့ ပြန်သွားရန်");
         LinearLayout.LayoutParams keyboardParams=new LinearLayout.LayoutParams(dp(38),dp(32));
         header.addView(keyboard,keyboardParams);
@@ -1525,7 +1537,7 @@ public class MayMiImeService extends InputMethodService {
         icon.setColorFilter(ink);
         icon.setScaleType(ImageView.ScaleType.CENTER_INSIDE);
         icon.setPadding(dp(9),dp(8),dp(9),dp(8));
-        icon.setBackground(round(functionBg,dp(8)));
+        icon.setBackground(createKeyBackground(true));
         icon.setContentDescription(description);
         addPaliBottomView(row,icon,weight);
         icon.setOnClickListener(v->action.run());
@@ -1611,7 +1623,7 @@ public class MayMiImeService extends InputMethodService {
         back.setImageResource(R.drawable.ic_keyboard_24);
         back.setColorFilter(ink);
         back.setScaleType(ImageView.ScaleType.CENTER_INSIDE);
-        back.setBackground(toolbarKeyBackground());
+        back.setBackground(createKeyBackground(true));
         back.setContentDescription("မြန်မာကီးဘုတ်သို့ ပြန်ရန်");
         LinearLayout.LayoutParams backParams=new LinearLayout.LayoutParams(dp(38),dp(36));
         backParams.setMargins(dp(2),keyDp(2),dp(2),keyDp(2));
