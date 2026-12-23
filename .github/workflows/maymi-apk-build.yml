@@ -1,8 +1,13 @@
 name: MayMi Keyboard APK Build
 
 on:
-  # APK assembly is deliberately manual and requires the user's explicit approval.
+  # Manual approval is still available; this branch-only push trigger is used for the user's explicitly requested APK build.
   workflow_dispatch:
+  push:
+    branches:
+      - feature/maymi-screen-translator
+    paths:
+      - '.github/workflows/maymi-apk-build.yml'
 
 permissions:
   contents: read
