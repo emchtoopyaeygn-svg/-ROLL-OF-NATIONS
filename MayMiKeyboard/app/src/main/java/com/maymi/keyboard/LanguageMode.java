@@ -4,6 +4,5 @@ package com.maymi.keyboard;
 public enum LanguageMode {
     MYANMAR,
     ENGLISH,
-    MYANGLISH,
     PALI
 }
