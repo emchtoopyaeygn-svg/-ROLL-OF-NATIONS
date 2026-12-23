@@ -19,7 +19,9 @@ import java.net.HttpURLConnection
 import java.net.URL
 import java.security.MessageDigest
 import java.util.concurrent.Executors
+import java.util.concurrent.CountDownLatch
 import java.util.concurrent.atomic.AtomicBoolean
+import java.util.concurrent.atomic.AtomicReference
 
 /** Fully local speech recognition; model is verified before activation. */
 object MayMiOfflineVoice {
@@ -141,11 +143,21 @@ object MayMiOfflineVoice {
                 recorder=null
                 if(stopFlag.get() && pcm.length()<=44){pcm.delete();return@execute}
                 post{listener.onStatus("အသံကို စာသားပြောင်းနေပါတယ်…")}
-                val result=transcriptionExecutor.submit {
-                    runBlocking { Whisper.transcribe(model!!,pcm.absolutePath,WhisperConfig(language=language)) }
-                }.get()
+                val decodedText=AtomicReference("")
+                val decodeDone=CountDownLatch(1)
+                transcriptionExecutor.execute {
+                    try{
+                        val decoded=runBlocking {
+                            Whisper.transcribe(model!!,pcm.absolutePath,WhisperConfig(language=language))
+                        }
+                        decodedText.set(decoded.text.trim())
+                    }finally{
+                        decodeDone.countDown()
+                    }
+                }
+                decodeDone.await()
                 pcm.delete()
-                val text=result.text.trim()
+                val text=decodedText.get()
                 if(text.isEmpty()) throw Exception("စကားသံကို စာသားမပြောင်းနိုင်ပါ။")
                 post{listener.onCandidates(listOf(text))}
             } catch(e:Exception) {
