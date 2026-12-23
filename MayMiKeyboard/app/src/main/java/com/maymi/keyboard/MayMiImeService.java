@@ -1345,8 +1345,10 @@ public class MayMiImeService extends InputMethodService {
             v.setShadowLayer(dp(1.5f),0,dp(1.2f),0xB3000000);
         }
         v.setPadding(dp(2),0,dp(2),0);
+        // Auto-size requires a strictly increasing range. Landscape keys use
+        // a compact 16–17sp range; equal min/max (17/17) throws on Android.
         androidx.core.widget.TextViewCompat.setAutoSizeTextTypeUniformWithConfiguration(
-                v,isLandscape()?17:(english?14:16),isLandscape()?17:(english?19:21),1,android.util.TypedValue.COMPLEX_UNIT_SP);
+                v,isLandscape()?16:(english?14:16),isLandscape()?17:(english?19:21),1,android.util.TypedValue.COMPLEX_UNIT_SP);
         v.setIncludeFontPadding(false); v.setBackground(createKeyBackground(function));
         // Flat surfaces avoid dozens of simultaneous hardware elevation layers.
         // Character keys use bindCharacterKey's single ACTION_UP listener.
