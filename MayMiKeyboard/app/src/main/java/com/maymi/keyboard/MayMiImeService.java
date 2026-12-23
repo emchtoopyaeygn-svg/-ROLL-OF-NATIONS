@@ -108,6 +108,9 @@ public class MayMiImeService extends InputMethodService {
     private Runnable deleteRepeatTask;
     private boolean privateInputField=false;
     private long lastSpaceTapTime=0;
+    // Guard against duplicated delivery of the same character-key tap.
+    private long lastTextKeyProcessAt=0;
+    private String lastTextKeyValue="";
     private final List<String> paliWords=new ArrayList<>();
     private final List<String> myanmarWords=new ArrayList<>();
     private volatile boolean paliLoaded=false;
@@ -362,9 +365,19 @@ public class MayMiImeService extends InputMethodService {
         // Re-read Premium and theme preferences before any keyboard panel is rebuilt.
         applyKeyboardPreferences();
         exitHandwritingMode();
-        clearPendingPreposed(getCurrentInputConnection());
-        privateInputField=isPasswordInput(info);
+        // Reset all composing/input state synchronously on the IME main thread.
+        // Dictionary initialization is asynchronous and must never gate first input.
+        InputConnection inputConnection=getCurrentInputConnection();
+        if(inputConnection!=null){
+            clearPendingPreposed(inputConnection);
+            inputConnection.finishComposingText();
+        }else{
+            preposedInputState.cancel();
+        }
         typedBuffer="";
+        myanglishPhraseBuffer="";
+        lastAutoCorrectOriginal="";lastAutoCorrectCorrected="";lastAutoCorrectTerminator="";
+        lastTextKeyProcessAt=0;lastTextKeyValue="";
         shift=english&&!myanglishMode&&!privateInputField&&isEnglishSentenceStart();
         englishCapsLock=false;lastEnglishShiftTap=0;
         lastSpaceTapTime=0;
@@ -2236,6 +2249,12 @@ public class MayMiImeService extends InputMethodService {
         }
     }
     private void typeText(String value){
+        if(value==null)return;
+        long keyEventTime=android.os.SystemClock.uptimeMillis();
+        if(value.equals(lastTextKeyValue)&&keyEventTime-lastTextKeyProcessAt>=0
+                &&keyEventTime-lastTextKeyProcessAt<40)return;
+        lastTextKeyValue=value;
+        lastTextKeyProcessAt=keyEventTime;
         InputConnection ic=getCurrentInputConnection();if(ic==null)return;
         if(!english&&!myanglishMode){
             if("\u1031".equals(value)){
