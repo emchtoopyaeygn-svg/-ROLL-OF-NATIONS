@@ -2456,7 +2456,6 @@ public class MayMiImeService extends InputMethodService {
                 try{
                     // Re-open the IME window if the editor retained focus.
                     if(getCurrentInputConnection()!=null&&!isInputViewShown()){
-                        requestShowSelf(android.view.inputmethod.InputMethodManager.SHOW_IMPLICIT);
                         showWindow(true);
                     }
                 }catch(Throwable t){logImeFailure("restore keyboard after editor action",t);}
