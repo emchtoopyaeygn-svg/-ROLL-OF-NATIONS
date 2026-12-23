@@ -1,0 +1,10 @@
+MayMi Keyboard — English word frequency data
+
+Source:
+first20hours/google-10000-english
+File: google-10000-english-usa.txt
+URL: https://github.com/first20hours/google-10000-english
+
+The upstream repository's LICENSE.md states that educational and personal/research use of this data is permitted under the LDC license, Norvig's MIT license for his contributions, and US fair use doctrine. It specifically advises obtaining a Linguistic Data Consortium license before commercial use.
+
+This copy is included for personal, non-commercial use only. The complete upstream LICENSE.md should be consulted for the source's terms. This data file is not represented as being wholly MIT-licensed.
