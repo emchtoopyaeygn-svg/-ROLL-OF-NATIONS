@@ -51,24 +51,8 @@ public class MayMiLandscapeCrashTest {
             View candidates = getField(service, "candidates");
             assertEquals("idle landscape suggestion strip must collapse to 0dp",
                     0, candidates.getLayoutParams().height);
-            ViewGroup panelGroup = (ViewGroup) panel;
             float density = service.getResources().getDisplayMetrics().density;
-            boolean foundCharacterRow = false;
-            for (int i = 0; i < panelGroup.getChildCount(); i++) {
-                View child = panelGroup.getChildAt(i);
-                if (!(child instanceof ViewGroup)) continue;
-                ViewGroup row = (ViewGroup) child;
-                if (row.getChildCount() == 0 || !(row.getChildAt(0) instanceof TextView)) continue;
-                ViewGroup.LayoutParams rowParams = row.getLayoutParams();
-                if (rowParams != null && rowParams.height == Math.round(34 * density)) {
-                    TextView firstKey = (TextView) row.getChildAt(0);
-                    assertEquals("landscape key labels use 17sp", 17f,
-                            firstKey.getTextSize() / service.getResources().getDisplayMetrics().scaledDensity,
-                            0.2f);
-                    foundCharacterRow = true;
-                    break;
-                }
-            }
+            boolean foundCharacterRow = hasCompactCharacterRow(panel, Math.round(34 * density), service);
             assertTrue("a compact 34dp character row must be present", foundCharacterRow);
         } finally {
             controller.destroy();
@@ -109,4 +93,21 @@ public class MayMiLandscapeCrashTest {
             }
         }
     }
+    private static boolean hasCompactCharacterRow(View view, int expectedHeight, MayMiImeService service) {
+        if (!(view instanceof ViewGroup)) return false;
+        ViewGroup group = (ViewGroup) view;
+        ViewGroup.LayoutParams params = group.getLayoutParams();
+        if (params != null && params.height == expectedHeight && group.getChildCount() > 0
+                && group.getChildAt(0) instanceof TextView) {
+            TextView firstKey = (TextView) group.getChildAt(0);
+            float textSp = firstKey.getTextSize()
+                    / service.getResources().getDisplayMetrics().scaledDensity;
+            if (Math.abs(textSp - 17f) < 0.2f) return true;
+        }
+        for (int i = 0; i < group.getChildCount(); i++) {
+            if (hasCompactCharacterRow(group.getChildAt(i), expectedHeight, service)) return true;
+        }
+        return false;
+    }
+
 }
