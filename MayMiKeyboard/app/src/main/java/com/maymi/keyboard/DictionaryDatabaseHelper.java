@@ -156,7 +156,7 @@ public final class DictionaryDatabaseHelper extends SQLiteOpenHelper {
     }
 
     private static String unstackedKey(String word) {
-        String value = word == null ? "" : word.replace("\\u1039", "");
+        String value = word == null ? "" : word.replace("\u1039", "");
         return Normalizer.normalize(value, Normalizer.Form.NFC).toLowerCase(Locale.ROOT);
     }
 
@@ -290,7 +290,20 @@ public final class DictionaryDatabaseHelper extends SQLiteOpenHelper {
     }
 
     public List<String> paliPrefix(String prefix, int limit) {
-        return queryWords("pali_words", "normalized", normalize(prefix), "word", limit);
+        List<String> result = new ArrayList<>();
+        String key = normalize(prefix);
+        if (key.isEmpty() || limit < 1) return result;
+        String unstacked = key.replace("\u1039", "");
+        try (Cursor c = getReadableDatabase().rawQuery(
+                "SELECT word FROM pali_words WHERE normalized LIKE ? OR REPLACE(word, char(4153), '') LIKE ? "
+                        + "ORDER BY CASE WHEN kind='phrase' THEN 0 ELSE 1 END, normalized ASC LIMIT ?",
+                new String[]{key + "%", unstacked + "%", String.valueOf(Math.min(limit, 20))})) {
+            while (c.moveToNext()) {
+                String value = c.getString(0);
+                if (value != null && !result.contains(value)) result.add(value);
+            }
+        }
+        return result;
     }
 
     public List<String> myanglishPrefix(String prefix, int limit) {
