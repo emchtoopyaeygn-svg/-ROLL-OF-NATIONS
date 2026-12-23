@@ -39,7 +39,8 @@ public final class HandwritingCanvasView extends View {
     public HandwritingCanvasView(Context context){
         super(context);
         setLayerType(View.LAYER_TYPE_SOFTWARE,null);
-        inkPaint.setColor(Color.rgb(15,23,42));
+        inkPaint.setColor(Color.WHITE);
+        inkPaint.setShadowLayer(4f,0f,1f,0xCC000000);
         inkPaint.setStyle(Paint.Style.STROKE);
         inkPaint.setStrokeWidth(8f);
         inkPaint.setStrokeCap(Paint.Cap.ROUND);
@@ -59,13 +60,15 @@ public final class HandwritingCanvasView extends View {
     public void setThemeColors(int foreground,int surface){
         boolean liquid=surface==0xCC141B29;
         boolean dark=liquid||surface==Color.rgb(22,22,24);
-        inkPaint.setColor(dark?Color.WHITE:Color.rgb(15,23,42));
+        inkPaint.setColor(liquid?Color.WHITE:(dark?Color.WHITE:Color.rgb(15,23,42)));
+        inkPaint.clearShadowLayer();
+        if(liquid)inkPaint.setShadowLayer(4f,0f,1f,0xCC000000);
         inkPaint.setStrokeWidth(8f);
         inkPaint.setStrokeCap(Paint.Cap.ROUND);
         inkPaint.setStrokeJoin(Paint.Join.ROUND);
-        backgroundPaint.setColor(liquid?0xCC141B29:(dark?Color.rgb(28,34,48):Color.rgb(248,250,252)));
-        guidePaint.setColor(dark?0x66FFFFFF:Color.rgb(203,213,225));
-        borderPaint.setColor(dark?0x4DFFFFFF:Color.rgb(203,213,225));
+        backgroundPaint.setColor(liquid?0x1FFFFFFF:(dark?Color.rgb(28,34,48):Color.rgb(248,250,252)));
+        guidePaint.setColor(liquid?0x55FFFFFF:(dark?0x66FFFFFF:Color.rgb(203,213,225)));
+        borderPaint.setColor(liquid?0x80FFFFFF:(dark?0x4DFFFFFF:Color.rgb(203,213,225)));
         invalidate();
     }
     @Override public boolean dispatchTouchEvent(MotionEvent event){
@@ -74,13 +77,13 @@ public final class HandwritingCanvasView extends View {
     }
     @Override protected void onDraw(Canvas canvas){
         super.onDraw(canvas);
-        canvas.drawRoundRect(new RectF(0,0,getWidth(),getHeight()),14,14,backgroundPaint);
+        canvas.drawRoundRect(new RectF(0,0,getWidth(),getHeight()),12,12,backgroundPaint);
         float mid=getHeight()*0.52f;
         canvas.drawLine(dp(12),mid,getWidth()-dp(12),mid,guidePaint);
         for(Path path:paths)canvas.drawPath(path,inkPaint);
         if(activePath!=null)canvas.drawPath(activePath,inkPaint);
         float inset=dp(0.5f);
-        canvas.drawRoundRect(new RectF(inset,inset,getWidth()-inset,getHeight()-inset),14,14,borderPaint);
+        canvas.drawRoundRect(new RectF(inset,inset,getWidth()-inset,getHeight()-inset),12,12,borderPaint);
     }
     private float dp(float value){return value*getResources().getDisplayMetrics().density;}
     private void addPoint(float x,float y,long time){
