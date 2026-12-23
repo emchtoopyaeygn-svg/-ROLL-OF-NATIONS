@@ -131,6 +131,35 @@ public class MainActivity extends Activity {
         });
         themeCard.addView(themes);
 
+        LinearLayout testKeyboardCard=card(root);
+        TextView testKeyboardTitle=label("စာစမ်းရိုက်ကြည့်ရန် (Test Keyboard)",15,Color.rgb(171,181,255),true);
+        testKeyboardTitle.setPadding(0,0,0,dp(9));
+        testKeyboardCard.addView(testKeyboardTitle);
+        LinearLayout testInputRow=new LinearLayout(this);
+        testInputRow.setOrientation(LinearLayout.HORIZONTAL);
+        testInputRow.setGravity(android.view.Gravity.CENTER_VERTICAL);
+        EditText testKeyboardInput=new EditText(this);
+        testKeyboardInput.setTextColor(Color.WHITE);
+        testKeyboardInput.setHintTextColor(Color.rgb(145,148,158));
+        testKeyboardInput.setHint("en".equals(prefs.getString("ui_language","my"))
+                ?"Tap here to test MayMi Keyboard...":"ဒီနေရာတွင် ကီးဘုတ်ကို စမ်းရိုက်ကြည့်ပါ...");
+        testKeyboardInput.setGravity(android.view.Gravity.TOP|android.view.Gravity.START);
+        testKeyboardInput.setTextSize(15);
+        testKeyboardInput.setMinLines(3);
+        testKeyboardInput.setMaxLines(5);
+        testKeyboardInput.setInputType(android.text.InputType.TYPE_CLASS_TEXT
+                |android.text.InputType.TYPE_TEXT_FLAG_MULTI_LINE
+                |android.text.InputType.TYPE_TEXT_FLAG_CAP_SENTENCES);
+        testKeyboardInput.setPadding(dp(12),dp(10),dp(12),dp(10));
+        testKeyboardInput.setBackground(surface(Color.rgb(20,20,24),dp(12),Color.rgb(65,65,74)));
+        testInputRow.addView(testKeyboardInput,new LinearLayout.LayoutParams(0,dp(112),1f));
+        Button clearTestInput=makeButton("Clear");
+        LinearLayout.LayoutParams clearParams=new LinearLayout.LayoutParams(dp(76),dp(46));
+        clearParams.leftMargin=dp(8);
+        testInputRow.addView(clearTestInput,clearParams);
+        clearTestInput.setOnClickListener(v->testKeyboardInput.setText(""));
+        testKeyboardCard.addView(testInputRow);
+
         root.addView(sectionTitle(ui(R.string.section_feedback)));
         LinearLayout feedback=card(root);
         addSwitch(feedback,prefs,"♫",ui(R.string.keypress_sound),ui(R.string.keypress_sound),"key_sound",true);

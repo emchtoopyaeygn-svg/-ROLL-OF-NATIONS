@@ -107,6 +107,9 @@ public class MayMiImeService extends InputMethodService {
     private String typedBuffer="";
     private String myanglishPhraseBuffer="";
     private final MyanmarPreposedInputState preposedInputState=new MyanmarPreposedInputState();
+    private final StringBuilder activeSyllableBuilder=new StringBuilder(48);
+    private boolean hasPendingThawetho=false;
+    private final CharacterKeyUpGate characterKeyUpGate=new CharacterKeyUpGate();
     private PopupWindow previewPopup;
     private TextView previewBubble;
     private final Handler handler=new Handler(Looper.getMainLooper());
@@ -346,7 +349,7 @@ public class MayMiImeService extends InputMethodService {
         InputConnection ic=getCurrentInputConnection();
         clearPendingPreposed(ic);
         if(ic!=null)ic.finishComposingText();
-        typedBuffer="";activeWordBuffer.setLength(0);lastRenderedSuggestionKey="";myanglishPhraseBuffer="";
+        typedBuffer="";activeWordBuffer.setLength(0);activeSyllableBuilder.setLength(0);hasPendingThawetho=false;characterKeyUpGate.reset();lastRenderedSuggestionKey="";myanglishPhraseBuffer="";
         latestQueryId.incrementAndGet();
         dictionaryRequestSequence.incrementAndGet();
         lastAutoCorrectOriginal="";lastAutoCorrectCorrected="";lastAutoCorrectTerminator="";
@@ -412,7 +415,7 @@ public class MayMiImeService extends InputMethodService {
             preposedInputState.cancel();
         }
         typedBuffer="";
-        activeWordBuffer.setLength(0);lastRenderedSuggestionKey="";
+        activeWordBuffer.setLength(0);activeSyllableBuilder.setLength(0);hasPendingThawetho=false;characterKeyUpGate.reset();lastRenderedSuggestionKey="";
         myanglishPhraseBuffer="";
         lastAutoCorrectOriginal="";lastAutoCorrectCorrected="";lastAutoCorrectTerminator="";
         lastTextKeyProcessAt=0;lastTextKeyValue="";
@@ -431,7 +434,7 @@ public class MayMiImeService extends InputMethodService {
         boolean moved=oldSelStart!=newSelStart||oldSelEnd!=newSelEnd;
         if(moved&&now-lastTextKeyProcessAt>80L
                 &&(!typedBuffer.isEmpty()||activeWordBuffer.length()>0||myanglishPhraseBuffer.length()>0)){
-            typedBuffer="";activeWordBuffer.setLength(0);myanglishPhraseBuffer="";
+            typedBuffer="";activeWordBuffer.setLength(0);activeSyllableBuilder.setLength(0);hasPendingThawetho=false;myanglishPhraseBuffer="";
             latestQueryId.incrementAndGet();dictionaryRequestSequence.incrementAndGet();
             refreshCandidates();
         }
@@ -470,6 +473,7 @@ public class MayMiImeService extends InputMethodService {
         handwritingDownloadTag="";
         exitHandwritingMode();
         clearPendingPreposed(getCurrentInputConnection());
+        activeSyllableBuilder.setLength(0);hasPendingThawetho=false;
         closeHandwritingRecognizer();
         dismissKeyPopups();
         stopDeleteRepeat();stopVoiceTyping();detachVoiceDownloadObserver();
@@ -781,7 +785,7 @@ public class MayMiImeService extends InputMethodService {
             TextView v=key(value,false,19);
             LinearLayout.LayoutParams p=new LinearLayout.LayoutParams(0,keyDp(45),1f);
             p.setMargins(dp(1),keyDp(2),dp(1),keyDp(2));row.addView(v,p);
-            v.setOnClickListener(w->typeText(value));
+            bindCharacterKey(v,()->typeText(value),value);
         }
         panel.addView(row,new LinearLayout.LayoutParams(-1,keyDp(49)));
     }
@@ -791,7 +795,7 @@ public class MayMiImeService extends InputMethodService {
             TextView v=key(value,false,18);
             LinearLayout.LayoutParams p=new LinearLayout.LayoutParams(0,keyDp(45),1f);
             p.setMargins(dp(1),keyDp(2),dp(1),keyDp(2));row.addView(v,p);
-            v.setOnClickListener(w->typeText(value));
+            bindCharacterKey(v,()->typeText(value),value);
             v.setOnLongClickListener(w->{showAlternates(v,value);return true;});
         }
         panel.addView(row,new LinearLayout.LayoutParams(-1,keyDp(49)));
@@ -802,7 +806,7 @@ public class MayMiImeService extends InputMethodService {
             TextView v=key(value,false,19);
             LinearLayout.LayoutParams p=new LinearLayout.LayoutParams(0,keyDp(45),1f);
             p.setMargins(dp(1),keyDp(2),dp(1),keyDp(2));row.addView(v,p);
-            v.setOnClickListener(w->typeText(value));
+            bindCharacterKey(v,()->typeText(value),value);
             v.setOnLongClickListener(w->{showAlternates(v,value);return true;});
         }
         panel.addView(row,new LinearLayout.LayoutParams(-1,keyDp(49)));
@@ -819,7 +823,7 @@ public class MayMiImeService extends InputMethodService {
             float weight=shiftedThirdRow&&i<shiftedWeights.length?shiftedWeights[i]:1.0f;
             LinearLayout.LayoutParams p=new LinearLayout.LayoutParams(0,keyDp(45),weight);
             p.setMargins(dp(2),keyDp(2),dp(2),keyDp(2));row.addView(v,p);
-            v.setOnClickListener(w->typeText(value));
+            bindCharacterKey(v,()->typeText(value),value);
             v.setOnLongClickListener(w->{showAlternates(v,value);return true;});
         }
         panel.addView(row,new LinearLayout.LayoutParams(-1,keyDp(49)));
@@ -831,11 +835,11 @@ public class MayMiImeService extends InputMethodService {
             TextView v=key(value,false,17);
             LinearLayout.LayoutParams p=new LinearLayout.LayoutParams(0,keyDp(45),1f);
             p.setMargins(dp(1),keyDp(2),dp(1),keyDp(2));row.addView(v,p);
-            v.setOnClickListener(w->{
+            bindCharacterKey(v,()->{
                 String out=(shift||englishCapsLock)?value.toUpperCase(java.util.Locale.ROOT):value;
                 typeText(out);
                 if(shift&&!englishCapsLock){shift=false;lastEnglishShiftTap=0;rebuild();}
-            });
+            },value);
             v.setOnLongClickListener(w->{showAlternates(v,value);return true;});
         }
         addActionIconKey(row,R.drawable.ic_keyboard_backspace,"Backspace",1.5f,this::backspace);
@@ -868,7 +872,7 @@ public class MayMiImeService extends InputMethodService {
             TextView v=key(value,false,17);
             LinearLayout.LayoutParams p=new LinearLayout.LayoutParams(0,keyDp(45),1f);
             p.setMargins(dp(1),keyDp(2),dp(1),keyDp(2));row.addView(v,p);
-            v.setOnClickListener(w->typeText(value));
+            bindCharacterKey(v,()->typeText(value),value);
             if(!english){
                 v.setOnLongClickListener(w->{typeText(alternate);return true;});
             }
@@ -882,7 +886,7 @@ public class MayMiImeService extends InputMethodService {
             TextView v=key(value,false,17);
             LinearLayout.LayoutParams p=new LinearLayout.LayoutParams(0,keyDp(45),1f);
             p.setMargins(dp(1),keyDp(2),dp(1),keyDp(2));row.addView(v,p);
-            v.setOnClickListener(w->typeText(value));
+            bindCharacterKey(v,()->typeText(value),value);
             v.setOnLongClickListener(w->{showAlternates(v,value);return true;});
         }
         addActionIconKey(row,R.drawable.ic_keyboard_backspace,"Backspace",1.5f,this::backspace);
@@ -895,7 +899,7 @@ public class MayMiImeService extends InputMethodService {
             TextView v=key(value,false,19);
             LinearLayout.LayoutParams p=new LinearLayout.LayoutParams(0,keyDp(45),1f);
             p.setMargins(dp(1),keyDp(2),dp(1),keyDp(2));row.addView(v,p);
-            v.setOnClickListener(w->typeText(value));
+            bindCharacterKey(v,()->typeText(value),value);
             v.setOnLongClickListener(w->{showAlternates(v,value);return true;});
         }
         addActionIconKey(row,R.drawable.ic_keyboard_backspace,"Backspace",1.4f,this::backspace);
@@ -908,7 +912,7 @@ public class MayMiImeService extends InputMethodService {
             TextView v=key(value,false,19);
             LinearLayout.LayoutParams p=new LinearLayout.LayoutParams(0,keyDp(45),1f);
             p.setMargins(dp(1),keyDp(2),dp(1),keyDp(2));row.addView(v,p);
-            v.setOnClickListener(w->typeText(value));
+            bindCharacterKey(v,()->typeText(value),value);
             v.setOnLongClickListener(w->{showAlternates(v,value);return true;});
         }
         addActionIconKey(row,R.drawable.ic_keyboard_backspace,"Backspace",1.4f,this::backspace);
@@ -919,7 +923,6 @@ public class MayMiImeService extends InputMethodService {
         v.setScaleType(ImageView.ScaleType.CENTER_INSIDE);v.setBackground(round(functionBg,dp(7)));
         LinearLayout.LayoutParams p=new LinearLayout.LayoutParams(0,keyDp(45),weight);
         p.setMargins(dp(1),keyDp(2),dp(1),keyDp(2));row.addView(v,p);v.setContentDescription(description);
-        v.setOnClickListener(w->action.run());
         if("Backspace".equals(description)){
             v.setOnTouchListener((view,event)->{
                 if(event.getActionMasked()==MotionEvent.ACTION_DOWN){
@@ -935,6 +938,8 @@ public class MayMiImeService extends InputMethodService {
                 if(event.getActionMasked()==MotionEvent.ACTION_UP||event.getActionMasked()==MotionEvent.ACTION_CANCEL){stopDeleteRepeat();return true;}
                 return true;
             });
+        }else{
+            v.setOnClickListener(w->action.run());
         }
     }
     private void sendDpadKeyEvents(InputConnection connection,int keyCode){
@@ -1195,6 +1200,35 @@ public class MayMiImeService extends InputMethodService {
         row.addView(v,mainToolbarTabParams());
         v.setOnClickListener(w->action.run());
     }
+    private void bindCharacterKey(View view,Runnable insertAction,String previewText){
+        view.setOnTouchListener((key,event)->{
+            int action=event.getActionMasked();
+            if(action==MotionEvent.ACTION_DOWN){
+                if(vibrationEnabled)key.performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP);
+                playKeySound(AudioManager.FX_KEYPRESS_STANDARD);
+                key.setScaleX(.96f);key.setScaleY(.96f);
+                if(popupEnabled)showPreview(key,previewText);
+                return true;
+            }
+            if(action==MotionEvent.ACTION_UP){
+                key.setScaleX(1f);key.setScaleY(1f);
+                long now=android.os.SystemClock.uptimeMillis();
+                if(!characterKeyUpGate.accept(previewText,now)){
+                    handler.postDelayed(this::hidePreview,80);
+                    return true;
+                }
+                insertAction.run();
+                handler.postDelayed(this::hidePreview,80);
+                return true;
+            }
+            if(action==MotionEvent.ACTION_CANCEL){
+                key.setScaleX(1f);key.setScaleY(1f);
+                handler.postDelayed(this::hidePreview,80);
+                return true;
+            }
+            return true;
+        });
+    }
     private void addKeyRow(String[] keys,int rowIndex,int rowCount){
         LinearLayout row=new LinearLayout(this); row.setGravity(Gravity.CENTER);
         // Gboard-style staggered rows: home row and lower row are progressively inset.
@@ -1209,12 +1243,12 @@ public class MayMiImeService extends InputMethodService {
             TextView v=key(value,false,english?17:19);
             LinearLayout.LayoutParams p=new LinearLayout.LayoutParams(0,keyDp(45),1);
             p.setMargins(dp(2),keyDp(3),dp(2),keyDp(3)); row.addView(v,p);
-            v.setOnClickListener(w->{
+            bindCharacterKey(v,()->{
                 String out=value;
                 if(english&&(shift||englishCapsLock)&&out.length()==1)out=out.toUpperCase(java.util.Locale.ROOT);
                 typeText(out);
                 if(english&&shift&&!englishCapsLock){shift=false;lastEnglishShiftTap=0;rebuild();}
-            });
+            },value);
             v.setOnLongClickListener(w->{showAlternates(v,value);return true;});
         }
         panel.addView(row,new LinearLayout.LayoutParams(-1,keyDp(51)));
@@ -1222,50 +1256,46 @@ public class MayMiImeService extends InputMethodService {
     private void addBottom(LinearLayout row,String label,float weight,Runnable action){
         TextView v=key(label,true,label.length()>4?12:15);
         LinearLayout.LayoutParams p=new LinearLayout.LayoutParams(0,keyDp(40),weight);
-        p.setMargins(dp(2),keyDp(1),dp(2),keyDp(1)); row.addView(v,p);
+        p.setMargins(dp(2),keyDp(1),dp(2),keyDp(1));row.addView(v,p);
         if("⌫".equals(label)){
-            // Delete once on press, then repeat while the finger remains down.
-            // Returning true prevents the normal click listener from deleting twice.
             v.setOnTouchListener((view,event)->{
                 int actionType=event.getActionMasked();
                 if(actionType==MotionEvent.ACTION_DOWN){
                     stopDeleteRepeat();
                     if(vibrationEnabled)view.performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP);
                     view.setScaleX(.96f);view.setScaleY(.96f);
-                    deletePressed=true;
-                    backspace();
-                    deleteRepeatTask=new Runnable(){
-                        @Override public void run(){
-                            if(!deletePressed)return;
-                            backspace();
-                            handler.postDelayed(this,65);
-                        }
+                    deletePressed=true;backspace();
+                    deleteRepeatTask=()->{
+                        if(!deletePressed)return;
+                        backspace();handler.postDelayed(deleteRepeatTask,65);
                     };
                     handler.postDelayed(deleteRepeatTask,420);
                     return true;
                 }
                 if(actionType==MotionEvent.ACTION_UP||actionType==MotionEvent.ACTION_CANCEL){
-                    stopDeleteRepeat();
-                    view.setScaleX(1f);view.setScaleY(1f);
+                    stopDeleteRepeat();view.setScaleX(1f);view.setScaleY(1f);
                     handler.postDelayed(MayMiImeService.this::hidePreview,80);
                     return true;
                 }
                 return true;
             });
         }else{
-            // Modifier/action keys deliberately do not show character preview bubbles.
             v.setOnTouchListener((view,event)->{
-                if(event.getActionMasked()==MotionEvent.ACTION_DOWN){
+                int actionType=event.getActionMasked();
+                if(actionType==MotionEvent.ACTION_DOWN){
                     if(vibrationEnabled)view.performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP);
                     if("Space".equals(label))playKeySound(AudioManager.FX_KEYPRESS_SPACEBAR);
                     view.setScaleX(.96f);view.setScaleY(.96f);
-                }else if(event.getActionMasked()==MotionEvent.ACTION_UP
-                        ||event.getActionMasked()==MotionEvent.ACTION_CANCEL){
-                    view.setScaleX(1f);view.setScaleY(1f);
+                    return true;
                 }
-                return false;
+                if(actionType==MotionEvent.ACTION_UP){
+                    view.setScaleX(1f);view.setScaleY(1f);
+                    action.run();
+                    return true;
+                }
+                if(actionType==MotionEvent.ACTION_CANCEL){view.setScaleX(1f);view.setScaleY(1f);}
+                return true;
             });
-            v.setOnClickListener(w->action.run());
         }
     }
     private void addPunctuationBottom(LinearLayout row,String value,float weight){
@@ -1312,17 +1342,8 @@ public class MayMiImeService extends InputMethodService {
                 v,14,18,1,android.util.TypedValue.COMPLEX_UNIT_SP);
         v.setIncludeFontPadding(false); v.setBackground(createKeyBackground(function));
         // Flat surfaces avoid dozens of simultaneous hardware elevation layers.
-        v.setOnTouchListener((view,event)->{
-            if(event.getAction()==MotionEvent.ACTION_DOWN){
-                if(vibrationEnabled)view.performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP);
-                if(!function)playKeySound(AudioManager.FX_KEYPRESS_STANDARD);
-                view.setScaleX(.96f);view.setScaleY(.96f);if(popupEnabled)showPreview(view,label);
-            }else if(event.getAction()==MotionEvent.ACTION_UP||event.getAction()==MotionEvent.ACTION_CANCEL){
-                view.setScaleX(1f);view.setScaleY(1f);
-                handler.postDelayed(this::hidePreview,80);
-            }
-            return false;
-        });
+        // Character keys use bindCharacterKey's single ACTION_UP listener.
+        // Action/toolbar keys use their dedicated click or touch handler.
         return v;
     }
     private android.graphics.drawable.Drawable createKeyBackground(boolean function){
@@ -2496,10 +2517,31 @@ public class MayMiImeService extends InputMethodService {
         }
         ic.deleteSurroundingText(utf16Length,0);
     }
+    private static boolean isMyanmarBaseChar(char c){
+        return (c>='\u1000'&&c<='\u102A')||c=='\u103F';
+    }
     private static boolean isMyanmarBaseKey(String value){
-        if(value==null||value.codePointCount(0,value.length())!=1)return false;
-        int cp=value.codePointAt(0);
-        return cp>=0x1000&&cp<=0x1021;
+        return value!=null&&value.length()==1&&isMyanmarBaseChar(value.charAt(0));
+    }
+    private void appendMyanmarComposingText(String value,InputConnection ic){
+        hasPendingThawetho=MyanmarComposingBuffer.append(activeSyllableBuilder,value,hasPendingThawetho);
+        typedBuffer=activeSyllableBuilder.toString();
+        activeWordBuffer.setLength(0);activeWordBuffer.append(typedBuffer);
+        ic.setComposingText(activeSyllableBuilder.toString(),1);
+    }
+    private void finishMyanmarComposing(InputConnection ic,String terminator){
+        if(ic==null)return;
+        if(activeSyllableBuilder.length()>0){
+            typedBuffer=activeSyllableBuilder.toString();
+            ic.finishComposingText();
+            if(autoCorrectEnabled)applyMyanmarAutoCorrection(ic,terminator);
+        }else{
+            ic.finishComposingText();
+        }
+        activeSyllableBuilder.setLength(0);
+        hasPendingThawetho=false;
+        typedBuffer="";activeWordBuffer.setLength(0);
+        if(terminator!=null&&!terminator.isEmpty())safeCommitText(ic,terminator,1);
     }
     private void clearPendingPreposed(InputConnection ic){
         boolean hadPreview=preposedInputState.hasPending();
@@ -2514,40 +2556,14 @@ public class MayMiImeService extends InputMethodService {
         InputConnection ic=getCurrentInputConnection();if(ic==null)return;
         long keyEventTime=android.os.SystemClock.uptimeMillis();
         if(value.equals(lastTextKeyValue)&&keyEventTime-lastTextKeyProcessAt>=0
-                &&keyEventTime-lastTextKeyProcessAt<40)return;
+                &&keyEventTime-lastTextKeyProcessAt<45)return;
         lastTextKeyValue=value;
         lastTextKeyProcessAt=keyEventTime;
-        if(!english&&!myanglishMode){
-            if("\u1031".equals(value)){
-                preposedInputState.pressThawetho();
-                ic.setComposingText(preposedInputState.preview(),1);
-                refreshCandidates();return;
-            }
-            if("\u103C".equals(value)){
-                int last=typedBuffer.isEmpty()?-1:typedBuffer.codePointBefore(typedBuffer.length());
-                if(!(last>=0x1000&&last<=0x1021)){
-                    preposedInputState.pressYayit();
-                    ic.setComposingText(preposedInputState.preview(),1);
-                    refreshCandidates();return;
-                }
-            }
-            if(preposedInputState.hasPending()){
-                if(MyanmarPreposedInputState.isBase(value)){
-                    value=preposedInputState.consumeForBase(value);
-                    // Replace the pending-sign preview with the base + preposed signs,
-                    // but keep the active syllable editable for following medials/vowels/finals.
-                }else{
-                    // Cancel pending signs at boundaries and before any unrelated input.
-                    clearPendingPreposed(ic);
-                }
-            }
+        if(currentLanguageMode()==LanguageMode.PALI&&preposedInputState.hasPending()){
+            clearPendingPreposed(ic);
         }
         if(!english&&!myanglishMode&&typedBuffer.endsWith("\u1039")
                 &&(" ".equals(value)||"၊".equals(value)||"။".equals(value)))return;
-        if(!english&&!myanglishMode&&autoCorrectEnabled
-                &&(" ".equals(value)||"၊".equals(value)||"။".equals(value))){
-            applyMyanmarAutoCorrection(ic,value);
-        }
         if(currentLanguageMode()==LanguageMode.ENGLISH){
             // Standard English stays verbatim and tracks only the active word locally.
             if(" ".equals(value)&&!privateInputField){
@@ -2587,6 +2603,15 @@ public class MayMiImeService extends InputMethodService {
                 ic.finishComposingText();safeCommitText(ic,value,1);typedBuffer="";myanglishPhraseBuffer="";
             }
             refreshCandidates();return;
+        }
+        if(currentLanguageMode()==LanguageMode.MYANMAR){
+            if(" ".equals(value)||"\n".equals(value)||"၊".equals(value)||"။".equals(value)){
+                finishMyanmarComposing(ic,value);
+            }else if(!value.isEmpty()){
+                appendMyanmarComposingText(value,ic);
+            }
+            refreshCandidates();
+            return;
         }
         if(!english&&!value.trim().isEmpty()){
             String combined=MyanmarSpellChecker.normalizeAndValidate(activeWordBuffer.toString()+value);
@@ -2647,6 +2672,12 @@ public class MayMiImeService extends InputMethodService {
     private void backspace(){
         lastTextKeyProcessAt=android.os.SystemClock.uptimeMillis();
         InputConnection ic=getCurrentInputConnection();if(ic==null)return;
+        if(currentLanguageMode()==LanguageMode.MYANMAR&&activeSyllableBuilder.length()>0){
+            String remaining=MyanmarComposingBuffer.backspace(activeSyllableBuilder);
+            hasPendingThawetho=remaining.endsWith("\u1031");
+            typedBuffer=remaining;activeWordBuffer.setLength(0);activeWordBuffer.append(remaining);
+            ic.setComposingText(remaining,1);refreshCandidates();return;
+        }
         if(preposedInputState.hasPending()){
             clearPendingPreposed(ic);
             refreshCandidates();return;
