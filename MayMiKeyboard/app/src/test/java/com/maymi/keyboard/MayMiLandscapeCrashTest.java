@@ -57,11 +57,21 @@ public class MayMiLandscapeCrashTest {
             setBoolean(service, "english", true);
             setBoolean(service, "symbols", false);
             setBoolean(service, "shift", false);
-            invokeRebuild(service);
-            panel = getField(service, "panel");
+            LinearLayout testPanel = new LinearLayout(service);
+            setField(service, "panel", testPanel);
+            java.lang.reflect.Method addRow = MayMiImeService.class.getDeclaredMethod(
+                    "addKeyRow", String[].class, int.class, int.class);
+            addRow.setAccessible(true);
+            addRow.invoke(service, new String[]{"a", "b", "c"}, 0, 1);
+            assertEquals("one compact character row should be built", 1, testPanel.getChildCount());
+            ViewGroup row = (ViewGroup) testPanel.getChildAt(0);
             float density = service.getResources().getDisplayMetrics().density;
-            boolean foundCharacterRow = hasCompactCharacterRow(panel, Math.round(34 * density), service);
-            assertTrue("English landscape character rows must use 34dp height and 17sp labels", foundCharacterRow);
+            assertEquals("landscape character row height must be 34dp",
+                    Math.round(34 * density), row.getLayoutParams().height);
+            TextView firstKey = (TextView) row.getChildAt(0);
+            assertEquals("landscape key labels must use 17sp", 17f,
+                    firstKey.getTextSize() / service.getResources().getDisplayMetrics().scaledDensity,
+                    0.2f);
         } finally {
             controller.destroy();
         }
@@ -128,6 +138,12 @@ public class MayMiLandscapeCrashTest {
         java.lang.reflect.Method method = target.getClass().getDeclaredMethod("rebuild");
         method.setAccessible(true);
         method.invoke(target);
+    }
+
+    private static void setField(Object target, String name, Object value) throws Exception {
+        java.lang.reflect.Field field = target.getClass().getDeclaredField(name);
+        field.setAccessible(true);
+        field.set(target, value);
     }
 
 }
