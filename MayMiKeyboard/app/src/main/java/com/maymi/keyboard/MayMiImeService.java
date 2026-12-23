@@ -16,8 +16,6 @@ import android.widget.PopupWindow;
 import android.widget.FrameLayout;
 import android.widget.HorizontalScrollView;
 import android.graphics.Color;
-import android.animation.ObjectAnimator;
-import android.animation.ValueAnimator;
 import android.graphics.Typeface;
 import android.graphics.drawable.GradientDrawable;
 import android.graphics.drawable.ColorDrawable;
@@ -539,7 +537,7 @@ public class MayMiImeService extends InputMethodService {
         panel.addView(bottom,new LinearLayout.LayoutParams(-1,keyDp(43)));
     }
     private void showEmojiPicker(){
-        stopVoiceTyping();
+        
         emojiPicker=true;
         selectedEmojiCategory=selectedEmojiCategory<0?1:selectedEmojiCategory;
         exitHandwritingMode();
@@ -975,7 +973,7 @@ public class MayMiImeService extends InputMethodService {
     }
     private void switchInputMode(int direction){
         clearLanguageComposingState();
-        stopVoiceTyping();
+        
         int current=myanglishMode?1:(english?2:0);
         int next=(current+(direction>=0?1:2))%3;
         english=next!=0;
@@ -1417,7 +1415,7 @@ public class MayMiImeService extends InputMethodService {
         return new String[]{key};
     }
     private void showPaliPanel(){
-        stopVoiceTyping();
+        
         exitHandwritingMode();
         clearLanguageComposingState();
         paliMode=!paliMode;
@@ -2074,14 +2072,14 @@ public class MayMiImeService extends InputMethodService {
         cancelPendingHandwritingRecognition();
         handwritingDownloadTag="";
         serviceDestroyed=true;
-        detachVoiceDownloadObserver();
+        
         if(activeInstance!=null&&activeInstance.get()==this)activeInstance.clear();
         activeInstance=null;
         if(keyboardPrefs!=null&&preferenceListener!=null)keyboardPrefs.unregisterOnSharedPreferenceChangeListener(preferenceListener);
         handwritingRequestGate.invalidate();
         stopDeleteRepeat();
         emojiPicker=false;emojiRecyclerView=null;emojiGridAdapter=null;
-        stopVoiceTyping();
+        
         dismissKeyPopups();
         closeHandwritingRecognizer();
         dictionaryRequestSequence.incrementAndGet();
