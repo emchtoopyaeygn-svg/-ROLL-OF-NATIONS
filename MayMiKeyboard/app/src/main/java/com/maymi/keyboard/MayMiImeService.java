@@ -127,7 +127,6 @@ public class MayMiImeService extends InputMethodService {
     private volatile boolean myanmarLoaded=false;
     private volatile boolean lexiconLoadStarted=false;
     private volatile boolean serviceDestroyed=false;
-    private volatile OfflineDictionaryDb dictionaryDb;
     private volatile DictionaryDatabaseHelper assetDictionaryDb;
     private volatile java.util.Map<String,Integer> englishWordFrequencies=Collections.emptyMap();
     private final ExecutorService dictionaryExecutor=Executors.newSingleThreadExecutor();
@@ -240,8 +239,6 @@ public class MayMiImeService extends InputMethodService {
                 try{
                     if(!EmojiCompat.isConfigured())EmojiCompat.init(new BundledEmojiCompatConfig(this));
                 }catch(Throwable t){android.util.Log.w("MayMiImeService","EmojiCompat initialization failed",t);}
-                try{dictionaryDb=new OfflineDictionaryDb(this);}
-                catch(Throwable t){android.util.Log.e("MayMiImeService","Offline dictionary initialization failed",t);}
                 try{
                     assetDictionaryDb=DictionaryDatabaseHelper.getInstance(this);
                     assetDictionaryDb.importAssetsAsync(dictionaryExecutor,()->{
@@ -2033,7 +2030,6 @@ public class MayMiImeService extends InputMethodService {
         suggestionHandler.removeCallbacksAndMessages(null);
         suggestionExecutor.shutdownNow();
         dictionaryExecutor.shutdownNow();
-        if(dictionaryDb!=null){dictionaryDb.close();dictionaryDb=null;}
         if(assetDictionaryDb!=null){assetDictionaryDb=null;}
         super.onDestroy();
     }
@@ -2382,7 +2378,7 @@ public class MayMiImeService extends InputMethodService {
 
             java.util.Set<String> uniquePali=new java.util.TreeSet<>();
             for(String word:loadedPali){
-                String normalized=OfflineDictionaryDb.normalizeMyanmarLookupKey(word);
+                String normalized=normalizeMyanmarLookupKey(word);
                 if(!normalized.isEmpty())uniquePali.add(normalized);
             }
             if(myanmarSpellChecker!=null&&myanmarSpellChecker.isLoaded())
@@ -2553,13 +2549,19 @@ public class MayMiImeService extends InputMethodService {
 
     private void foundAddIfAbsent(List<String> values,String value){if(value!=null&&!values.contains(value))values.add(value);}
 
+    private static String normalizeMyanmarLookupKey(String value){
+        if(value==null)return "";
+        String normalized=java.text.Normalizer.normalize(value,java.text.Normalizer.Form.NFC).trim();
+        return normalized.replaceAll("[\\s\\u104A\\u104B.,;:!?]+$","").trim();
+    }
+
     private boolean isPaliSuggestion(String candidate){
         if(candidate==null||candidate.isEmpty())return false;
-        String key=OfflineDictionaryDb.normalizeMyanmarLookupKey(candidate);
+        String key=normalizeMyanmarLookupKey(candidate);
         if(key.contains("ပစ္စယော"))return true;
         synchronized(paliWords){
             for(String pali:paliWords){
-                if(key.equals(OfflineDictionaryDb.normalizeMyanmarLookupKey(pali)))return true;
+                if(key.equals(normalizeMyanmarLookupKey(pali)))return true;
             }
         }
         return false;
@@ -2572,43 +2574,32 @@ public class MayMiImeService extends InputMethodService {
         }
     }
 
+
     private void requestMyanmarDictionarySuggestions(String prefix,List<String> fallback,int requestId){
-        if(currentLanguageMode()!=LanguageMode.MYANMAR||prefix==null||prefix.isEmpty()||dictionaryDb==null)return;
+        if(currentLanguageMode()!=LanguageMode.MYANMAR||prefix==null||prefix.isEmpty()
+                ||assetDictionaryDb==null)return;
         final List<String> fallbackCopy=new ArrayList<>(fallback);
-        // This query serves the visible Myanmar keyboard only. Pali handwriting
-        // candidates are ranked separately against the Pali lexicon.
-        final String language=OfflineDictionaryDb.suggestionLanguageForMode("my");
         try{
             suggestionExecutor.execute(()->{
-                final int myId=requestId;
-                if(myId!=latestQueryId.get()||serviceDestroyed)return;
-                List<OfflineDictionaryDb.Entry> entries;
-                try{
-                    entries=dictionaryDb.findMyanmarPrefix(prefix,language,3);
-                }catch(Exception ignored){
-                    entries=new ArrayList<>();
-                }
-                if(myId!=latestQueryId.get()||serviceDestroyed)return;
-                final List<OfflineDictionaryDb.Entry> results=entries;
+                if(requestId!=latestQueryId.get()||serviceDestroyed)return;
                 DictionaryDatabaseHelper assets=assetDictionaryDb;
                 String assetCorrection=null;
                 List<String> assetSpellings=new ArrayList<>();
                 if(assets!=null){
-                    if(myId!=latestQueryId.get()||serviceDestroyed)return;
                     assetCorrection=assets.findCorrection(prefix);
-                    if(myId!=latestQueryId.get()||serviceDestroyed)return;
+                    if(requestId!=latestQueryId.get()||serviceDestroyed)return;
                     assetSpellings=assets.spellcheckPrefix(prefix,3);
                 }
                 final String correctionResult=assetCorrection;
                 final List<String> spellingResults=assetSpellings;
-                if(myId!=latestQueryId.get()||serviceDestroyed)return;
+                if(requestId!=latestQueryId.get()||serviceDestroyed)return;
                 handler.post(()->{
-                    if(requestId!=latestQueryId.get()||requestId!=dictionaryRequestSequence.get()||currentLanguageMode()!=LanguageMode.MYANMAR||candidates==null||!prefix.equals(typedBuffer))return;
+                    if(requestId!=latestQueryId.get()||requestId!=dictionaryRequestSequence.get()
+                            ||currentLanguageMode()!=LanguageMode.MYANMAR||candidates==null
+                            ||!prefix.equals(typedBuffer))return;
                     List<String> dictionaryWords=new ArrayList<>();
-                    for(OfflineDictionaryDb.Entry entry:results){
-                        if(entry!=null&&entry.script!=null&&!dictionaryWords.contains(entry.script))dictionaryWords.add(entry.script);
-                    }
-                    if(correctionResult!=null&&!dictionaryWords.contains(correctionResult))dictionaryWords.add(0,correctionResult);
+                    if(correctionResult!=null&&!dictionaryWords.contains(correctionResult))
+                        dictionaryWords.add(correctionResult);
                     for(String value:spellingResults)
                         if(!dictionaryWords.contains(value))dictionaryWords.add(value);
                     filterPaliCandidates(dictionaryWords);
