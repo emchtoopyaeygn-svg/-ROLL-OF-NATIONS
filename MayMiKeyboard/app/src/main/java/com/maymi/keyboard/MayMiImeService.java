@@ -2441,8 +2441,16 @@ public class MayMiImeService extends InputMethodService {
         if(action==android.view.inputmethod.EditorInfo.IME_ACTION_GO||action==android.view.inputmethod.EditorInfo.IME_ACTION_SEARCH||
            action==android.view.inputmethod.EditorInfo.IME_ACTION_SEND||action==android.view.inputmethod.EditorInfo.IME_ACTION_NEXT||
            action==android.view.inputmethod.EditorInfo.IME_ACTION_DONE){
-            playKeySound(AudioManager.FX_KEYPRESS_RETURN);ic.performEditorAction(action);}
-        else typeText("\n");
+            playKeySound(AudioManager.FX_KEYPRESS_RETURN);
+            ic.performEditorAction(action);
+            // Some editors hide the IME after DONE/SEND/GO. Keep the keyboard
+            // available for continued typing when the editor still has focus.
+            handler.postDelayed(()->{
+                try{
+                    requestShowSelf(android.view.inputmethod.InputMethod.SHOW_IMPLICIT);
+                }catch(Throwable t){logImeFailure("restore keyboard after editor action",t);}
+            },180);
+        }else typeText("\n");
         typedBuffer="";activeWordBuffer.setLength(0);
         
     }
