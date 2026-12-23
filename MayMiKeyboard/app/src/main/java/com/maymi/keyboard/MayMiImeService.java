@@ -2350,8 +2350,7 @@ public class MayMiImeService extends InputMethodService {
             applyMyanmarAutoCorrection(ic,value);
         }
         if(english&&!myanglishMode){
-            // Standard English is committed verbatim: no Myanglish dictionary,
-            // composing underline, phonetic fallback, or Myanmar autocorrection.
+            // Standard English stays verbatim and tracks only the active word locally.
             if(" ".equals(value)&&!privateInputField){
                 long now=android.os.SystemClock.uptimeMillis();
                 if(lastSpaceTapTime>0&&now-lastSpaceTapTime<=300){
@@ -2364,7 +2363,9 @@ public class MayMiImeService extends InputMethodService {
                 lastSpaceTapTime=now;
             }else if(!value.isEmpty())lastSpaceTapTime=0;
             safeCommitText(ic,value,1);
-            typedBuffer="";
+            if(value.matches("[A-Za-z]+")){
+                typedBuffer+=value;activeWordBuffer.setLength(0);activeWordBuffer.append(typedBuffer);
+            }else{typedBuffer="";activeWordBuffer.setLength(0);}
             if(" ".equals(value)||"\n".equals(value)||".".equals(value)||"!".equals(value)||"?".equals(value))updateEnglishAutoCaps();
             refreshCandidates();
             return;
@@ -2492,6 +2493,12 @@ public class MayMiImeService extends InputMethodService {
             if(word.isEmpty())return;
         }
         if(myanglishMode){chooseMyanglishEquivalent(word);return;}
+        if(currentLanguageMode()==LanguageMode.ENGLISH){
+            int count=typedBuffer.codePointCount(0,typedBuffer.length());
+            if(count>0)deleteBeforeCodePoints(ic,count);
+            safeCommitText(ic,word+" ",1);
+            typedBuffer="";activeWordBuffer.setLength(0);refreshCandidates();return;
+        }
         if(!typedBuffer.isEmpty()){
             CharSequence before=ic.getTextBeforeCursor(24,0);
             if(!MyanmarCandidateReplacement.matchesTypedSuffix(before,typedBuffer)){
@@ -2648,6 +2655,7 @@ public class MayMiImeService extends InputMethodService {
             }
             return;
         }
+        if(mode==LanguageMode.ENGLISH){requestEnglishSuggestions(prefix,requestId);return;}
         if(mode==LanguageMode.MYANGLISH){refreshMyanglishSlots(prefix,requestId);return;}
         DictionarySuggestionRouter.Sources sources=new DictionarySuggestionRouter.Sources(){
             public List<String> myanmarWords(String value){
@@ -2700,6 +2708,45 @@ public class MayMiImeService extends InputMethodService {
                 });
             });
         }catch(java.util.concurrent.RejectedExecutionException ignored){}
+    }
+
+    private void requestEnglishSuggestions(String prefix,int requestId){
+        if(currentLanguageMode()!=LanguageMode.ENGLISH||prefix==null||prefix.isEmpty()
+                ||assetDictionaryDb==null)return;
+        final String cacheKey="ENGLISH:"+prefix;
+        try{
+            suggestionExecutor.execute(()->{
+                if(requestId!=latestQueryId.get()||serviceDestroyed)return;
+                List<String> cached=suggestionL1Cache.get(cacheKey);
+                List<String> found=cached==null?assetDictionaryDb.englishPrefix(prefix,3):new ArrayList<>(cached);
+                if(requestId!=latestQueryId.get()||serviceDestroyed)return;
+                List<String> cased=new ArrayList<>();
+                for(String word:found)cased.add(applyEnglishSuggestionCase(prefix,word));
+                if(cached==null)suggestionL1Cache.put(cacheKey,new ArrayList<>(cased));
+                if(requestId!=latestQueryId.get()||serviceDestroyed)return;
+                final List<String> results=cased;
+                handler.post(()->{
+                    if(requestId!=latestQueryId.get()||requestId!=dictionaryRequestSequence.get()
+                            ||currentLanguageMode()!=LanguageMode.ENGLISH||candidates==null
+                            ||!prefix.equals(typedBuffer))return;
+                    renderCandidateWords(results);
+                });
+            });
+        }catch(java.util.concurrent.RejectedExecutionException ignored){}
+    }
+
+    static String applyEnglishSuggestionCase(String prefix,String word){
+        if(prefix==null||prefix.isEmpty()||word==null)return word;
+        boolean hasLetter=false;
+        for(int i=0;i<prefix.length();i++)if(Character.isLetter(prefix.charAt(i))){hasLetter=true;break;}
+        if(hasLetter&&prefix.equals(prefix.toUpperCase(java.util.Locale.ROOT)))
+            return word.toUpperCase(java.util.Locale.ROOT);
+        if(Character.isUpperCase(prefix.charAt(0))
+                &&prefix.substring(1).equals(prefix.substring(1).toLowerCase(java.util.Locale.ROOT))){
+            return word.substring(0,1).toUpperCase(java.util.Locale.ROOT)
+                    +word.substring(1).toLowerCase(java.util.Locale.ROOT);
+        }
+        return word.toLowerCase(java.util.Locale.ROOT);
     }
 
     private void foundAddIfAbsent(List<String> values,String value){if(value!=null&&!values.contains(value))values.add(value);}
