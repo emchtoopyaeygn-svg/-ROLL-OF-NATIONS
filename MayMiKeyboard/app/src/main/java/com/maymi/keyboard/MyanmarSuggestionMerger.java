@@ -18,11 +18,11 @@ final class MyanmarSuggestionMerger {
         List<String> lookupKeys = new ArrayList<>();
         if (limit < 1) return merged;
 
-        String normalizedPrefix = OfflineDictionaryDb.normalizeMyanmarLookupKey(prefix);
+        String normalizedPrefix = MyanmarLookupNormalizer.normalize(prefix);
         List<String> excludedKeys = new ArrayList<>();
         if (excludedWords != null) {
             for (String excluded : excludedWords) {
-                String key = OfflineDictionaryDb.normalizeMyanmarLookupKey(excluded);
+                String key = MyanmarLookupNormalizer.normalize(excluded);
                 if (!key.isEmpty() && !excludedKeys.contains(key)) excludedKeys.add(key);
             }
         }
@@ -39,7 +39,7 @@ final class MyanmarSuggestionMerger {
         if (words == null) return;
         for (String word : words) {
             if (word == null || word.isEmpty()) continue;
-            String key = OfflineDictionaryDb.normalizeMyanmarLookupKey(word);
+            String key = MyanmarLookupNormalizer.normalize(word);
             if (key.isEmpty() || excludedKeys.contains(key)
                     || (excludeExactPrefix && key.equals(normalizedPrefix))
                     || lookupKeys.contains(key)) continue;
