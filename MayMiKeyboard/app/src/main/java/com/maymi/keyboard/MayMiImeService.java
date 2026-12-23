@@ -2505,7 +2505,7 @@ public class MayMiImeService extends InputMethodService {
                             while(found.size()>3)found.remove(found.size()-1);
                         }
                         requestMyanmarDictionarySuggestions(prefix,found,requestId);
-                    else if(mode==LanguageMode.PALI)requestPaliPrefixSuggestions(prefix,found,requestId);
+                    }else if(mode==LanguageMode.PALI)requestPaliPrefixSuggestions(prefix,found,requestId);
                     if(found.isEmpty()&&mode!=LanguageMode.ENGLISH)found.add(prefix);
                     if(!found.isEmpty())renderCandidateWords(found);
                 });
