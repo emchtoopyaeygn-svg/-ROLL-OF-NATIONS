@@ -553,12 +553,35 @@ public final class ScreenTextAccessibilityService extends AccessibilityService {
         }
     }
 
-    private void showTranslation(String text) {
-        if (translationBubble == null || resultCard == null || text == null || text.trim().isEmpty()) return;
-        translationBubble.setText(text);
+    private void showTranslation(List<String[]> items) {
+        if (translationBubble == null || resultCard == null || items == null || items.isEmpty()) return;
+        translationBubble.removeAllViews();
+        int start = Math.max(0, items.size() - 3);
+        for (int i = start; i < items.size(); i++) {
+            String[] pair = items.get(i);
+            LinearLayout item = new LinearLayout(this);
+            item.setOrientation(LinearLayout.VERTICAL);
+            item.setPadding(0, dp(2), 0, dp(5));
+            TextView original = new TextView(this);
+            original.setText(pair[0]);
+            original.setTextColor(Color.rgb(148, 163, 184));
+            original.setTextSize(11);
+            original.setMaxWidth(dp(245));
+            original.setMaxLines(2);
+            item.addView(original, new LinearLayout.LayoutParams(-1, -2));
+            TextView translated = new TextView(this);
+            translated.setText(pair[1]);
+            translated.setTextColor(Color.WHITE);
+            translated.setTextSize(14);
+            translated.setTypeface(null, Typeface.BOLD);
+            translated.setMaxWidth(dp(245));
+            translated.setMaxLines(3);
+            item.addView(translated, new LinearLayout.LayoutParams(-1, -2));
+            translationBubble.addView(item, new LinearLayout.LayoutParams(-1, -2));
+        }
         resultCard.setVisibility(View.VISIBLE);
         main.removeCallbacks(hideTranslation);
-        main.postDelayed(hideTranslation, 6000L);
+        main.postDelayed(hideTranslation, RESULT_VISIBLE_MS);
     }
 
     private final Runnable hideTranslation = () -> {
