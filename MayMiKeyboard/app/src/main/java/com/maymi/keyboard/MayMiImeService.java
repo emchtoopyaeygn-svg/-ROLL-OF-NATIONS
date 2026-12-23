@@ -247,7 +247,7 @@ public class MayMiImeService extends InputMethodService {
                 try{dictionaryDb=new OfflineDictionaryDb(this);}
                 catch(Throwable t){android.util.Log.e("MayMiImeService","Offline dictionary initialization failed",t);}
                 try{
-                    assetDictionaryDb=new DictionaryDatabaseHelper(this);
+                    assetDictionaryDb=DictionaryDatabaseHelper.getInstance(this);
                     assetDictionaryDb.importAssetsAsync(dictionaryExecutor,()->handler.post(()->{
                         if(!serviceDestroyed)refreshCandidates();
                     }));
