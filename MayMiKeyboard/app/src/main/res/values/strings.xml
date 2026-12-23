@@ -45,7 +45,6 @@
     <string name="voice_dialog_title">Voice Typing</string>
     <string name="voice_dialog_message">MayMi’s on-device speech engine converts voice to text on your phone. The first use downloads a Myanmar speech model (about 265 MB). After download, voice can be used offline without sending audio online. The microphone records only when you tap it. Continue?</string>
     <string name="cancel">Cancel</string>
-    <string name="continue">Continue</string>
     <string name="agree_enable">Agree &amp; Enable</string>
     <string name="disable_consent">Revoke Consent</string>
     <string name="consent_revoked">Voice service consent has been revoked.</string>
