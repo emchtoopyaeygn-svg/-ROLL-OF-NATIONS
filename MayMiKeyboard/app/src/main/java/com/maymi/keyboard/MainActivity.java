@@ -31,6 +31,7 @@ public class MainActivity extends Activity {
     private android.widget.ScrollView settingsScroll;
     private EditText unlockCodeInput;
     private LinearLayout premiumCard;
+    private TextView keyboardSetupStatus;
     private TextView premiumStatus;
     private static final String PREMIUM_CODE="PeaceOverEverything25101997";
     private boolean liquidSettingsTheme=false;
@@ -69,9 +70,9 @@ public class MainActivity extends Activity {
         Button choose=makeButton("၂။ ကီးဘုတ်ကို ရွေးရန်");
         choose.setOnClickListener(v->((InputMethodManager)getSystemService(Context.INPUT_METHOD_SERVICE)).showInputMethodPicker());
         LinearLayout.LayoutParams chooseParams=match();chooseParams.topMargin=dp(7);setup.addView(choose,chooseParams);
-        TextView status=label("",12,Color.rgb(160,210,180),true);
-        status.setPadding(dp(2),dp(9),0,0);setup.addView(status);
-        updateKeyboardSetupStatus(status);
+        keyboardSetupStatus=label("",12,Color.rgb(160,210,180),true);
+        keyboardSetupStatus.setPadding(dp(2),dp(9),0,0);setup.addView(keyboardSetupStatus);
+        updateKeyboardSetupStatus(keyboardSetupStatus);
 
         root.addView(sectionTitle("အရောင်အပြင်အဆင်"));
         LinearLayout themeCard=card(root);
@@ -237,6 +238,7 @@ public class MainActivity extends Activity {
 
     @Override protected void onResume(){
         super.onResume();
+        if(keyboardSetupStatus!=null)updateKeyboardSetupStatus(keyboardSetupStatus);
         if(GameTranslatorSetup.isEnabled(this)
                 && GameTranslatorSetup.hasOverlayPermission(this)
                 && GameTranslatorSetup.isAccessibilityEnabled(this)){
