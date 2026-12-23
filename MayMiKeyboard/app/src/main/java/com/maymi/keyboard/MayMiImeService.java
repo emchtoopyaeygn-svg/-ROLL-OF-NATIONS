@@ -492,7 +492,7 @@ public class MayMiImeService extends InputMethodService {
         candidates.setPadding(0,dp(3),0,dp(3));
         candidates.setClipToPadding(false);
         candidates.setClipChildren(false);
-        panel.addView(candidates,new LinearLayout.LayoutParams(-1,dp(41)));
+        panel.addView(candidates,new LinearLayout.LayoutParams(-1,keyDp(41)));
         refreshCandidates();
 
         if(symbols){
