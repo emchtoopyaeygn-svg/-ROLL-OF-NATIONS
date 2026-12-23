@@ -87,6 +87,42 @@ public class MainActivity extends Activity {
         addSwitch(root,prefs,"Word Suggestions","စကားလုံး အကြံပြုချက်","word_suggestions",true);
         addSwitch(root,prefs,"Myanmar Auto-Correction","မြန်မာစာ သတ်ပုံအလိုအလျောက် ပြင်ဆင်ရန်","auto_correct",true);
 
+        section(root,"ဂိမ်းအတွင်း ဘာသာပြန်ခြင်း");
+        TextView gameNote=label("Mobile Legends အပါအဝင် Landscape ဂိမ်းများတွင် Bubble ကိုနှိပ်မှသာ Chat ကို Screenshot ဖတ်ပြီး ဘာသာပြန်ပါမယ်။",12,Color.rgb(190,198,214),false);
+        gameNote.setPadding(0,0,0,dp(8));
+        root.addView(gameNote);
+        LinearLayout gameToggleRow=new LinearLayout(this);
+        gameToggleRow.setOrientation(LinearLayout.HORIZONTAL);
+        gameToggleRow.setGravity(android.view.Gravity.CENTER_VERTICAL);
+        TextView gameToggleLabel=label("Floating Game Translator\nဂိမ်းပေါ်က ဘာသာပြန် Bubble",14,Color.WHITE,false);
+        gameToggleRow.addView(gameToggleLabel,new LinearLayout.LayoutParams(0,dp(58),1));
+        Switch gameToggle=new Switch(this);
+        gameToggle.setChecked(GameTranslatorSetup.isEnabled(this));
+        gameToggle.setOnCheckedChangeListener((button,checked)->{
+            GameTranslatorSetup.setEnabled(this,checked);
+            if(!checked)return;
+            if(!GameTranslatorSetup.hasOverlayPermission(this)){
+                Toast.makeText(this,"အဆင့် ၁ — အပေါ်မှာပြရန် ခွင့်ပြုချက်ကို အရင်ဖွင့်ပါ။",Toast.LENGTH_LONG).show();
+                GameTranslatorSetup.requestOverlayPermission(this);
+            }else if(!GameTranslatorSetup.isAccessibilityEnabled(this)){
+                Toast.makeText(this,"အဆင့် ၂ — MayMi Screen Text Reader ကို ဖွင့်ပါ။",Toast.LENGTH_LONG).show();
+                GameTranslatorSetup.openAccessibilitySettings(this);
+            }else if(!ScreenTextAccessibilityService.startGameOverlay()){
+                Toast.makeText(this,"Bubble မစတင်နိုင်သေးပါ။ ခွင့်ပြုချက်များကို ပြန်စစ်ပါ။",Toast.LENGTH_LONG).show();
+            }
+        });
+        gameToggleRow.addView(gameToggle);
+        root.addView(gameToggleRow,new LinearLayout.LayoutParams(-1,dp(62)));
+        Button overlayPermission=makeButton("၁။ Floating Overlay ခွင့်ပြုချက် ဖွင့်ရန်");
+        overlayPermission.setOnClickListener(v->GameTranslatorSetup.requestOverlayPermission(this));
+        root.addView(overlayPermission);
+        Button accessibilityPermission=makeButton("၂။ Accessibility ခွင့်ပြုချက် ဖွင့်ရန်");
+        accessibilityPermission.setOnClickListener(v->GameTranslatorSetup.openAccessibilitySettings(this));
+        root.addView(accessibilityPermission);
+        TextView restrictedTip=label("မှတ်ချက် — APK ကို ကိုယ်တိုင်ထည့်သွင်းထားလို့ Accessibility ခလုတ် မဖွင့်နိုင်/မီးခိုးရောင်ဖြစ်နေရင် App Info ထဲဝင်ပြီး “Allow restricted settings” ကို အရင်နှိပ်ပါ။ ပြီးမှ Accessibility Settings ကို ပြန်ဖွင့်ပါ။",12,Color.rgb(155,162,178),false);
+        restrictedTip.setPadding(0,dp(8),0,dp(4));
+        root.addView(restrictedTip);
+
         section(root,"အသံဖြင့် စာရိုက်ခြင်း");
         Button voice=makeButton("အသံနဲ့ စာရိုက်ရန် ခွင့်ပြုချက်");
         voice.setOnClickListener(v->showVoiceSetupDialog());
