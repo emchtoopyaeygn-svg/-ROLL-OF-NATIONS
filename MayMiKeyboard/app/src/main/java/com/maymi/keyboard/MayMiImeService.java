@@ -96,6 +96,8 @@ public class MayMiImeService extends InputMethodService {
     private SharedPreferences.OnSharedPreferenceChangeListener preferenceListener;
     private boolean soundEnabled=true, vibrationEnabled=true, popupEnabled=true, suggestionsEnabled=true, liquidGlassTheme=false;
     private LinearLayout panel, candidates;
+    private volatile String rebuildStage="idle";
+    private volatile String lastImeFailure="";
     private boolean emojiPicker=false;
     private int selectedEmojiCategory=1;
     private RecyclerView emojiRecyclerView;
@@ -504,7 +506,11 @@ public class MayMiImeService extends InputMethodService {
         super.onFinishInputView(finishingInput);
     }
     private void rebuild(){
-        try{rebuildInternal();}catch(Throwable t){logImeFailure("rebuild",t);safeRebuildAfterFailure();}
+        try{rebuildStage="begin";rebuildInternal();rebuildStage="complete";}
+        catch(Throwable t){
+            lastImeFailure="stage="+rebuildStage+"; "+android.util.Log.getStackTraceString(t);
+            logImeFailure("rebuild at "+rebuildStage,t);safeRebuildAfterFailure();
+        }
     }
     private void rebuildInternal(){
         if(panel==null)return; panel.removeAllViews(); panel.setBackground(liquidGlassTheme?liquidPanelBackground():new ColorDrawable(bg));
@@ -513,6 +519,7 @@ public class MayMiImeService extends InputMethodService {
         if(paliMode){buildPaliPanel();return;}
         if(emojiPicker){buildEmojiPanel();return;}
 
+        rebuildStage="building top toolbar";
         // Two equally weighted feature tabs, with a compact settings shortcut pinned right.
         LinearLayout top=new LinearLayout(this); top.setGravity(Gravity.CENTER_VERTICAL);
         addPaliFunction(top);
@@ -520,6 +527,7 @@ public class MayMiImeService extends InputMethodService {
         addSettingsShortcut(top);
         panel.addView(top,new LinearLayout.LayoutParams(-1,dp(isLandscape()?32:42)));
 
+        rebuildStage="building candidate strip";
         candidates=new LinearLayout(this);
         candidates.setGravity(Gravity.CENTER_VERTICAL);
         candidates.setPadding(0,dp(3),0,dp(3));
@@ -528,6 +536,7 @@ public class MayMiImeService extends InputMethodService {
         panel.addView(candidates,new LinearLayout.LayoutParams(-1,dp(isLandscape()&&typedBuffer.isEmpty()?0:(isLandscape()?32:42))));
         refreshCandidates();
 
+        rebuildStage="building landscape character rows";
         if(symbols){
             addSymbolNumberRow();addMainRowGap();
             addKeyRow(SYM[1],1,SYM.length);addMainRowGap();
@@ -1140,8 +1149,10 @@ public class MayMiImeService extends InputMethodService {
     // One touch owner for each action key; press feedback and execution share
     // this listener so visual feedback can never swallow the action.
     private void logImeFailure(String operation,Throwable error){
+        lastImeFailure="operation="+operation+"; "+android.util.Log.getStackTraceString(error);
         android.util.Log.e("MayMiImeService","Recovered from IME failure in "+operation,error);
     }
+    String getLastImeFailureForTests(){return lastImeFailure;}
     private void safeRebuildAfterFailure(){
         // Do not replace a usable keyboard with a dead-end "restarting" label.
         // Keep the last rendered controls intact and record the original failure.
