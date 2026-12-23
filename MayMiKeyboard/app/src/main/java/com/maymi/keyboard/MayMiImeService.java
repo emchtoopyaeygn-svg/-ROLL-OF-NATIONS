@@ -2347,46 +2347,20 @@ public class MayMiImeService extends InputMethodService {
         }
     }
 
+    private Runnable candidateRefreshRunnable;
     private void refreshCandidates(){
+        if(candidates==null)return;
+        if(candidateRefreshRunnable!=null)handler.removeCallbacks(candidateRefreshRunnable);
+        candidateRefreshRunnable=()->{candidateRefreshRunnable=null;refreshCandidatesNow();};
+        handler.postDelayed(candidateRefreshRunnable,50);
+    }
+    private void refreshCandidatesNow(){
         if(candidates==null)return;
         final int requestId=dictionaryRequestSequence.incrementAndGet();
         final LanguageMode mode=currentLanguageMode();
         final String prefix=typedBuffer;
         candidates.removeAllViews();
         if(!suggestionsEnabled||privateInputField)return;
-
-        DictionarySuggestionRouter.Sources sources=new DictionarySuggestionRouter.Sources(){
-            public List<String> myanmarWords(String value){
-                List<String> out=new ArrayList<>();
-                if("အ".equals(value)){
-                    out.add("အဆင်ပြေလား");
-                    out.add("အခုပဲ");
-                    out.add("အရမ်းကောင်းတယ်");
-                }
-                addPrefixMatches(myanmarWords,myanmarLoaded,value,out,3);
-                filterPaliCandidates(out);
-                return out;
-            }
-            public List<String> myanmarSpellcheck(String value){
-                List<String> out=new ArrayList<>();
-                if(myanmarSpellChecker!=null){String exact=myanmarSpellChecker.correct(value);if(exact!=null)out.add(exact);}
-                return out;
-            }
-            public List<String> englishWords(String value){
-                // No packaged English corpus yet: intentionally return no suggestions.
-                return new ArrayList<>();
-            }
-            public List<String> myanglishDictionary(String value){
-                return myanglishDictionary==null?new ArrayList<>():myanglishDictionary.suggestions(value,3);
-            }
-            public List<String> myanglishPhonetic(String value){
-                return MyanglishDictionary.transliterationCandidates(value);
-            }
-            public List<String> paliWordsAndPhrases(String value){
-                List<String> out=new ArrayList<>();addPrefixMatches(paliWords,paliLoaded,value,out,3);return out;
-            }
-        };
-
         if(prefix.isEmpty()){
             if(mode==LanguageMode.PALI){
                 InputConnection ic=getCurrentInputConnection();
@@ -2399,34 +2373,54 @@ public class MayMiImeService extends InputMethodService {
             }
             return;
         }
-
-        String cacheKey=mode.name()+":"+prefix;
-        List<String> cached=suggestionL1Cache.get(cacheKey);
-        List<String> found=cached==null?DictionarySuggestionRouter.query(mode,prefix,sources,3):new ArrayList<>(cached);
-        if(cached==null)suggestionL1Cache.put(cacheKey,new ArrayList<>(found));
-        if(mode==LanguageMode.MYANMAR){
-            for(String word:WORDS){
-                if(found.size()>=3)break;
-                if(!word.equals(prefix)&&word.startsWith(prefix)&&!found.contains(word))found.add(word);
+        DictionarySuggestionRouter.Sources sources=new DictionarySuggestionRouter.Sources(){
+            public List<String> myanmarWords(String value){
+                List<String> out=new ArrayList<>();
+                if("အ".equals(value)){out.add("အဆင်ပြေလား");out.add("အခုပဲ");out.add("အရမ်းကောင်းတယ်");}
+                addPrefixMatches(myanmarWords,myanmarLoaded,value,out,3);
+                filterPaliCandidates(out);return out;
             }
-            filterPaliCandidates(found);
-            if("အ".equals(prefix)){
-                found.remove("အဆင်ပြေလား");
-                found.remove("အခုပဲ");
-                found.remove("အရမ်းကောင်းတယ်");
-                found.add(0,"အဆင်ပြေလား");
-                found.add(1,"အခုပဲ");
-                found.add(2,"အရမ်းကောင်းတယ်");
-                while(found.size()>3)found.remove(found.size()-1);
+            public List<String> myanmarSpellcheck(String value){
+                List<String> out=new ArrayList<>();
+                if(myanmarSpellChecker!=null){String exact=myanmarSpellChecker.correct(value);if(exact!=null)out.add(exact);}
+                return out;
             }
-            requestMyanmarDictionarySuggestions(prefix,found,requestId);
-        }else if(mode==LanguageMode.MYANGLISH){
-            requestMyanglishAssetSuggestions(prefix,found,requestId);
-        }else if(mode==LanguageMode.PALI){
-            requestPaliPrefixSuggestions(prefix,found,requestId);
-        }
-        if(found.isEmpty()&&mode!=LanguageMode.ENGLISH)found.add(prefix);
-        if(!found.isEmpty())renderCandidateWords(found);
+            public List<String> englishWords(String value){return new ArrayList<>();}
+            public List<String> myanglishDictionary(String value){
+                return myanglishDictionary==null?new ArrayList<>():myanglishDictionary.suggestions(value,3);
+            }
+            public List<String> myanglishPhonetic(String value){return MyanglishDictionary.transliterationCandidates(value);}
+            public List<String> paliWordsAndPhrases(String value){
+                List<String> out=new ArrayList<>();addPrefixMatches(paliWords,paliLoaded,value,out,3);return out;
+            }
+        };
+        final String cacheKey=mode.name()+":"+prefix;
+        try{
+            dictionaryExecutor.execute(()->{
+                List<String> cached=suggestionL1Cache.get(cacheKey);
+                List<String> result=cached==null?DictionarySuggestionRouter.query(mode,prefix,sources,3):new ArrayList<>(cached);
+                if(cached==null)suggestionL1Cache.put(cacheKey,new ArrayList<>(result));
+                handler.post(()->{
+                    if(requestId!=dictionaryRequestSequence.get()||currentLanguageMode()!=mode
+                            ||candidates==null||!prefix.equals(typedBuffer))return;
+                    List<String> found=new ArrayList<>(result);
+                    if(mode==LanguageMode.MYANMAR){
+                        for(String word:WORDS){if(found.size()>=3)break;
+                            if(!word.equals(prefix)&&word.startsWith(prefix)&&!found.contains(word))found.add(word);}
+                        filterPaliCandidates(found);
+                        if("အ".equals(prefix)){
+                            found.remove("အဆင်ပြေလား");found.remove("အခုပဲ");found.remove("အရမ်းကောင်းတယ်");
+                            found.add(0,"အဆင်ပြေလား");found.add(1,"အခုပဲ");found.add(2,"အရမ်းကောင်းတယ်");
+                            while(found.size()>3)found.remove(found.size()-1);
+                        }
+                        requestMyanmarDictionarySuggestions(prefix,found,requestId);
+                    }else if(mode==LanguageMode.MYANGLISH)requestMyanglishAssetSuggestions(prefix,found,requestId);
+                    else if(mode==LanguageMode.PALI)requestPaliPrefixSuggestions(prefix,found,requestId);
+                    if(found.isEmpty()&&mode!=LanguageMode.ENGLISH)found.add(prefix);
+                    if(!found.isEmpty())renderCandidateWords(found);
+                });
+            });
+        }catch(java.util.concurrent.RejectedExecutionException ignored){}
     }
 
     private void foundAddIfAbsent(List<String> values,String value){if(value!=null&&!values.contains(value))values.add(value);}
