@@ -138,6 +138,15 @@ public class MainActivity extends Activity {
         if(getIntent().getBooleanExtra("setup_voice",false))root.post(this::showVoiceSetupDialog);
     }
 
+    @Override protected void onResume(){
+        super.onResume();
+        if(GameTranslatorSetup.isEnabled(this)
+                && GameTranslatorSetup.hasOverlayPermission(this)
+                && GameTranslatorSetup.isAccessibilityEnabled(this)){
+            ScreenTextAccessibilityService.startGameOverlay();
+        }
+    }
+
     private void addSwitch(LinearLayout root,SharedPreferences prefs,String title,String burmese,String key,boolean defaultValue){
         LinearLayout row=new LinearLayout(this);
         row.setOrientation(LinearLayout.HORIZONTAL);
