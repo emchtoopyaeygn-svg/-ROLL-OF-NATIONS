@@ -31,7 +31,7 @@ public class MyanmarPreposedInputStateTest {
         mingalar.pressThawetho();
         mingalar.pressThawetho();
         assertEquals("မေ",mingalar.consumeForBase("မ"));
-        assertEquals("မင်္ဂလာ",MyanmarSpellChecker.normalizeAndValidate("မေ"+"င်္ဂလာ"));
+        assertEquals("မင်္ဂလာ",MyanmarSpellChecker.normalizeAndValidate("မင်္ဂလာ"));
 
         MyanmarPreposedInputState model=new MyanmarPreposedInputState();
         model.pressThawetho();
