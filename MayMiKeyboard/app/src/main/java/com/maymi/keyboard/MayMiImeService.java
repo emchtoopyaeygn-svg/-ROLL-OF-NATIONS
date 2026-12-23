@@ -2256,7 +2256,7 @@ public class MayMiImeService extends InputMethodService {
                     stopVoiceVisualFeedback();
                     destroySpeechRecognizer();
                     long elapsed=android.os.SystemClock.elapsedRealtime()-voiceRecognitionStartedAt;
-                    if(elapsed<800L || !hasInternetConnection() || error==SpeechRecognizer.ERROR_NO_MATCH
+                    if(elapsed<800L || !hasInternetConnection()
                             || error==SpeechRecognizer.ERROR_CLIENT || error==SpeechRecognizer.ERROR_SERVER
                             || error==SpeechRecognizer.ERROR_NETWORK || error==SpeechRecognizer.ERROR_NETWORK_TIMEOUT){
                         voiceLiveTranscript="";
