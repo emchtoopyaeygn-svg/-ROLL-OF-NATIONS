@@ -66,6 +66,7 @@ public class MayMiFunctionButtonsTest {
     @Test public void paliHandwritingAndSettingsRespond()throws Exception{
         MayMiImeService service=Robolectric.buildService(MayMiImeService.class).create().get();
         View root=service.onCreateInputView();
+        tap(find(root,"ကီးဘုတ် ဆက်တင်များ ဖွင့်ရန်"));
         tap(find(root,"ပါဠ်ဆင့်စာလုံးများ ဖွင့်ရန်"));
         assertTrue("Pali toolbar action must open Pali panel",state(service,"paliMode"));
 
@@ -76,6 +77,5 @@ public class MayMiFunctionButtonsTest {
         assertTrue("Handwriting toolbar action must open handwriting panel",state(service,"handwriting"));
 
         root=service.onCreateInputView();
-        tap(find(root,"ကီးဘုတ် ဆက်တင်များ ဖွင့်ရန်"));
     }
 }
