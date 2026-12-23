@@ -833,14 +833,16 @@ public class MayMiImeService extends InputMethodService {
         LinearLayout row=new LinearLayout(this);row.setGravity(Gravity.CENTER);
         addEnglishShiftKey(row);
         for(String value:values){
-            TextView v=key(value,false,17);
+            boolean upper=shift||englishCapsLock;
+            String display=upper?value.toUpperCase(java.util.Locale.ROOT):value.toLowerCase(java.util.Locale.ROOT);
+            TextView v=key(display,false,17);
             LinearLayout.LayoutParams p=new LinearLayout.LayoutParams(0,keyDp(45),1f);
             p.setMargins(dp(1),keyDp(2),dp(1),keyDp(2));row.addView(v,p);
             bindCharacterKey(v,()->{
-                String out=(shift||englishCapsLock)?value.toUpperCase(java.util.Locale.ROOT):value;
+                String out=(shift||englishCapsLock)?value.toUpperCase(java.util.Locale.ROOT):value.toLowerCase(java.util.Locale.ROOT);
                 typeText(out);
                 if(shift&&!englishCapsLock){shift=false;lastEnglishShiftTap=0;rebuild();}
-            },value);
+            },display);
             v.setOnLongClickListener(w->{showAlternates(v,value);return true;});
         }
         addActionIconKey(row,R.drawable.ic_keyboard_backspace,"Backspace",1.5f,this::backspace);
@@ -1253,15 +1255,18 @@ public class MayMiImeService extends InputMethodService {
         }
         row.setPadding(inset,0,inset,0);
         for(String value:keys){
-            TextView v=key(value,false,english?17:19);
+            boolean latin=english||myanglishMode;
+            boolean upper=latin&&(shift||englishCapsLock)&&value.length()==1;
+            String display=upper?value.toUpperCase(java.util.Locale.ROOT):value.toLowerCase(java.util.Locale.ROOT);
+            TextView v=key(display,false,latin?17:19);
             LinearLayout.LayoutParams p=new LinearLayout.LayoutParams(0,keyDp(45),1);
             p.setMargins(dp(2),keyDp(3),dp(2),keyDp(3)); row.addView(v,p);
             bindCharacterKey(v,()->{
                 String out=value;
-                if(english&&(shift||englishCapsLock)&&out.length()==1)out=out.toUpperCase(java.util.Locale.ROOT);
+                if(latin&&(shift||englishCapsLock)&&out.length()==1)out=out.toUpperCase(java.util.Locale.ROOT);
                 typeText(out);
-                if(english&&shift&&!englishCapsLock){shift=false;lastEnglishShiftTap=0;rebuild();}
-            },value);
+                if(latin&&shift&&!englishCapsLock){shift=false;lastEnglishShiftTap=0;rebuild();}
+            },display);
             v.setOnLongClickListener(w->{showAlternates(v,value);return true;});
         }
         panel.addView(row,new LinearLayout.LayoutParams(-1,keyDp(51)));
@@ -1687,29 +1692,33 @@ public class MayMiImeService extends InputMethodService {
     private void buildHandwritingPanel(){
         handwritingContainer=new LinearLayout(this);handwritingContainer.setOrientation(LinearLayout.VERTICAL);
         panel.addView(handwritingContainer,new LinearLayout.LayoutParams(-1,dp(286)));
-        LinearLayout header=new LinearLayout(this);
-        header.setGravity(Gravity.CENTER_VERTICAL);
-        TextView brand=new TextView(this);
-        brand.setText("MayMi ✍");brand.setTextColor(accent);brand.setTextSize(15);
-        brand.setTypeface(Typeface.DEFAULT_BOLD);
-        header.addView(brand,new LinearLayout.LayoutParams(0,dp(34),1));
-        TextView back=handwritingModeButton("",false,this::exitHandwritingMode);
-        back.setCompoundDrawablesWithIntrinsicBounds(R.drawable.ic_keyboard_24,0,0,0);
-        back.setCompoundDrawableTintList(android.content.res.ColorStateList.valueOf(ink));
-        header.addView(back,new LinearLayout.LayoutParams(dp(48),dp(34)));
-        handwritingContainer.addView(header,new LinearLayout.LayoutParams(-1,dp(38)));
-
         LinearLayout modes=new LinearLayout(this);
         modes.setGravity(Gravity.CENTER);
+        modes.setOrientation(LinearLayout.HORIZONTAL);
         String current=handwritingLanguage;
         TextView mm=handwritingModeButton("မြန်မာ","my".equals(current),()->setHandwritingLanguage("my"));
         TextView en=handwritingModeButton("English","en-US".equals(current),()->setHandwritingLanguage("en-US"));
         TextView mya=handwritingModeButton("Myanglish","myanglish".equals(current),()->setHandwritingLanguage("myanglish"));
         TextView pali=handwritingModeButton("ပါဠိ","pali".equals(current),()->setHandwritingLanguage("pali"));
         for(TextView v:new TextView[]{mm,en,mya,pali}){
-            LinearLayout.LayoutParams p=new LinearLayout.LayoutParams(0,dp(37),1);
-            p.setMargins(dp(3),keyDp(2),dp(3),keyDp(2));modes.addView(v,p);
+            LinearLayout.LayoutParams p=new LinearLayout.LayoutParams(0,dp(37),1f);
+            p.setMargins(dp(2),keyDp(2),dp(2),keyDp(2));modes.addView(v,p);
         }
+        ImageView back=new ImageView(this);
+        back.setImageResource(R.drawable.ic_keyboard_24);
+        back.setColorFilter(ink);
+        back.setScaleType(ImageView.ScaleType.CENTER_INSIDE);
+        back.setBackground(toolbarKeyBackground());
+        back.setContentDescription("မြန်မာကီးဘုတ်သို့ ပြန်ရန်");
+        LinearLayout.LayoutParams backParams=new LinearLayout.LayoutParams(dp(38),dp(36));
+        backParams.setMargins(dp(2),keyDp(2),dp(2),keyDp(2));
+        modes.addView(back,backParams);
+        back.setOnClickListener(v->{
+            exitHandwritingMode();
+            english=false;myanglishMode=false;paliMode=false;handwriting=false;
+            symbols=false;shift=false;englishCapsLock=false;lastEnglishShiftTap=0;
+            rebuild();
+        });
         handwritingContainer.addView(modes,new LinearLayout.LayoutParams(-1,dp(42)));
 
         LinearLayout statusRow=new LinearLayout(this);
