@@ -214,8 +214,8 @@ public final class ScreenTextAccessibilityService extends AccessibilityService {
             case MotionEvent.ACTION_DOWN:
                 touchDownRawX = event.getRawX();
                 touchDownRawY = event.getRawY();
-                touchDownWindowX = bubbleParams.x;
-                touchDownWindowY = bubbleParams.y;
+                touchDownWindowX = Math.round(event.getRawX() - dp(19));
+                touchDownWindowY = Math.round(event.getRawY() - dp(19));
                 bubbleDragged = false;
                 return true;
             case MotionEvent.ACTION_MOVE:
