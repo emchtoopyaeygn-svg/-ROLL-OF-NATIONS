@@ -1494,8 +1494,46 @@ public class MayMiImeService extends InputMethodService {
         }
         ic.deleteSurroundingText(utf16Length,0);
     }
+    private static boolean isMyanmarBaseKey(String value){
+        if(value==null||value.codePointCount(0,value.length())!=1)return false;
+        int cp=value.codePointAt(0);
+        return cp>=0x1000&&cp<=0x1021;
+    }
+    private void clearPendingPreposed(InputConnection ic){
+        boolean hadPreview=hasPendingThawetho||hasPendingYayit;
+        hasPendingThawetho=false;hasPendingYayit=false;
+        if(hadPreview&&ic!=null){
+            ic.setComposingText("",1);
+            ic.finishComposingText();
+        }
+    }
     private void typeText(String value){
         InputConnection ic=getCurrentInputConnection();if(ic==null)return;
+        if(!english&&!myanglishMode){
+            if("\u1031".equals(value)){
+                hasPendingThawetho=true;
+                ic.setComposingText("\u1031",1);
+                refreshCandidates();return;
+            }
+            if("\u103C".equals(value)){
+                int last=typedBuffer.isEmpty()?-1:typedBuffer.codePointBefore(typedBuffer.length());
+                if(!(last>=0x1000&&last<=0x1021)){
+                    hasPendingYayit=true;
+                    ic.setComposingText("\u103C",1);
+                    refreshCandidates();return;
+                }
+            }
+            if(hasPendingThawetho||hasPendingYayit){
+                if(isMyanmarBaseKey(value)){
+                    String preposed=(hasPendingYayit?"\u103C":"")+(hasPendingThawetho?"\u1031":"");
+                    clearPendingPreposed(ic);
+                    value=value+preposed;
+                }else{
+                    // Cancel pending signs at boundaries and before any unrelated input.
+                    clearPendingPreposed(ic);
+                }
+            }
+        }
         playKeySound(" ".equals(value)?AudioManager.FX_KEYPRESS_SPACEBAR:AudioManager.FX_KEYPRESS_STANDARD);
         if(!english&&!myanglishMode&&typedBuffer.endsWith("\u1039")
                 &&(" ".equals(value)||"၊".equals(value)||"။".equals(value)))return;
@@ -1555,6 +1593,10 @@ public class MayMiImeService extends InputMethodService {
     private void finishWith(String value){typeText(value);}
     private void backspace(){
         InputConnection ic=getCurrentInputConnection();if(ic==null)return;
+        if(hasPendingThawetho||hasPendingYayit){
+            clearPendingPreposed(ic);
+            refreshCandidates();return;
+        }
         playKeySound(AudioManager.FX_KEYPRESS_DELETE);
         if(!lastAutoCorrectCorrected.isEmpty()){
             String suffix=lastAutoCorrectCorrected+lastAutoCorrectTerminator;
