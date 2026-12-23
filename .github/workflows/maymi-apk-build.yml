@@ -1,8 +1,12 @@
 name: MayMi Keyboard APK Build
 
-# APK builds are manual only. Source pushes must never create an APK.
 on:
+  # Manual approval is still available; this branch-only push trigger is used for the user's explicitly requested APK build.
   workflow_dispatch:
+  # Build on every push to the dedicated MayMi development branch.
+  push:
+    branches:
+      - feature/maymi-screen-translator
 
 permissions:
   contents: read
@@ -19,23 +23,51 @@ jobs:
       - name: Set up Java 17
         uses: actions/setup-java@v4
         with:
-          distribution: temurin
-          java-version: "17"
+          distribution: 'temurin'
+          java-version: '17'
 
       - name: Set up Gradle 8.9
         uses: gradle/actions/setup-gradle@v4
         with:
-          gradle-version: "8.9"
+          gradle-version: '8.9'
+
+      - name: Generate Gradle wrapper
+        working-directory: MayMiKeyboard
+        run: gradle --no-daemon wrapper --gradle-version 8.9 --distribution-type bin
+
+      - name: Make Gradle wrapper executable
+        working-directory: MayMiKeyboard
+        run: chmod +x ./gradlew
 
       - name: Run unit tests
         working-directory: MayMiKeyboard
-        run: gradle --no-daemon :app:testDebugUnitTest
+        run: ./gradlew --no-daemon testDebugUnitTest
 
-      - name: Assemble debug APK only after tests pass
+      - name: Upload unit test diagnostics
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: MayMi-unit-test-reports
+          path: |
+            MayMiKeyboard/app/build/reports/tests/testDebugUnitTest/**
+            MayMiKeyboard/app/build/test-results/testDebugUnitTest/**
+          if-no-files-found: warn
+          retention-days: 7
+
+      # GitHub Actions runs subsequent steps only after this test step succeeds.
+      # A failing test therefore prevents APK assembly and artifact upload.
+      - name: Assemble debug APK
+        if: success()
         working-directory: MayMiKeyboard
-        run: gradle --no-daemon :app:assembleDebug
+        run: ./gradlew --no-daemon assembleDebug
+
+      - name: Verify APK exists
+        if: success()
+        working-directory: MayMiKeyboard
+        run: test -s app/build/outputs/apk/debug/app-debug.apk && ls -lh app/build/outputs/apk/debug/app-debug.apk
 
       - name: Upload APK
+        if: success()
         uses: actions/upload-artifact@v4
         with:
           name: MayMi-Keyboard-debug
