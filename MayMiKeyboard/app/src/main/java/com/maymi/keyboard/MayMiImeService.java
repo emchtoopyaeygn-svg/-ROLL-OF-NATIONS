@@ -2175,8 +2175,8 @@ public class MayMiImeService extends InputMethodService {
                 @Override public void onEndOfSpeech(){
                     if(session==voiceSessionId){
                         finishVoiceCaptureFeedback();
-                        voiceListening=false;
-                        stopVoiceVisualFeedback();
+                        // Keep the session active until final results arrive so Mic tap
+                        // can still manually stop/commit the pending transcript.
                         showVoiceStatus("ပြောထားတဲ့အသံကို စာသားပြောင်းနေပါတယ်…");
                     }
                 }
@@ -2189,17 +2189,15 @@ public class MayMiImeService extends InputMethodService {
                     if(!hasInternetConnection() && (error==SpeechRecognizer.ERROR_NETWORK
                             || error==SpeechRecognizer.ERROR_NETWORK_TIMEOUT
                             || error==SpeechRecognizer.ERROR_CLIENT)){
+                        playVoiceStartFeedback();
                         startOfflineVoiceTyping(session);
                         return;
                     }
-                    if(error==SpeechRecognizer.ERROR_NO_MATCH || error==SpeechRecognizer.ERROR_SPEECH_TIMEOUT){
-                        showVoiceStatus("အသံမကြားရပါ၊ ထပ်မံပြောဆိုပါ");
-                    }else if(error==SpeechRecognizer.ERROR_INSUFFICIENT_PERMISSIONS){
+                    if(error==SpeechRecognizer.ERROR_INSUFFICIENT_PERMISSIONS){
+                        finishVoiceSession(session,"");
                         showVoiceStatus("မိုက်ခွင့်ပြုချက် မရသေးပါ။");
-                    }else if(error==SpeechRecognizer.ERROR_NETWORK || error==SpeechRecognizer.ERROR_NETWORK_TIMEOUT){
-                        showVoiceStatus("အသံဝန်ဆောင်မှုအတွက် အင်တာနက်လိုင်း စစ်ဆေးပါ။");
                     }else{
-                        showVoiceStatus("အသံဖတ်မရပါ။ ထပ်ပြောကြည့်ပါ။");
+                        finishVoiceSession(session,"");
                     }
                 }
                 @Override public void onResults(Bundle results){
