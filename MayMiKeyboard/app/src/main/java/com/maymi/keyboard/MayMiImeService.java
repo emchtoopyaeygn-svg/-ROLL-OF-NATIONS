@@ -2753,7 +2753,7 @@ public class MayMiImeService extends InputMethodService {
     }
 
     private void requestPaliPrefixSuggestions(String prefix,List<String> fallback,int requestId){
-        if(currentLanguageMode()!=LanguageMode.PALI||prefix==null||prefix.isEmpty()||paliPhrasePredictor==null)return;
+        if(currentLanguageMode()!=LanguageMode.PALI||prefix==null||prefix.isEmpty()||assetDictionaryDb==null)return;
         final List<String> fallbackCopy=new ArrayList<>(fallback);
         suggestionExecutor.execute(()->{
             if(requestId!=latestQueryId.get()||serviceDestroyed)return;
