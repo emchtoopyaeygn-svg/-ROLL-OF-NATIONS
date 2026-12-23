@@ -1335,14 +1335,14 @@ public class MayMiImeService extends InputMethodService {
         d.setStroke(dp(1),Color.rgb(82,91,108));return d;
     }
     private int dp(float n){return Math.round(n*getResources().getDisplayMetrics().density);}
-    // Scale the complete 329dp keyboard stack: 40dp toolbar + 41dp candidates + four 49dp rows + 43dp bottom row + 9dp vertical padding.
+    // Keep the 44dp toolbar fully tappable; scale the remaining 289dp stack to fit the screen-height cap.
     private float keyboardHeightScale(){
         android.content.res.Configuration c=getResources().getConfiguration();
         float screenHeightDp=c.screenHeightDp>0?c.screenHeightDp:
                 getResources().getDisplayMetrics().heightPixels/getResources().getDisplayMetrics().density;
         boolean landscape=c.orientation==android.content.res.Configuration.ORIENTATION_LANDSCAPE;
         float cap=screenHeightDp*(landscape?0.48f:0.36f);
-        return Math.min(1f,Math.max(0.45f,cap/329f));
+        return Math.min(1f,Math.max(0.45f,(cap-44f)/289f));
     }
     private int keyDp(float value){return dp(value*keyboardHeightScale());}
     private void dismissKeyPopups(){
