@@ -13,6 +13,11 @@ import android.os.Handler;
 import android.os.Looper;
 import android.provider.Settings;
 import android.view.Gravity;
+import android.view.View;
+import android.view.WindowInsets;
+import android.content.ComponentName;
+import android.view.accessibility.AccessibilityManager;
+import android.accessibilityservice.AccessibilityServiceInfo;
 import android.widget.Button;
 import android.widget.EditText;
 import android.widget.LinearLayout;
@@ -48,6 +53,8 @@ public class TranslatorActivity extends Activity {
     private boolean busy = false;
     private boolean pendingQuickReplyInsert = false;
     private boolean gameScanMode = false;
+    private Button overlayStepButton;
+    private Button accessibilityStepButton;
     private OfflineDictionaryDb translationDb;
     private static final OkHttpClient HTTP = new OkHttpClient.Builder()
             .connectTimeout(8, TimeUnit.SECONDS).readTimeout(12, TimeUnit.SECONDS)
@@ -72,6 +79,7 @@ public class TranslatorActivity extends Activity {
 
     @Override protected void onResume(){
         super.onResume();
+        updateTranslatorSetupButtons();
         if(GameTranslatorSetup.isEnabled(this)
                 && GameTranslatorSetup.hasOverlayPermission(this)
                 && GameTranslatorSetup.isAccessibilityEnabled(this)){
@@ -79,13 +87,36 @@ public class TranslatorActivity extends Activity {
         }
     }
 
+    private boolean isScreenAccessibilityEnabled() {
+        AccessibilityManager manager=(AccessibilityManager)getSystemService(ACCESSIBILITY_SERVICE);
+        if(manager==null)return false;
+        String expected=new ComponentName(this,ScreenTextAccessibilityService.class).flattenToString();
+        for(AccessibilityServiceInfo info:manager.getEnabledAccessibilityServiceList(AccessibilityServiceInfo.FEEDBACK_ALL_MASK))
+            if(expected.equalsIgnoreCase(info.getId()))return true;
+        return false;
+    }
+
+    private void updateTranslatorSetupButtons() {
+        int density=Math.round(getResources().getDisplayMetrics().density);
+        SetupStatusBadge.apply(overlayStepButton,android.os.Build.VERSION.SDK_INT<23||Settings.canDrawOverlays(this),density);
+        SetupStatusBadge.apply(accessibilityStepButton,isScreenAccessibilityEnabled(),density);
+    }
+
     private void buildUi() {
         ScrollView scroll = new ScrollView(this);
         scroll.setBackgroundColor(Color.rgb(22,25,32));
+        scroll.setFitsSystemWindows(true);
+        if (android.os.Build.VERSION.SDK_INT >= 21) {
+            scroll.setOnApplyWindowInsetsListener((view, insets) -> {
+                view.setPadding(0, insets.getSystemWindowInsetTop(), 0, 0);
+                return insets;
+            });
+        }
         LinearLayout root = new LinearLayout(this);
         root.setOrientation(LinearLayout.VERTICAL);
         root.setPadding(dp(16),dp(18),dp(16),dp(20));
         scroll.addView(root);
+        if (android.os.Build.VERSION.SDK_INT >= 20) scroll.requestApplyInsets();
 
         TextView title = new TextView(this);
         title.setText("MayMi  •  ဘာသာပြန်");
@@ -204,11 +235,13 @@ public class TranslatorActivity extends Activity {
         LinearLayout.LayoutParams gameToggleParams=matchWrap();gameToggleParams.topMargin=dp(3);
         root.addView(gameToggleRow,gameToggleParams);
 
-        Button overlayStep=button("၁။ Overlay ခွင့်ပြုချက် ဖွင့်ရန်");
+        overlayStepButton=button("၁။ Overlay ခွင့်ပြုချက် ဖွင့်ရန်");
+        Button overlayStep=overlayStepButton;
         overlayStep.setOnClickListener(v->GameTranslatorSetup.requestOverlayPermission(this));
         LinearLayout.LayoutParams overlayStepParams=matchWrap();overlayStepParams.topMargin=dp(4);
         root.addView(overlayStep,overlayStepParams);
-        Button accessibilityStep=button("၂။ Accessibility Settings ဖွင့်ရန်");
+        accessibilityStepButton=button("၂။ Accessibility Settings ဖွင့်ရန်");
+        Button accessibilityStep=accessibilityStepButton;
         accessibilityStep.setOnClickListener(v->GameTranslatorSetup.openAccessibilitySettings(this));
         LinearLayout.LayoutParams accessibilityStepParams=matchWrap();accessibilityStepParams.topMargin=dp(4);
         root.addView(accessibilityStep,accessibilityStepParams);
