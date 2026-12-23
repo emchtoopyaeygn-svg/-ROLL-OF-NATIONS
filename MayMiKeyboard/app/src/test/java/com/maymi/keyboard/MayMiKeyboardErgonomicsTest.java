@@ -1,0 +1,85 @@
+package com.maymi.keyboard;
+
+import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertTrue;
+
+import android.view.View;
+import android.view.ViewGroup;
+import android.view.MotionEvent;
+import android.widget.FrameLayout;
+import android.widget.LinearLayout;
+import android.widget.TextView;
+
+import org.junit.Test;
+import org.junit.runner.RunWith;
+import org.robolectric.Robolectric;
+import org.robolectric.RobolectricTestRunner;
+import org.robolectric.annotation.Config;
+
+import java.lang.reflect.Field;
+
+@RunWith(RobolectricTestRunner.class)
+@Config(sdk = 28)
+public class MayMiKeyboardErgonomicsTest {
+    private static Object field(Object target,String name)throws Exception{
+        Field f=target.getClass().getDeclaredField(name);
+        f.setAccessible(true);
+        return f.get(target);
+    }
+    private static int dp(View view,float value){
+        return Math.round(value*view.getResources().getDisplayMetrics().density);
+    }
+    private static View find(View root,String description){
+        if(root==null)return null;
+        if(description.equals(root.getContentDescription()))return root;
+        if(root instanceof ViewGroup){
+            ViewGroup group=(ViewGroup)root;
+            for(int i=0;i<group.getChildCount();i++){
+                View found=find(group.getChildAt(i),description);
+                if(found!=null)return found;
+            }
+        }
+        return null;
+    }
+    private static void tap(View view){
+        if(view==null)throw new AssertionError("Missing control");
+        view.layout(0,0,220,90);
+        long now=android.os.SystemClock.uptimeMillis();
+        view.dispatchTouchEvent(MotionEvent.obtain(now,now,MotionEvent.ACTION_DOWN,110,45,0));
+        view.dispatchTouchEvent(MotionEvent.obtain(now,now+30,MotionEvent.ACTION_UP,110,45,0));
+    }
+
+    @Test public void mainKeyboardUsesSpecifiedErgonomicDimensions()throws Exception{
+        MayMiImeService service=Robolectric.buildService(MayMiImeService.class).create().get();
+        FrameLayout root=(FrameLayout)service.onCreateInputView();
+        LinearLayout panel=(LinearLayout)field(service,"panel");
+        float density=root.getResources().getDisplayMetrics().density;
+        assertEquals(dp(root,4),panel.getPaddingLeft());
+        assertEquals(dp(root,4),panel.getPaddingRight());
+        assertTrue("Gesture inset must reserve at least 14dp",root.getPaddingBottom()>=dp(root,14));
+        assertEquals(dp(root,42),((LinearLayout.LayoutParams)panel.getChildAt(0).getLayoutParams()).height);
+        assertEquals(dp(root,42),((LinearLayout.LayoutParams)panel.getChildAt(1).getLayoutParams()).height);
+        for(int i=2;i<=5;i++){
+            assertEquals("Main row "+(i-1)+" must be 56dp including its 4dp vertical spacing",
+                    dp(root,56),((LinearLayout.LayoutParams)panel.getChildAt(i).getLayoutParams()).height);
+            View firstKey=((ViewGroup)panel.getChildAt(i)).getChildAt(0);
+            assertEquals(dp(root,52),((LinearLayout.LayoutParams)firstKey.getLayoutParams()).height);
+        }
+        int last=panel.getChildCount()-1;
+        assertEquals(dp(root,48),((LinearLayout.LayoutParams)panel.getChildAt(last).getLayoutParams()).height);
+    }
+
+    @Test public void handwritingAndEmojiPanelsKeepSameHeight()throws Exception{
+        MayMiImeService service=Robolectric.buildService(MayMiImeService.class).create().get();
+        FrameLayout root=(FrameLayout)service.onCreateInputView();
+        LinearLayout panel=(LinearLayout)field(service,"panel");
+        tap(find(root,"လက်ရေးထည့်သွင်းမှု"));
+        LinearLayout handwriting=(LinearLayout)field(service,"handwritingContainer");
+        assertEquals(dp(root,356),((LinearLayout.LayoutParams)handwriting.getLayoutParams()).height);
+
+        root=(FrameLayout)service.onCreateInputView();
+        panel=(LinearLayout)field(service,"panel");
+        tap(find(root,"Emoji"));
+        assertEquals(dp(root,356),((FrameLayout.LayoutParams)panel.getLayoutParams()).height);
+    }
+}
