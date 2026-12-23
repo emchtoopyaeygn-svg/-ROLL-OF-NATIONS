@@ -21,7 +21,7 @@ public class MyanmarPreposedInputStateTest {
         state.pressThawetho();
         state.pressThawetho();
         state.pressThawetho();
-        assertEquals("\\u1031",state.preview());
+        assertEquals("ေ",state.preview());
         assertEquals("မေ",state.consumeForBase("မ"));
         assertFalse(state.hasPending());
     }
