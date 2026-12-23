@@ -284,7 +284,7 @@ public class MainActivity extends Activity {
         SetupStatusBadge.apply(selectKeyboardButton,isKeyboardSelected(),density);
         SetupStatusBadge.apply(overlayPermissionButton,android.os.Build.VERSION.SDK_INT<23||Settings.canDrawOverlays(this),density);
         SetupStatusBadge.apply(accessibilityPermissionButton,isScreenAccessibilityEnabled(),density);
-        updateSetupButtonStates();
+        if(keyboardSetupStatus!=null)updateKeyboardSetupStatus(keyboardSetupStatus);
     }
 
     private void updateKeyboardSetupStatus(TextView status){
