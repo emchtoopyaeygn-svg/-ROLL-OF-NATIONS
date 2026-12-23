@@ -391,21 +391,24 @@ public class MayMiImeService extends InputMethodService {
     }
     private void onStartInputViewInternal(android.view.inputmethod.EditorInfo info,boolean restarting){
         super.onStartInputView(info,restarting);
-        // Re-read Premium and theme preferences before any keyboard panel is rebuilt.
-        applyKeyboardPreferences();
-        exitHandwritingMode();
-        // Reset all composing/input state synchronously on the IME main thread.
-        // Dictionary initialization is asynchronous and must never gate first input.
+        // Keep the visible keyboard available even when a game editor exposes a
+        // restricted or short-lived InputConnection. Optional editor operations
+        // must never replace the whole keyboard with the recovery placeholder.
+        try{applyKeyboardPreferences();}
+        catch(Throwable t){logImeFailure("load keyboard preferences on input start",t);}
+        try{exitHandwritingMode();}
+        catch(Throwable t){logImeFailure("exit handwriting on input start",t);}
         InputConnection inputConnection=getCurrentInputConnection();
         if(inputConnection!=null){
-            clearPendingPreposed(inputConnection);
-            inputConnection.finishComposingText();
+            try{clearPendingPreposed(inputConnection);}
+            catch(Throwable t){logImeFailure("clear pending preposed on input start",t);}
+            try{inputConnection.finishComposingText();}
+            catch(Throwable t){logImeFailure("finish composing on input start",t);}
         }else{
             preposedInputState.cancel();
         }
         typedBuffer="";
         activeWordBuffer.setLength(0);activeSyllableBuilder.setLength(0);hasPendingThawetho=false;characterKeyUpGate.reset();lastRenderedSuggestionKey="";
-        
         lastAutoCorrectOriginal="";lastAutoCorrectCorrected="";lastAutoCorrectTerminator="";
         lastTextKeyProcessAt=0;
         privateInputField=isPasswordInput(info);
@@ -413,9 +416,13 @@ public class MayMiImeService extends InputMethodService {
         shift=english&&!privateInputField&&isEnglishSentenceStart();
         englishCapsLock=false;lastEnglishShiftTap=0;
         lastSpaceTapTime=0;
+        // rebuild() has its own guarded fallback. Keep candidate refresh separate:
+        // some third-party game chat editors do not implement all cursor APIs.
         rebuild();
         if(privateInputField&&candidates!=null)candidates.removeAllViews();
-        refreshCandidates(); 
+        try{refreshCandidates();}
+        catch(Throwable t){logImeFailure("refresh candidates on input start",t);}
+        if(panel!=null){panel.setVisibility(View.VISIBLE);panel.setEnabled(true);}
     }
     @Override public void onUpdateSelection(int oldSelStart,int oldSelEnd,int newSelStart,int newSelEnd,
             int candidatesStart,int candidatesEnd){
