@@ -438,8 +438,8 @@ public class MayMiImeService extends InputMethodService {
         super.onUpdateSelection(oldSelStart,oldSelEnd,newSelStart,newSelEnd,candidatesStart,candidatesEnd);
         long now=android.os.SystemClock.uptimeMillis();
         boolean moved=oldSelStart!=newSelStart||oldSelEnd!=newSelEnd;
-        boolean outsideComposingSpan=(candidatesStart==-1&&candidatesEnd==-1)
-                ||newSelStart<candidatesStart||newSelStart>candidatesEnd;
+        boolean outsideComposingSpan=ImeComposingSelectionGuard.isOutsideActiveSpan(
+                newSelStart,candidatesStart,candidatesEnd);
         if(moved&&outsideComposingSpan
                 &&(!typedBuffer.isEmpty()||activeWordBuffer.length()>0||myanglishPhraseBuffer.length()>0)){
             InputConnection ic=getCurrentInputConnection();
