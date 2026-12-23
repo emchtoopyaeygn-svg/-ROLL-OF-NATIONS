@@ -1,8 +1,8 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="app_name">MayMi Keyboard</string>
-    <string name="subtype_myanmar">Myanmar (MayMi)</string>
-    <string name="subtype_english">English (MayMi)</string>
+    <string name="app_name">HBoard</string>
+    <string name="subtype_myanmar">Myanmar (HBoard)</string>
+    <string name="subtype_english">English (HBoard)</string>
     <string name="accessibility_service_description">Reads visible text only when you tap or drag the Floating Screen Translator. Text from other apps is processed for the requested translation; secure screens may block screenshots.</string>
     <string name="header_subtitle">Keyboard Settings</string>
     <string name="section_getting_started">Getting Started</string>
@@ -30,7 +30,7 @@
     <string name="voice_permission">Allow Voice Typing</string>
     <string name="voice_model_note">The first use downloads a speech model so voice can be converted to text on your phone.</string>
     <string name="pending_validation_note">Note: The complete official spelling dictionary and offline translation engine still need separate verification.</string>
-    <string name="premium_title">MayMi Premium</string>
+    <string name="premium_title">HBoard Premium</string>
     <string name="premium_subtitle">Liquid Glass Theme · App &amp; Live Keyboard</string>
     <string name="premium_active">✨ Premium Active (Liquid Glass Unlocked)</string>
     <string name="premium_code_hint">Enter unlock code...</string>
@@ -43,10 +43,10 @@
     <string name="status_selected">Selected</string>
     <string name="status_not_selected">Not selected</string>
     <string name="overlay_permission_prompt">Step 1 — Enable permission to display over other apps.</string>
-    <string name="accessibility_permission_prompt">Step 2 — Enable MayMi Screen Text Reader.</string>
+    <string name="accessibility_permission_prompt">Step 2 — Enable HBoard Screen Text Reader.</string>
     <string name="bubble_start_failed">The bubble could not start. Please check permissions.</string>
     <string name="voice_dialog_title">Voice Typing</string>
-    <string name="voice_dialog_message">MayMi’s on-device speech engine converts voice to text on your phone. The first use downloads a Myanmar speech model (about 265 MB). After download, voice can be used offline without sending audio online. The microphone records only when you tap it. Continue?</string>
+    <string name="voice_dialog_message">HBoard’s on-device speech engine converts voice to text on your phone. The first use downloads a Myanmar speech model (about 265 MB). After download, voice can be used offline without sending audio online. The microphone records only when you tap it. Continue?</string>
     <string name="cancel">Cancel</string>
     <string name="agree_enable">Agree &amp; Enable</string>
     <string name="disable_consent">Revoke Consent</string>
