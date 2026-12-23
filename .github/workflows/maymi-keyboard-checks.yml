@@ -38,10 +38,11 @@ jobs:
         uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: "8.9"
+          cache-disabled: false
 
       - name: Run unit tests, Java compilation, and Android lint
         run: >-
-          gradle --no-daemon -p MayMiKeyboard
+          gradle --no-daemon --max-workers=2 -p MayMiKeyboard
           testDebugUnitTest
           compileDebugJavaWithJavac
           lintDebug
