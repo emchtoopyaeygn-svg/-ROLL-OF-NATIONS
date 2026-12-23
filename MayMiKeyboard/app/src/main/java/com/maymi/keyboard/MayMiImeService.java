@@ -30,6 +30,12 @@ import android.speech.RecognitionListener;
 import android.speech.RecognizerIntent;
 import android.speech.SpeechRecognizer;
 import androidx.lifecycle.Observer;
+import androidx.emoji2.text.EmojiCompat;
+import androidx.emoji2.bundled.BundledEmojiCompatConfig;
+import androidx.emoji2.widget.EmojiTextView;
+import androidx.recyclerview.widget.RecyclerView;
+import androidx.recyclerview.widget.GridLayoutManager;
+import android.view.ViewGroup;
 import androidx.work.WorkInfo;
 import androidx.work.WorkManager;
 import java.util.ArrayList;
@@ -81,6 +87,10 @@ public class MayMiImeService extends InputMethodService {
     private SharedPreferences.OnSharedPreferenceChangeListener preferenceListener;
     private boolean soundEnabled=true, vibrationEnabled=true, popupEnabled=true, suggestionsEnabled=true;
     private LinearLayout panel, candidates;
+    private boolean emojiPicker=false;
+    private int selectedEmojiCategory=1;
+    private RecyclerView emojiRecyclerView;
+    private EmojiGridAdapter emojiGridAdapter;
     private FrameLayout keyboardRoot;
     private String typedBuffer="";
     private final MyanmarPreposedInputState preposedInputState=new MyanmarPreposedInputState();
@@ -269,6 +279,7 @@ public class MayMiImeService extends InputMethodService {
 
     @Override public void onCreate(){
         super.onCreate();
+        EmojiCompat.init(new BundledEmojiCompatConfig(this));
         activeInstance=new WeakReference<>(this);
         dictionaryDb=new OfflineDictionaryDb(this);
         assetDictionaryDb=new DictionaryDatabaseHelper(this);
@@ -465,6 +476,7 @@ public class MayMiImeService extends InputMethodService {
         if(keyboardRoot!=null)keyboardRoot.setBackgroundColor(bg);
         if(handwriting){buildHandwritingPanel();return;}
         if(paliMode){buildPaliPanel();return;}
+        if(emojiPicker){buildEmojiPanel();return;}
 
         // One single 40dp function bar: exactly four equal-width controls.
         LinearLayout top=new LinearLayout(this); top.setGravity(Gravity.CENTER_VERTICAL);
@@ -508,7 +520,7 @@ public class MayMiImeService extends InputMethodService {
         String spaceLabel=myanglishMode?"Myanglish":(english?"English":"မြန်မာ");
         String punctuation=english?".":"၊";
         addBottom(bottom,symbolLabel,1.4f,()->{symbols=!symbols;shift=false;rebuild();});
-        addBottomIcon(bottom,R.drawable.ic_keyboard_emoji,"Emoji",1.1f,()->finishWith("😊"));
+        addBottomIcon(bottom,R.drawable.ic_keyboard_emoji,"Emoji",1.1f,this::showEmojiPicker);
         addBottomIcon(bottom,R.drawable.ic_keyboard_globe,"ဘာသာစကားပြောင်းရန်",1.1f,this::cycleInputMode);
         addSpacebarKey(bottom,spaceLabel,3.6f,()->{
             if(myanglishMode)finishMyanglishWord();else finishWith(" ");
@@ -517,6 +529,131 @@ public class MayMiImeService extends InputMethodService {
         addBottomIcon(bottom,R.drawable.ic_keyboard_enter,"Enter",1.6f,this::enterAction);
         panel.addView(bottom,new LinearLayout.LayoutParams(-1,keyDp(43)));
     }
+    private void showEmojiPicker(){
+        stopVoiceTyping();
+        emojiPicker=true;
+        selectedEmojiCategory=selectedEmojiCategory<0?1:selectedEmojiCategory;
+        symbols=false;shift=false;paliMode=false;handwriting=false;
+        rebuild();
+    }
+
+    private void closeEmojiPicker(){
+        emojiPicker=false;
+        emojiRecyclerView=null;
+        emojiGridAdapter=null;
+        rebuild();
+    }
+
+    private List<String> emojiItemsForCategory(int category){
+        if(category==0){
+            List<String> recent=new ArrayList<>();
+            String saved=keyboardPrefs==null?"":keyboardPrefs.getString("emoji_recent","");
+            if(saved!=null&&!saved.isEmpty()){
+                for(String item:saved.split("\\u001F"))if(!item.isEmpty())recent.add(item);
+            }
+            return recent;
+        }
+        return new ArrayList<>(Arrays.asList(EmojiPickerData.EMOJIS[category]));
+    }
+
+    private void rememberEmoji(String emoji){
+        if(keyboardPrefs==null)return;
+        List<String> recent=emojiItemsForCategory(0);
+        recent.remove(emoji);
+        recent.add(0,emoji);
+        while(recent.size()>24)recent.remove(recent.size()-1);
+        StringBuilder saved=new StringBuilder();
+        for(String item:recent){
+            if(saved.length()>0)saved.append('\u001F');
+            saved.append(item);
+        }
+        keyboardPrefs.edit().putString("emoji_recent",saved.toString()).apply();
+    }
+
+    private void buildEmojiPanel(){
+        LinearLayout categories=new LinearLayout(this);
+        categories.setGravity(Gravity.CENTER_VERTICAL);
+        categories.setOrientation(LinearLayout.HORIZONTAL);
+        HorizontalScrollView categoryScroll=new HorizontalScrollView(this);
+        categoryScroll.setHorizontalScrollBarEnabled(false);
+        categoryScroll.setFillViewport(false);
+        for(int i=0;i<EmojiPickerData.CATEGORY_ICONS.length;i++){
+            final int category=i;
+            EmojiTextView tab=new EmojiTextView(this);
+            tab.setText(EmojiPickerData.CATEGORY_ICONS[i]);
+            tab.setTextSize(21);
+            tab.setIncludeFontPadding(false);
+            tab.setGravity(Gravity.CENTER);
+            tab.setContentDescription(EmojiPickerData.CATEGORY_NAMES[i]);
+            tab.setBackground(round(i==selectedEmojiCategory?Color.rgb(73,82,116):functionBg,dp(8)));
+            LinearLayout.LayoutParams tabParams=new LinearLayout.LayoutParams(dp(42),dp(36));
+            tabParams.setMargins(dp(2),dp(1),dp(2),dp(1));
+            categories.addView(tab,tabParams);
+            tab.setOnClickListener(v->{
+                selectedEmojiCategory=category;
+                rebuildEmojiCategoryTabs();
+            });
+        }
+        categoryScroll.addView(categories);
+        panel.addView(categoryScroll,new LinearLayout.LayoutParams(-1,dp(40)));
+
+        emojiRecyclerView=new RecyclerView(this);
+        emojiRecyclerView.setLayoutManager(new GridLayoutManager(this,8));
+        emojiRecyclerView.setHasFixedSize(true);
+        emojiRecyclerView.setItemAnimator(null);
+        emojiRecyclerView.setOverScrollMode(View.OVER_SCROLL_NEVER);
+        emojiRecyclerView.setLayerType(View.LAYER_TYPE_HARDWARE,null);
+        emojiGridAdapter=new EmojiGridAdapter(emojiItemsForCategory(selectedEmojiCategory));
+        emojiRecyclerView.setAdapter(emojiGridAdapter);
+        panel.addView(emojiRecyclerView,new LinearLayout.LayoutParams(-1,0,1f));
+
+        LinearLayout bottom=new LinearLayout(this);
+        bottom.setGravity(Gravity.CENTER);
+        addBottom(bottom,english?"ABC":"ကခဂ",1.25f,this::closeEmojiPicker);
+        addActionIconKey(bottom,R.drawable.ic_keyboard_backspace,"Backspace",1.0f,this::backspace);
+        panel.addView(bottom,new LinearLayout.LayoutParams(-1,keyDp(43)));
+    }
+
+    private void rebuildEmojiCategoryTabs(){
+        if(!emojiPicker||panel==null)return;
+        rebuild();
+    }
+
+    private final class EmojiGridAdapter extends RecyclerView.Adapter<EmojiGridAdapter.Holder>{
+        private List<String> items;
+        EmojiGridAdapter(List<String> values){items=values;}
+        final class Holder extends RecyclerView.ViewHolder{
+            final EmojiTextView emoji;
+            Holder(EmojiTextView view){super(view);emoji=view;}
+        }
+        @Override public Holder onCreateViewHolder(ViewGroup parent,int viewType){
+            EmojiTextView item=new EmojiTextView(MayMiImeService.this);
+            item.setTextSize(26);
+            item.setIncludeFontPadding(false);
+            item.setGravity(Gravity.CENTER);
+            item.setTextColor(Color.WHITE);
+            item.setBackground(round(functionBg,dp(7)));
+            item.setPadding(0,dp(2),0,dp(2));
+            item.setLayoutParams(new RecyclerView.LayoutParams(
+                    ViewGroup.LayoutParams.MATCH_PARENT,dp(44)));
+            return new Holder(item);
+        }
+        @Override public void onBindViewHolder(Holder holder,int position){
+            String emoji=items.get(position);
+            holder.emoji.setText(emoji);
+            holder.emoji.setContentDescription(emoji);
+            holder.emoji.setOnClickListener(v->{
+                rememberEmoji(emoji);
+                typeText(emoji);
+                if(selectedEmojiCategory==0){
+                    items=emojiItemsForCategory(0);
+                    notifyDataSetChanged();
+                }
+            });
+        }
+        @Override public int getItemCount(){return items==null?0:items.size();}
+    }
+
     private void addMyanmarNumberRow(){
         LinearLayout row=new LinearLayout(this);row.setGravity(Gravity.CENTER);
         String[] values=MM[0];
@@ -1692,6 +1829,7 @@ public class MayMiImeService extends InputMethodService {
         if(keyboardPrefs!=null&&preferenceListener!=null)keyboardPrefs.unregisterOnSharedPreferenceChangeListener(preferenceListener);
         handwritingRequestGate.invalidate();
         stopDeleteRepeat();
+        emojiPicker=false;emojiRecyclerView=null;emojiGridAdapter=null;
         stopVoiceTyping();
         dismissKeyPopups();
         closeHandwritingRecognizer();
