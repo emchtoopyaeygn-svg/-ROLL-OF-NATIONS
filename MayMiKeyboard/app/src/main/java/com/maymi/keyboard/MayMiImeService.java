@@ -66,7 +66,7 @@ public class MayMiImeService extends InputMethodService {
     private static volatile WeakReference<MayMiImeService> activeInstance;
 
     private static boolean safeCommitText(InputConnection connection,CharSequence text,int cursor){
-        try{return connection!=null&&safeCommitText(connection,text,cursor);}catch(RuntimeException ignored){return false;}
+        try{return connection!=null&&connection.commitText(text,cursor);}catch(RuntimeException ignored){return false;}
     }
     public static boolean insertTextIntoCurrentEditor(String text){
         MayMiImeService service=activeInstance==null?null:activeInstance.get();
