@@ -2201,6 +2201,7 @@ public class MayMiImeService extends InputMethodService {
                             || error==SpeechRecognizer.ERROR_LANGUAGE_UNAVAILABLE
                             || error==SpeechRecognizer.ERROR_NETWORK
                             || error==SpeechRecognizer.ERROR_NETWORK_TIMEOUT){
+                        playVoiceStartFeedback();
                         startOfflineVoiceTyping(session);
                         return;
                     }
@@ -2486,10 +2487,10 @@ public class MayMiImeService extends InputMethodService {
     }
     private void playVoiceStartFeedback(){
         voiceCaptureFeedbackActive=true;
-        if(soundEnabled)VoiceFeedbackSound.playStart(this);
         if(vibrationEnabled&&voiceMicFrame!=null){
             voiceMicFrame.performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP);
         }
+        if(soundEnabled)VoiceFeedbackSound.playStart(this);
     }
     private void finishVoiceCaptureFeedback(){
         if(!voiceCaptureFeedbackActive)return;
