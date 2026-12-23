@@ -148,7 +148,7 @@ public final class ScreenTextAccessibilityService extends AccessibilityService {
                 PixelFormat.TRANSLUCENT);
         bubbleParams.gravity = Gravity.TOP | Gravity.RIGHT;
         bubbleParams.x = dp(8);
-        bubbleParams.y = dp(82);
+        bubbleParams.y = dp(128);
         bubble.setOnTouchListener((view, event) -> handleBubbleTouch(event));
 
         LinearLayout card = new LinearLayout(this);
@@ -259,7 +259,7 @@ public final class ScreenTextAccessibilityService extends AccessibilityService {
         boolean left = rawX < screenWidth / 2f;
         bubbleParams.gravity = Gravity.TOP | (left ? Gravity.LEFT : Gravity.RIGHT);
         bubbleParams.x = dp(8);
-        int minY = dp(72);
+        int minY = dp(120);
         int maxY = screenHeight - dp(180) - dp(38);
         if (maxY < minY) maxY = Math.max(0, (screenHeight - dp(38)) / 2);
         bubbleParams.y = Math.max(minY, Math.min(maxY, Math.round(rawY - dp(19))));
