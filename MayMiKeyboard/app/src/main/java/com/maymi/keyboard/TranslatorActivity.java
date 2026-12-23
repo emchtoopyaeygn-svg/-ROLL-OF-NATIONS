@@ -116,7 +116,6 @@ public class TranslatorActivity extends Activity {
         root.setOrientation(LinearLayout.VERTICAL);
         root.setPadding(dp(16),dp(18),dp(16),dp(20));
         scroll.addView(root);
-        if (android.os.Build.VERSION.SDK_INT >= 20) scroll.requestApplyInsets();
 
         TextView title = new TextView(this);
         title.setText("MayMi  •  ဘာသာပြန်");
@@ -356,6 +355,7 @@ public class TranslatorActivity extends Activity {
         privacy.setPadding(0,dp(14),0,0);
         root.addView(privacy);
         setContentView(scroll);
+        if (android.os.Build.VERSION.SDK_INT >= 20) scroll.requestApplyInsets();
     }
 
     private void scanScreenTranslator(){
