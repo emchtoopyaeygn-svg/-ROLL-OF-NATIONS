@@ -1072,6 +1072,11 @@ public class MayMiImeService extends InputMethodService {
     private void addVoiceFunction(LinearLayout row){
         FrameLayout frame=new FrameLayout(this);
         frame.setBackground(round(functionBg,dp(9)));
+        View ring=new View(this);
+        ring.setBackground(voiceRingBackground());
+        ring.setVisibility(View.GONE);
+        FrameLayout.LayoutParams ringParams=new FrameLayout.LayoutParams(dp(28),dp(28),Gravity.CENTER);
+        frame.addView(ring,ringParams);
         ImageView mic=new ImageView(this);
         mic.setImageResource(R.drawable.ic_gboard_mic);
         mic.setColorFilter(ink);
@@ -1079,10 +1084,6 @@ public class MayMiImeService extends InputMethodService {
         mic.setPadding(dp(4),0,dp(4),0);
         FrameLayout.LayoutParams iconParams=new FrameLayout.LayoutParams(-1,-1);
         frame.addView(mic,iconParams);
-        View ring=new View(this);
-        ring.setBackground(voiceRingBackground());
-        FrameLayout.LayoutParams ringParams=new FrameLayout.LayoutParams(dp(28),dp(28),Gravity.CENTER);
-        frame.addView(ring,ringParams);
         TextView dot=new TextView(this);
         dot.setText("●");
         dot.setTextColor(Color.rgb(239,68,68));
@@ -2135,7 +2136,11 @@ public class MayMiImeService extends InputMethodService {
                 }
                 @Override public void onBufferReceived(byte[] buffer){}
                 @Override public void onEndOfSpeech(){
-                    if(session==voiceSessionId)showVoiceStatus("ပြောထားတဲ့အသံကို စာသားပြောင်းနေပါတယ်…");
+                    if(session==voiceSessionId){
+                        voiceListening=false;
+                        stopVoiceVisualFeedback();
+                        showVoiceStatus("ပြောထားတဲ့အသံကို စာသားပြောင်းနေပါတယ်…");
+                    }
                 }
                 @Override public void onError(int error){
                     if(session!=voiceSessionId)return;
