@@ -111,25 +111,23 @@ public class MayMiLandscapeCrashTest {
         }
     }
     private static boolean hasCompactCharacterRow(View view, int expectedHeight) {
-        if (view instanceof TextView) {
-            TextView label = (TextView) view;
-            ViewParent parent = label.getParent();
-            if (parent instanceof ViewGroup) {
-                ViewGroup row = (ViewGroup) parent;
-                int compactLimit = expectedHeight + Math.max(1, Math.round(6
-                        * label.getResources().getDisplayMetrics().density));
-                return label.getVisibility() == View.VISIBLE
-                        && label.getMeasuredWidth() > 0
-                        && label.getMeasuredHeight() > 0
-                        && row.getChildCount() >= 5
-                        && row.getMeasuredHeight() > 0
-                        && row.getMeasuredHeight() <= compactLimit;
-            }
-        }
         if (view instanceof ViewGroup) {
-            ViewGroup group = (ViewGroup) view;
-            for (int i = 0; i < group.getChildCount(); i++) {
-                if (hasCompactCharacterRow(group.getChildAt(i), expectedHeight)) return true;
+            ViewGroup row = (ViewGroup) view;
+            ViewGroup.LayoutParams params = row.getLayoutParams();
+            int visibleTextKeys = 0;
+            for (int i = 0; i < row.getChildCount(); i++) {
+                View child = row.getChildAt(i);
+                if (child instanceof TextView && child.getVisibility() == View.VISIBLE
+                        && ((TextView) child).getText().length() > 0) {
+                    visibleTextKeys++;
+                }
+            }
+            if (row.getChildCount() >= 5 && visibleTextKeys >= 5
+                    && params != null && params.height == expectedHeight) {
+                return true;
+            }
+            for (int i = 0; i < row.getChildCount(); i++) {
+                if (hasCompactCharacterRow(row.getChildAt(i), expectedHeight)) return true;
             }
         }
         return false;
