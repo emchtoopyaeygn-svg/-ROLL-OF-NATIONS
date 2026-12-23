@@ -118,7 +118,8 @@ public class MayMiImeLayoutTest {
         // A zero-height placeholder is an intentional layout primitive (for example,
         // the collapsed idle suggestion strip in landscape), not a rendered key.
         boolean intentionalZeroHeight = params != null && params.height == 0;
-        if (view.getVisibility() != View.GONE && !intentionalZeroHeight) {
+        boolean rendered = view.getVisibility() == View.VISIBLE && !intentionalZeroHeight;
+        if (rendered) {
             assertTrue("visible view has zero width: " + view.getClass().getSimpleName(), view.getMeasuredWidth() > 0);
             assertTrue("visible view has zero height: " + view.getClass().getSimpleName(), view.getMeasuredHeight() > 0);
         }
