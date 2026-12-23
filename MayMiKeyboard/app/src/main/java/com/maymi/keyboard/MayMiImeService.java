@@ -1634,7 +1634,7 @@ public class MayMiImeService extends InputMethodService {
         @Override public Holder onCreateViewHolder(ViewGroup parent,int viewType){
             TextView item=new TextView(MayMiImeService.this);
             item.setTextColor(ink);
-            item.setTextSize(18);
+            item.setTextSize(21);
             item.setTypeface(Typeface.DEFAULT_BOLD);
             item.setGravity(Gravity.CENTER);
             item.setSingleLine(true);
