@@ -1,9 +1,6 @@
 package com.maymi.keyboard;
 
 import android.app.Activity;
-import android.app.AlertDialog;
-import android.Manifest;
-import android.content.pm.PackageManager;
 import android.widget.Toast;
 import android.content.Intent;
 import android.os.Bundle;
@@ -25,9 +22,6 @@ import android.graphics.Color;
 import android.graphics.Typeface;
 import android.graphics.drawable.GradientDrawable;
 import android.view.View;
-import android.view.accessibility.AccessibilityManager;
-import android.accessibilityservice.AccessibilityServiceInfo;
-import android.content.ComponentName;
 import androidx.core.view.ViewCompat;
 import androidx.core.view.WindowInsetsCompat;
 
@@ -39,7 +33,7 @@ public class MainActivity extends Activity {
     private EditText unlockCodeInput;
     private LinearLayout premiumCard;
     private TextView keyboardEnabledStatus, keyboardSelectedStatus;
-    private Button enableKeyboardButton, selectKeyboardButton, overlayPermissionButton, accessibilityPermissionButton;
+    private Button enableKeyboardButton, selectKeyboardButton;
     private TextView premiumStatus;
     private static final String PREMIUM_CODE="PeaceOverEverything25101997";
     private boolean liquidSettingsTheme=false;
@@ -172,43 +166,8 @@ public class MainActivity extends Activity {
         addSwitch(typing,prefs,"✧",ui(R.string.word_suggestions),ui(R.string.word_suggestions),"word_suggestions",true);
         addSwitch(typing,prefs,"✓",ui(R.string.myanmar_auto_correction),ui(R.string.myanmar_auto_correction),"auto_correct",true);
 
-        root.addView(sectionTitle(ui(R.string.section_game_translation)));
-        LinearLayout gameCard=card(root);
-        TextView gameNote=label(ui(R.string.game_translator_note),12,Color.rgb(190,198,214),false);
-        gameNote.setPadding(dp(3),dp(2),dp(3),dp(8));gameCard.addView(gameNote);
-        LinearLayout gameToggleRow=new LinearLayout(this);gameToggleRow.setGravity(android.view.Gravity.CENTER_VERTICAL);
-        TextView gameToggleLabel=label(ui(R.string.floating_game_translator),14,Color.WHITE,false);
-        gameToggleRow.addView(gameToggleLabel,new LinearLayout.LayoutParams(0,dp(58),1));
-        Switch gameToggle=new Switch(this);gameToggle.setChecked(GameTranslatorSetup.isEnabled(this));
-        gameToggle.setOnCheckedChangeListener((button,checked)->{
-            GameTranslatorSetup.setEnabled(this,checked);if(!checked)return;
-            if(!GameTranslatorSetup.hasOverlayPermission(this)){
-                Toast.makeText(this,ui(R.string.overlay_permission_prompt),Toast.LENGTH_LONG).show();
-                GameTranslatorSetup.requestOverlayPermission(this);
-            }else if(!GameTranslatorSetup.isAccessibilityEnabled(this)){
-                Toast.makeText(this,ui(R.string.accessibility_permission_prompt),Toast.LENGTH_LONG).show();
-                GameTranslatorSetup.openAccessibilitySettings(this);
-            }else if(!ScreenTextAccessibilityService.startGameOverlay()){
-                Toast.makeText(this,ui(R.string.bubble_start_failed),Toast.LENGTH_LONG).show();
-            }
-        });
-        gameToggleRow.addView(gameToggle);gameCard.addView(gameToggleRow,new LinearLayout.LayoutParams(-1,dp(62)));
-        overlayPermissionButton=makeButton(ui(R.string.overlay_permission));
-        Button overlayPermission=overlayPermissionButton;
-        overlayPermission.setOnClickListener(v->GameTranslatorSetup.requestOverlayPermission(this));gameCard.addView(overlayPermission,match());
-        accessibilityPermissionButton=makeButton(ui(R.string.accessibility_permission));
-        Button accessibilityPermission=accessibilityPermissionButton;
-        accessibilityPermission.setOnClickListener(v->GameTranslatorSetup.openAccessibilitySettings(this));
-        LinearLayout.LayoutParams ap=match();ap.topMargin=dp(7);gameCard.addView(accessibilityPermission,ap);
-        TextView restrictedTip=label(ui(R.string.restricted_settings_tip),12,Color.rgb(155,162,178),false);
-        restrictedTip.setPadding(dp(3),dp(8),dp(3),dp(4));gameCard.addView(restrictedTip);
-
-        root.addView(sectionTitle(ui(R.string.section_voice_typing)));
-        LinearLayout voiceCard=card(root);
-        Button voice=makeButton(ui(R.string.voice_permission));
-        voice.setOnClickListener(v->showVoiceSetupDialog());voiceCard.addView(voice,match());
-        TextView voiceNote=label(ui(R.string.voice_model_note),12,Color.rgb(155,162,178),false);
-        voiceNote.setPadding(dp(3),dp(8),dp(3),0);voiceCard.addView(voiceNote);
+        TextView note=label(ui(R.string.pending_validation_note),12,Color.rgb(155,162,178),false);
+        note.setPadding(0,dp(18),0,0);root.addView(note);
         TextView note=label(ui(R.string.pending_validation_note),12,Color.rgb(155,162,178),false);
         note.setPadding(0,dp(18),0,0);root.addView(note);
         setContentView(settingsScroll);
@@ -219,7 +178,6 @@ public class MainActivity extends Activity {
             return insets;
         });
         ViewCompat.requestApplyInsets(settingsScroll);
-        if(getIntent().getBooleanExtra("setup_voice",false))root.post(this::showVoiceSetupDialog);
     }
 
     private void addLanguageSelector(LinearLayout root, SharedPreferences prefs) {
@@ -307,21 +265,11 @@ public class MainActivity extends Activity {
         return current!=null&&current.startsWith(getPackageName()+"/");
     }
 
-    private boolean isScreenAccessibilityEnabled(){
-        AccessibilityManager manager=(AccessibilityManager)getSystemService(ACCESSIBILITY_SERVICE);
-        if(manager==null)return false;
-        String expected=new ComponentName(this,ScreenTextAccessibilityService.class).flattenToString();
-        for(AccessibilityServiceInfo info:manager.getEnabledAccessibilityServiceList(AccessibilityServiceInfo.FEEDBACK_ALL_MASK))
-            if(expected.equalsIgnoreCase(info.getId()))return true;
-        return false;
-    }
 
     private void updateSetupButtonStates(){
         int density=Math.round(getResources().getDisplayMetrics().density);
         SetupStatusBadge.apply(enableKeyboardButton,isKeyboardEnabled(),density);
         SetupStatusBadge.apply(selectKeyboardButton,isKeyboardSelected(),density);
-        SetupStatusBadge.apply(overlayPermissionButton,android.os.Build.VERSION.SDK_INT<23||Settings.canDrawOverlays(this),density);
-        SetupStatusBadge.apply(accessibilityPermissionButton,isScreenAccessibilityEnabled(),density);
         updateKeyboardSetupStatus();
     }
 
@@ -367,11 +315,6 @@ public class MainActivity extends Activity {
     @Override protected void onResume(){
         super.onResume();
         updateSetupButtonStates();
-        if(GameTranslatorSetup.isEnabled(this)
-                && GameTranslatorSetup.hasOverlayPermission(this)
-                && GameTranslatorSetup.isAccessibilityEnabled(this)){
-            ScreenTextAccessibilityService.startGameOverlay();
-        }
     }
 
     private void addSwitch(LinearLayout root,SharedPreferences prefs,String icon,String title,String burmese,String key,boolean defaultValue){
@@ -406,44 +349,5 @@ public class MainActivity extends Activity {
         b.setBackground(d);b.setElevation(dp(1));return b;
     }
 
-    private void showVoiceSetupDialog() {
-        boolean alreadyConsented=getSharedPreferences("maymi_privacy",MODE_PRIVATE)
-                .getBoolean("voice_provider_consent",false);
-        AlertDialog.Builder dialog=new AlertDialog.Builder(this)
-                .setTitle(ui(R.string.voice_dialog_title))
-                .setMessage(ui(R.string.voice_dialog_message))
-                .setNegativeButton(ui(R.string.cancel),(d,w)->{});
-        dialog.setPositiveButton(alreadyConsented?ui(R.string.continue_action):ui(R.string.agree_enable),(d,w)->{
-            getSharedPreferences("maymi_privacy",MODE_PRIVATE).edit()
-                    .putBoolean("voice_provider_consent",true).apply();
-            requestMicrophonePermissionIfNeeded();
-        });
-        if(alreadyConsented)dialog.setNeutralButton(ui(R.string.disable_consent),(d,w)->{
-            getSharedPreferences("maymi_privacy",MODE_PRIVATE).edit()
-                    .putBoolean("voice_provider_consent",false).apply();
-            Toast.makeText(this,ui(R.string.consent_revoked),Toast.LENGTH_SHORT).show();
-        });
-        dialog.show();
-    }
 
-    private void requestMicrophonePermissionIfNeeded(){
-        if(android.os.Build.VERSION.SDK_INT<23||checkSelfPermission(Manifest.permission.RECORD_AUDIO)==PackageManager.PERMISSION_GRANTED){
-            requestNotificationPermissionIfNeeded();
-            Toast.makeText(this,ui(R.string.voice_ready),Toast.LENGTH_LONG).show();return;
-        }
-        requestPermissions(new String[]{Manifest.permission.RECORD_AUDIO},7102);
-    }
-    private void requestNotificationPermissionIfNeeded(){
-        if(android.os.Build.VERSION.SDK_INT>=33
-                &&checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS)!=PackageManager.PERMISSION_GRANTED){
-            requestPermissions(new String[]{Manifest.permission.POST_NOTIFICATIONS},7103);
-        }
-    }
-    @Override public void onRequestPermissionsResult(int requestCode,String[] permissions,int[] grantResults){
-        super.onRequestPermissionsResult(requestCode,permissions,grantResults);
-        if(requestCode==7102){
-            boolean granted=grantResults.length>0&&grantResults[0]==PackageManager.PERMISSION_GRANTED;
-            Toast.makeText(this,granted?ui(R.string.mic_granted):ui(R.string.mic_denied),Toast.LENGTH_LONG).show();
-            if(granted)requestNotificationPermissionIfNeeded();
-        }
-    }}
+}
