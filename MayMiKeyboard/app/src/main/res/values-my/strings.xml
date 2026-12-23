@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="accessibility_service_description">အသုံးပြုသူက Floating Bubble ကို ကိုယ်တိုင်နှိပ်သည့်အခါသာ ဂိမ်းမျက်နှာပြင် Screenshot ကို ဖတ်ပြီး မြင်ရသော English Chat စာသားကို ဘာသာပြန်ပါသည်။ Password များကို အလိုအလျောက် မဖတ်ပါ။</string>
+    <string name="accessibility_service_description">အသုံးပြုသူက 文 ခလုတ်ကို နှိပ်ခြင်း သို့မဟုတ် စာသားပေါ် ဆွဲချခြင်း ပြုလုပ်သည့်အခါ မြင်ရသော မျက်နှာပြင်စာသားကိုသာ ဖတ်၍ ဘာသာပြန်ပါသည်။ လုံခြုံရေးကာကွယ်ထားသော မျက်နှာပြင်များတွင် Screenshot ဖတ်မရနိုင်ပါ။</string>
     <string name="header_subtitle">ကီးဘုတ် ဆက်တင်များ</string>
     <string name="section_getting_started">ကီးဘုတ် စတင်အသုံးပြုရန်</string>
     <string name="enable_keyboard">၁။ ကီးဘုတ်ကို ဖွင့်ရန်</string>
@@ -17,9 +17,9 @@
     <string name="key_popup_preview">ခလုတ်ဖိထားစဉ် စာလုံးအကြီးပြခြင်း</string>
     <string name="word_suggestions">စကားလုံး အကြံပြုချက်</string>
     <string name="myanmar_auto_correction">မြန်မာစာ သတ်ပုံအလိုအလျောက် ပြင်ဆင်ရန်</string>
-    <string name="section_game_translation">ဂိမ်းအတွင်း ဘာသာပြန်ခြင်း</string>
-    <string name="game_translator_note">Mobile Legends အပါအဝင် အလျားလိုက်ကစားရသော ဂိမ်းများတွင် Bubble ကိုနှိပ်မှသာ စကားပြောခန်းကို ဖန်သားပြင်ဓာတ်ပုံဖတ်ပြီး ဘာသာပြန်ပါမယ်။</string>
-    <string name="floating_game_translator">ဂိမ်းပေါ်က ဘာသာပြန် Bubble</string>
+    <string name="section_game_translation">မျက်နှာပြင်ပေါ် ဘာသာပြန်ခြင်း</string>
+    <string name="game_translator_note">文 ခလုတ်ကို Facebook၊ Messenger၊ TikTok၊ Telegram၊ Chrome၊ PDF၊ ဂိမ်း စတဲ့ App များထဲက စာသားပေါ် ဆွဲချပြီး App မပြောင်းဘဲ ချက်ချင်းဘာသာပြန်နိုင်ပါတယ်။ ခလုတ်ကို တစ်ချက်နှိပ်ရင် မြင်နေရတဲ့ မျက်နှာပြင်စာသားကို ဘာသာပြန်ပေးပါမယ်။</string>
+    <string name="floating_game_translator">မျက်နှာပြင်ပေါ် ဘာသာပြန်ခလုတ်</string>
     <string name="overlay_permission">၁။ Floating Overlay ခွင့်ပြုချက် ဖွင့်ရန်</string>
     <string name="accessibility_permission">၂။ Accessibility ခွင့်ပြုချက် ဖွင့်ရန်</string>
     <string name="restricted_settings_tip">မှတ်ချက် — APK ကို ကိုယ်တိုင်ထည့်သွင်းထားလို့ Accessibility ခလုတ် မဖွင့်နိုင်/မီးခိုးရောင်ဖြစ်နေရင် App Info ထဲဝင်ပြီး “Allow restricted settings” ကို အရင်နှိပ်ပါ။ ပြီးမှ Accessibility Settings ကို ပြန်ဖွင့်ပါ။</string>
