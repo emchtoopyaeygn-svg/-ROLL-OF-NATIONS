@@ -1233,6 +1233,7 @@ public class MayMiImeService extends InputMethodService {
             });
         }else{
             v.setOnTouchListener((view,event)->{
+                try{
                 int actionType=event.getActionMasked();
                 if(actionType==MotionEvent.ACTION_DOWN){
                     if(vibrationEnabled)view.performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP);
