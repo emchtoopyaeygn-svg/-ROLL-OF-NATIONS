@@ -720,9 +720,14 @@ public class MayMiImeService extends InputMethodService {
     private void addCenteredMyanmarRow(String[] values,int rowIndex){
         LinearLayout row=new LinearLayout(this);row.setGravity(Gravity.CENTER);
         int inset=dp(8);row.setPadding(inset,0,inset,0);
-        for(String value:values){
+        boolean shiftedThirdRow=shift&&!english&&!symbols&&rowIndex==2;
+        if(shiftedThirdRow)row.setWeightSum(9.0f);
+        float[] shiftedWeights={1.0f,1.15f,0.92f,0.92f,1.0f,1.25f,0.92f,0.92f,0.92f};
+        for(int i=0;i<values.length;i++){
+            String value=values[i];
             TextView v=key(value,false,value.length()>2?16:19);
-            LinearLayout.LayoutParams p=new LinearLayout.LayoutParams(0,keyDp(45),1f);
+            float weight=shiftedThirdRow&&i<shiftedWeights.length?shiftedWeights[i]:1.0f;
+            LinearLayout.LayoutParams p=new LinearLayout.LayoutParams(0,keyDp(45),weight);
             p.setMargins(dp(2),keyDp(2),dp(2),keyDp(2));row.addView(v,p);
             v.setOnClickListener(w->typeText(value));
             v.setOnLongClickListener(w->{showAlternates(v,value);return true;});
@@ -1177,7 +1182,7 @@ public class MayMiImeService extends InputMethodService {
         if(liquidGlassTheme){v.setTextColor(Color.WHITE);v.setTypeface(Typeface.DEFAULT,Typeface.BOLD);v.setShadowLayer(dp(3),0,dp(1),0xCC000000);}
         v.setPadding(dp(2),0,dp(2),0);
         androidx.core.widget.TextViewCompat.setAutoSizeTextTypeUniformWithConfiguration(
-                v,11,18,1,android.util.TypedValue.COMPLEX_UNIT_SP);
+                v,14,18,1,android.util.TypedValue.COMPLEX_UNIT_SP);
         v.setIncludeFontPadding(false); v.setBackground(createKeyBackground(function));
         // Flat surfaces avoid dozens of simultaneous hardware elevation layers.
         v.setOnTouchListener((view,event)->{
