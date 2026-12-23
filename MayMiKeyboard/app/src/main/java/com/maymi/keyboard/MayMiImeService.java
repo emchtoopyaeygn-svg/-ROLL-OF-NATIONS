@@ -185,6 +185,8 @@ public class MayMiImeService extends InputMethodService {
     private Runnable voiceTimerRunnable;
     private Runnable voiceMaxTimeoutRunnable;
     private boolean voiceSessionCommitted=false;
+    private boolean hasActiveVoiceComposing=false;
+    private long voiceRecognitionStartedAt=0L;
     private Observer<List<WorkInfo>> voiceDownloadObserver;
     private int bg=Color.rgb(22,22,24), keyBg=Color.rgb(44,44,46),
         functionBg=Color.rgb(58,58,62), ink=Color.WHITE, muted=Color.rgb(198,205,218),
@@ -436,8 +438,12 @@ public class MayMiImeService extends InputMethodService {
         super.onUpdateSelection(oldSelStart,oldSelEnd,newSelStart,newSelEnd,candidatesStart,candidatesEnd);
         long now=android.os.SystemClock.uptimeMillis();
         boolean moved=oldSelStart!=newSelStart||oldSelEnd!=newSelEnd;
-        if(moved&&now-lastTextKeyProcessAt>80L
+        boolean outsideComposingSpan=(candidatesStart==-1&&candidatesEnd==-1)
+                ||newSelStart<candidatesStart||newSelStart>candidatesEnd;
+        if(moved&&outsideComposingSpan
                 &&(!typedBuffer.isEmpty()||activeWordBuffer.length()>0||myanglishPhraseBuffer.length()>0)){
+            InputConnection ic=getCurrentInputConnection();
+            if(ic!=null){try{ic.finishComposingText();}catch(RuntimeException ignored){}}
             typedBuffer="";activeWordBuffer.setLength(0);activeSyllableBuilder.setLength(0);hasPendingThawetho=false;myanglishPhraseBuffer="";
             latestQueryId.incrementAndGet();dictionaryRequestSequence.incrementAndGet();
             refreshCandidates();
@@ -1110,7 +1116,7 @@ public class MayMiImeService extends InputMethodService {
         voiceToolbarMic=mic;
         voiceRecordingDot=dot;
         voicePulseRing=ring;
-        frame.setOnClickListener(v->startVoiceTyping());
+        frame.setOnClickListener(v->toggleVoiceTyping());
         updateVoiceRecordingVisuals(false);
     }
     private void addSettingsShortcut(LinearLayout row){
@@ -2144,15 +2150,34 @@ public class MayMiImeService extends InputMethodService {
             });
         }
     }
+    private void toggleVoiceTyping(){
+        voiceSessionId++;
+        if(voiceListening){
+            stopVoiceTyping();
+            voiceListening=false;
+            stopVoiceVisualFeedback();
+            showVoiceStatus("အသံဖမ်းခြင်း ရပ်လိုက်ပါပြီ။");
+            return;
+        }
+        startVoiceTyping();
+    }
     private void startVoiceTyping(){
-        if(voiceListening){stopVoiceTyping();return;}
+        InputConnection input=getCurrentInputConnection();
+        if(input!=null){try{input.finishComposingText();}catch(RuntimeException ignored){}}
+        activeSyllableBuilder.setLength(0);
+        typedBuffer="";
+        activeWordBuffer.setLength(0);
+        hasPendingThawetho=false;
+        myanglishPhraseBuffer="";
+        hasActiveVoiceComposing=false;
         if(android.os.Build.VERSION.SDK_INT>=23
                 &&checkSelfPermission(android.Manifest.permission.RECORD_AUDIO)!=PackageManager.PERMISSION_GRANTED){
             openVoiceSetup();return;
         }
         stopVoiceTyping();
         playVoiceStartFeedback();
-        final int session=++voiceSessionId;
+        final int session=voiceSessionId;
+        voiceRecognitionStartedAt=android.os.SystemClock.elapsedRealtime();
         voiceSessionCommitted=false;
         voiceLiveTranscript="";
         final String nativeLanguage=(english||myanglishMode)?"en-US":"my-MM";
@@ -2182,13 +2207,16 @@ public class MayMiImeService extends InputMethodService {
                 }
                 @Override public void onError(int error){
                     if(session!=voiceSessionId)return;
+                    voiceListening=false;
                     finishVoiceCaptureFeedback();
                     voiceListening=false;
                     stopVoiceVisualFeedback();
                     destroySpeechRecognizer();
-                    if(!hasInternetConnection() && (error==SpeechRecognizer.ERROR_NETWORK
-                            || error==SpeechRecognizer.ERROR_NETWORK_TIMEOUT
-                            || error==SpeechRecognizer.ERROR_CLIENT)){
+                    long elapsed=android.os.SystemClock.elapsedRealtime()-voiceRecognitionStartedAt;
+                    if(elapsed<800L || !hasInternetConnection() || error==SpeechRecognizer.ERROR_NO_MATCH
+                            || error==SpeechRecognizer.ERROR_CLIENT || error==SpeechRecognizer.ERROR_SERVER
+                            || error==SpeechRecognizer.ERROR_NETWORK || error==SpeechRecognizer.ERROR_NETWORK_TIMEOUT){
+                        voiceLiveTranscript="";
                         playVoiceStartFeedback();
                         startOfflineVoiceTyping(session);
                         return;
@@ -2202,6 +2230,7 @@ public class MayMiImeService extends InputMethodService {
                 }
                 @Override public void onResults(Bundle results){
                     if(session!=voiceSessionId)return;
+                    voiceListening=false;
                     finishVoiceCaptureFeedback();
                     ArrayList<String> matches=results==null?null:
                             results.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION);
@@ -2217,7 +2246,7 @@ public class MayMiImeService extends InputMethodService {
                         voiceLiveTranscript=partialText;
                         InputConnection ic=getCurrentInputConnection();
                         if(ic!=null){
-                            try{ic.setComposingText(partialText,1);}catch(RuntimeException ignored){}
+                            try{ic.setComposingText(partialText,1);hasActiveVoiceComposing=true;}catch(RuntimeException ignored){}
                         }
                         showVoiceStatus("ကြားရသည်: "+partialText);
                     }
@@ -2267,7 +2296,7 @@ public class MayMiImeService extends InputMethodService {
                 voiceLiveTranscript=text.trim();
                 InputConnection ic=getCurrentInputConnection();
                 if(ic!=null){
-                    try{ic.setComposingText(voiceLiveTranscript,1);}catch(RuntimeException ignored){}
+                    try{ic.setComposingText(voiceLiveTranscript,1);hasActiveVoiceComposing=true;}catch(RuntimeException ignored){}
                 }
                 showVoiceStatus("ကြားရသည်: "+voiceLiveTranscript);
             }
@@ -2283,6 +2312,9 @@ public class MayMiImeService extends InputMethodService {
                 voiceListening=false;
                 stopVoiceVisualFeedback();
                 cancelVoiceMaxTimeout();
+                InputConnection ic=getCurrentInputConnection();
+                if(ic!=null&&voiceLiveTranscript.isEmpty()){try{ic.finishComposingText();}catch(RuntimeException ignored){}}
+                hasActiveVoiceComposing=false;
                 if(message!=null&&(message.contains("အသံမကြား")||message.contains("စကားသံကို စာသားမပြောင်း"))){
                     voiceLiveTranscript="";
                     showVoiceStatus("အသံမကြားရပါ၊ ထပ်မံပြောဆိုပါ");
@@ -2377,7 +2409,8 @@ public class MayMiImeService extends InputMethodService {
         if(!text.isEmpty())commitVoiceTranscript(text);
         else{
             InputConnection ic=getCurrentInputConnection();
-            if(ic!=null){try{ic.finishComposingText();}catch(RuntimeException ignored){}}
+            if(ic!=null){try{if(hasActiveVoiceComposing)ic.setComposingText("",1);ic.finishComposingText();}catch(RuntimeException ignored){}}
+            hasActiveVoiceComposing=false;
             voiceLiveTranscript="";
             showVoiceStatus("အသံမကြားရပါ၊ ထပ်မံပြောဆိုပါ (No speech heard, tap mic to retry)");
         }
@@ -2393,6 +2426,7 @@ public class MayMiImeService extends InputMethodService {
         if(ic!=null){
             try{
                 ic.commitText(committed+" ",1);
+                hasActiveVoiceComposing=false;
                 typedBuffer+=committed;
                 typedBuffer=MyanmarTextBuffer.keepLastCodePoints(typedBuffer,40);
             }catch(RuntimeException ignored){}
@@ -2517,16 +2551,20 @@ public class MayMiImeService extends InputMethodService {
         if(soundEnabled)VoiceFeedbackSound.playStop(this);
     }
     private void stopVoiceTyping(){
-        if(voiceListening){
-            int session=voiceSessionId;
-            finishVoiceSession(session,"");
-        }
-        cancelVoiceMaxTimeout();
-        voiceListening=false;
-        stopVoiceVisualFeedback();
-        voiceSessionId++;
-        destroySpeechRecognizer();
-        MayMiOfflineVoice.stop();
+        Runnable reset=()->{
+            voiceSessionId++;
+            voiceListening=false;
+            cancelVoiceMaxTimeout();
+            stopVoiceVisualFeedback();
+            if(hasActiveVoiceComposing){
+                InputConnection ic=getCurrentInputConnection();
+                if(ic!=null){try{ic.finishComposingText();}catch(RuntimeException ignored){}}
+                hasActiveVoiceComposing=false;
+            }
+            destroySpeechRecognizer();
+            MayMiOfflineVoice.stop();
+        };
+        if(Looper.myLooper()==Looper.getMainLooper())reset.run();else handler.post(reset);
     }
     @Override public void onDestroy(){
         recognitionGenerationId++;
@@ -2590,6 +2628,9 @@ public class MayMiImeService extends InputMethodService {
         return value!=null&&value.length()==1&&isMyanmarBaseChar(value.charAt(0));
     }
     private void appendMyanmarComposingText(String value,InputConnection ic){
+        if(activeSyllableBuilder.length()==0){
+            try{ic.finishComposingText();}catch(RuntimeException ignored){}
+        }
         hasPendingThawetho=MyanmarComposingBuffer.append(activeSyllableBuilder,value,hasPendingThawetho);
         typedBuffer=activeSyllableBuilder.toString();
         activeWordBuffer.setLength(0);activeWordBuffer.append(typedBuffer);
