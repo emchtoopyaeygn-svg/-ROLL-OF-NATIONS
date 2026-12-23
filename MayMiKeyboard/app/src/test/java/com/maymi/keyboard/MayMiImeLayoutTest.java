@@ -46,7 +46,7 @@ public class MayMiImeLayoutTest {
                 invokeRebuild(service);
                 measureAndCheck(root, widthDp, heightDp);
                 LinearLayout panel = (LinearLayout) getField(service, "panel");
-                assertTrue("top bar must have four controls", ((LinearLayout) panel.getChildAt(0)).getChildCount() == 4);
+                assertTrue("top bar must have four feature tabs plus settings", ((LinearLayout) panel.getChildAt(0)).getChildCount() == 5);
             }
         } finally {
             controller.destroy();
