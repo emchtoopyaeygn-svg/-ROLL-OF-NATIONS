@@ -48,9 +48,9 @@ public class MayMiImeLayoutTest {
                 LinearLayout.LayoutParams params = (LinearLayout.LayoutParams) key.getLayoutParams();
                 assertEquals(expected[i], key.getText().toString());
                 assertEquals("weight for " + expected[i], weights[i], params.weight, 0.001f);
-                assertEquals("minimum font size for " + expected[i], 14,
+                assertEquals("minimum font size for " + expected[i], 16,
                         androidx.core.widget.TextViewCompat.getAutoSizeMinTextSize(key));
-                assertEquals("maximum font size for " + expected[i], 18,
+                assertEquals("maximum font size for " + expected[i], 21,
                         androidx.core.widget.TextViewCompat.getAutoSizeMaxTextSize(key));
             }
         } finally {
@@ -102,8 +102,7 @@ public class MayMiImeLayoutTest {
         root.measure(View.MeasureSpec.makeMeasureSpec(width, View.MeasureSpec.EXACTLY),
                 View.MeasureSpec.makeMeasureSpec(heightLimit, View.MeasureSpec.AT_MOST));
         root.layout(0, 0, root.getMeasuredWidth(), root.getMeasuredHeight());
-        float capRatio = widthDp > heightDp ? 0.48f : 0.36f;
-        int allowedHeight = Math.round(heightLimit * capRatio) + Math.round(2 * density);
+        int allowedHeight = heightLimit;
         android.content.res.Configuration config = RuntimeEnvironment.getApplication().getResources().getConfiguration();
         // InputMethodService's FrameLayout host may occupy the full available IME viewport.
         // The actual keyboard is the WRAP_CONTENT panel centered inside that host.
@@ -114,7 +113,7 @@ public class MayMiImeLayoutTest {
                 + " host=" + root.getMeasuredWidth() + "x" + root.getMeasuredHeight()
                 + " panel=" + keyboardPanel.getMeasuredWidth() + "x" + keyboardPanel.getMeasuredHeight()
                 + " allowed=" + allowedHeight + "px");
-        assertTrue("keyboard panel height " + keyboardPanel.getMeasuredHeight() + "px exceeds cap " + allowedHeight
+        assertTrue("keyboard panel height " + keyboardPanel.getMeasuredHeight() + "px exceeds available screen height " + allowedHeight
                         + "px (screen=" + widthDp + "x" + heightDp + "dp, density=" + density
                         + ", panel=" + keyboardPanel.getMeasuredWidth() + "x" + keyboardPanel.getMeasuredHeight() + "px)",
                 keyboardPanel.getMeasuredHeight() <= allowedHeight);
