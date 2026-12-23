@@ -7,6 +7,8 @@ import android.view.MotionEvent;
 import android.view.View;
 import android.view.ViewGroup;
 import android.view.inputmethod.InputConnection;
+import android.view.inputmethod.EditorInfo;
+import android.text.InputType;
 import android.widget.TextView;
 
 import org.junit.Test;
@@ -108,5 +110,27 @@ public class MayMiKeyPressTest {
         tap(find(root, "Enter"));
         assertTrue("Enter must dispatch to InputConnection; calls were: "+recording.calls,
                 !recording.calls.isEmpty());
+    } 
+    @Test public void multilineEnterCommitsOneRealNewlineCharacter() throws Exception {
+        MayMiImeService service = Robolectric.buildService(MayMiImeService.class).create().get();
+        RecordingConnection recording = new RecordingConnection();
+        attachConnection(service, recording.proxy());
+
+        EditorInfo editorInfo = new EditorInfo();
+        editorInfo.inputType = InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_FLAG_MULTI_LINE;
+        editorInfo.imeOptions = EditorInfo.IME_ACTION_NONE | EditorInfo.IME_FLAG_NO_ENTER_ACTION;
+        Field editorField = InputMethodService.class.getDeclaredField("mInputEditorInfo");
+        editorField.setAccessible(true);
+        editorField.set(service, editorInfo);
+
+        java.lang.reflect.Method enter = MayMiImeService.class.getDeclaredMethod("enterActionInternal");
+        enter.setAccessible(true);
+        enter.invoke(service);
+
+        assertEquals("multiline Enter must commit exactly one character", 1, recording.committed.length());
+        assertEquals("multiline Enter must commit LF (U+000A)", 10, recording.committed.charAt(0));
+        assertFalse("Enter must never commit the literal backslash+n pair",
+                recording.committed.toString().contains("\\\\n"));
     }
+
 }
