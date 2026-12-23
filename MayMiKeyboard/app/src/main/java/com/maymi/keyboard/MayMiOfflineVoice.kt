@@ -14,6 +14,7 @@ import dev.ffmpegkit.whisper.WhisperModel
 import kotlinx.coroutines.runBlocking
 import java.io.File
 import java.io.FileOutputStream
+import java.io.ByteArrayOutputStream
 import java.net.HttpURLConnection
 import java.net.URL
 import java.security.MessageDigest
@@ -25,6 +26,7 @@ object MayMiOfflineVoice {
     interface Listener {
         fun onStatus(message: String)
         fun onRmsChanged(rmsdB: Float)
+        fun onPartialText(text: String)
         fun onCandidates(values: List<String>)
         fun onError(message: String)
     }
@@ -34,6 +36,8 @@ object MayMiOfflineVoice {
     private const val SHA="0a740e12761acceb1a18b0c2de583511994bc27bbcef9e97a84f20886716d488"
     private const val SIZE=264464624L
     private val executor=Executors.newSingleThreadExecutor()
+    private val transcriptionExecutor=Executors.newSingleThreadExecutor()
+    private val partialPending=AtomicBoolean(false)
     private val main=Handler(Looper.getMainLooper())
     private val busy=AtomicBoolean(false)
     private val stopFlag=AtomicBoolean(false)
@@ -68,15 +72,18 @@ object MayMiOfflineVoice {
                 if(rec.state!=AudioRecord.STATE_INITIALIZED) throw Exception("မိုက်ခရိုဖုန်း အသင့်မဖြစ်ပါ။")
                 rec.startRecording()
                 val pcm=File(context.cacheDir,"maymi-voice.wav")
+                val partialPcm=ByteArrayOutputStream()
                 FileOutputStream(pcm).use { out ->
                     val buffer=ByteArray(8192)
                     var total=0
+                    var lastPartialAt=0
                     var speechStarted=false
                     var silenceMs=0L
                     while(!stopFlag.get() && total<RATE*2*20) {
                         val n=rec.read(buffer,0,buffer.size)
                         if(n>0){
                             out.write(buffer,0,n)
+                            partialPcm.write(buffer,0,n)
                             total+=n
                             var sumSquares=0.0
                             val samples=n/2
@@ -96,6 +103,33 @@ object MayMiOfflineVoice {
                             } else if(speechStarted) {
                                 silenceMs+=chunkMs
                             }
+                            if(speechStarted && total-lastPartialAt>=RATE*2*4
+                                && partialPending.compareAndSet(false,true)){
+                                lastPartialAt=total
+                                val snapshot=partialPcm.toByteArray()
+                                transcriptionExecutor.execute {
+                                    val partialFile=File(context.cacheDir,"maymi-voice-partial.wav")
+                                    try{
+                                        FileOutputStream(partialFile).use { partialOut ->
+                                            partialOut.write(snapshot)
+                                            partialOut.fd.sync()
+                                        }
+                                        writeHeader(partialFile,snapshot.size)
+                                        val partialResult=runBlocking {
+                                            Whisper.transcribe(model!!,partialFile.absolutePath,WhisperConfig(language=language))
+                                        }
+                                        val partialText=partialResult.text.trim()
+                                        if(partialText.isNotEmpty())post{
+                                            if(!stopFlag.get())listener.onPartialText(partialText)
+                                        }
+                                    }catch(_:Exception){
+                                        // Partial decoding is best-effort; final phrase decoding remains authoritative.
+                                    }finally{
+                                        partialFile.delete()
+                                        partialPending.set(false)
+                                    }
+                                }
+                            }
                             if(speechStarted && silenceMs>=1500L) break
                         }
                     }
@@ -107,7 +141,9 @@ object MayMiOfflineVoice {
                 recorder=null
                 if(stopFlag.get() && pcm.length()<=44){pcm.delete();return@execute}
                 post{listener.onStatus("အသံကို စာသားပြောင်းနေပါတယ်…")}
-                val result=runBlocking { Whisper.transcribe(model!!,pcm.absolutePath,WhisperConfig(language=language)) }
+                val result=transcriptionExecutor.submit {
+                    runBlocking { Whisper.transcribe(model!!,pcm.absolutePath,WhisperConfig(language=language)) }
+                }.get()
                 pcm.delete()
                 val text=result.text.trim()
                 if(text.isEmpty()) throw Exception("စကားသံကို စာသားမပြောင်းနိုင်ပါ။")
