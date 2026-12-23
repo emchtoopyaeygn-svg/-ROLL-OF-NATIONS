@@ -17,6 +17,14 @@ jobs:
         with:
           gradle-version: '8.9'
           cache-disabled: false
+      - name: Cache Maven artifacts used by Robolectric
+        uses: actions/cache@v4
+        with:
+          path: ~/.m2/repository
+          key: ${{ runner.os }}-m2-robolectric-${{ hashFiles('MayMiKeyboard/**/*.gradle*') }}
+          restore-keys: |
+            ${{ runner.os }}-m2-robolectric-
+
       - name: Download Pali offline lexicon
         working-directory: MayMiKeyboard
         run: |
@@ -47,9 +55,20 @@ jobs:
               total += len(data)
           print(f"Validated {len(files)} Myanmar word-list files, {total} entries")
           PY
-      - name: Run unit tests
+      - name: Run unit tests with Maven retry
         working-directory: MayMiKeyboard
-        run: gradle --no-daemon --max-workers=2 testDebugUnitTest
+        run: |
+          for attempt in 1 2 3; do
+            if gradle --no-daemon --max-workers=2 testDebugUnitTest; then
+              exit 0
+            fi
+            if [ "$attempt" -eq 3 ]; then
+              echo "Unit tests failed after 3 attempts"
+              exit 1
+            fi
+            echo "Unit tests failed; retrying in 10 seconds (attempt $((attempt + 1))/3)"
+            sleep 10
+          done
       - name: Build debug APK
         working-directory: MayMiKeyboard
         run: gradle --no-daemon --max-workers=2 assembleDebug
