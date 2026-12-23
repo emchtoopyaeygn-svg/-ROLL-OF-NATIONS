@@ -33,15 +33,21 @@ public class MainActivity extends Activity {
     private LinearLayout premiumCard;
     private TextView premiumStatus;
     private static final String PREMIUM_CODE="PeaceOverEverything25101997";
+    private boolean liquidSettingsTheme=false;
 
     @Override public void onCreate(Bundle b) {
         super.onCreate(b);
         HandwritingModelUpdateScheduler.schedule(this);
         SharedPreferences prefs=getSharedPreferences(PREFS,MODE_PRIVATE);
+        liquidSettingsTheme=prefs.getBoolean("isPremiumUnlocked",false)&&"liquid_glass".equals(prefs.getString("keyboard_theme","dark"));
         LinearLayout root=new LinearLayout(this);
         root.setOrientation(LinearLayout.VERTICAL);
         root.setPadding(dp(18),dp(24),dp(18),dp(30));
-        root.setBackgroundColor(Color.rgb(13,13,15));
+        if(liquidSettingsTheme){
+            GradientDrawable appGlass=new GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM,
+                    new int[]{Color.rgb(35,45,66),Color.rgb(13,17,27)});
+            root.setBackground(appGlass);
+        }else root.setBackgroundColor(Color.rgb(13,13,15));
         settingsScroll=new android.widget.ScrollView(this);
         settingsScroll.setFillViewport(true);
         settingsScroll.addView(root);
@@ -98,6 +104,7 @@ public class MainActivity extends Activity {
                 return;
             }
             prefs.edit().putString("keyboard_theme",theme).apply();
+            recreate();
         });
         themeCard.addView(themes);
 
@@ -211,7 +218,11 @@ public class MainActivity extends Activity {
     private LinearLayout card(LinearLayout parent){
         LinearLayout box=new LinearLayout(this);box.setOrientation(LinearLayout.VERTICAL);
         box.setPadding(dp(15),dp(13),dp(15),dp(13));
-        box.setBackground(surface(Color.rgb(28,28,30),dp(16),Color.rgb(44,44,46)));
+        if(liquidSettingsTheme){
+            GradientDrawable glass=new GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM,
+                    new int[]{0xCC303D54,0xA61A2435});
+            glass.setCornerRadius(dp(16));glass.setStroke(dp(1),0x66FFFFFF);box.setBackground(glass);
+        }else box.setBackground(surface(Color.rgb(28,28,30),dp(16),Color.rgb(44,44,46)));
         LinearLayout.LayoutParams p=new LinearLayout.LayoutParams(-1,-2);p.bottomMargin=dp(12);
         parent.addView(box,p);return box;
     }
