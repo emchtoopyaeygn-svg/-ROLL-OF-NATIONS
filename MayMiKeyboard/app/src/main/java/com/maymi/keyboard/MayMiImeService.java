@@ -285,7 +285,7 @@ public class MayMiImeService extends InputMethodService {
             dark=mask==android.content.res.Configuration.UI_MODE_NIGHT_YES;
         }
         if(liquidGlassTheme){
-            bg=0x1AFFFFFF;keyBg=0x26FFFFFF;functionBg=0x38FFFFFF;
+            bg=0xCC121622;keyBg=0x33FFFFFF;functionBg=0x2660A5FA;
             ink=Color.WHITE;muted=Color.rgb(218,226,240);accent=Color.rgb(151,204,255);
         }else if(dark){
             bg=Color.rgb(22,22,24);keyBg=Color.rgb(44,44,46);functionBg=Color.rgb(58,58,62);
@@ -1216,7 +1216,7 @@ public class MayMiImeService extends InputMethodService {
         TextView v=new TextView(this); v.setText(label); v.setTextSize(size); v.setTextColor(ink);
         v.setGravity(Gravity.CENTER); v.setSingleLine(true); v.setMaxLines(1);
         v.setEllipsize(null); v.setTypeface(Typeface.DEFAULT);
-        if(liquidGlassTheme){v.setTextColor(Color.WHITE);v.setTypeface(Typeface.DEFAULT,Typeface.BOLD);v.setShadowLayer(dp(3),0,dp(1),0xCC000000);}
+        if(liquidGlassTheme){v.setTextColor(0xFFFFFFFF);v.setTypeface(Typeface.DEFAULT,Typeface.BOLD);v.setShadowLayer(dp(1.5f),0,dp(1),0x99000000);}
         v.setPadding(dp(2),0,dp(2),0);
         androidx.core.widget.TextViewCompat.setAutoSizeTextTypeUniformWithConfiguration(
                 v,14,18,1,android.util.TypedValue.COMPLEX_UNIT_SP);
@@ -1237,11 +1237,19 @@ public class MayMiImeService extends InputMethodService {
     }
     private android.graphics.drawable.Drawable createKeyBackground(boolean function){
         if(liquidGlassTheme){
-            GradientDrawable glass=new GradientDrawable();
-            glass.setColor(function?0x38FFFFFF:0x26FFFFFF);
-            glass.setCornerRadius(dp(10));
-            glass.setStroke(dp(1),function?0x8CFFFFFF:0x73FFFFFF);
-            return glass;
+            GradientDrawable face=new GradientDrawable();
+            face.setColor(function?0x2660A5FA:0x33FFFFFF);
+            face.setCornerRadius(dp(9));
+            face.setStroke(dp(1),function?0x4D93C5FD:0x59FFFFFF);
+            GradientDrawable depth=new GradientDrawable();
+            depth.setColor(0x66000000);
+            depth.setCornerRadius(dp(9));
+            android.graphics.drawable.LayerDrawable layers=
+                    new android.graphics.drawable.LayerDrawable(
+                            new android.graphics.drawable.Drawable[]{depth,face});
+            layers.setLayerInset(0,0,dp(1),0,0);
+            layers.setLayerInset(1,0,0,0,dp(2));
+            return layers;
         }
         GradientDrawable face=round(function?functionBg:keyBg,dp(function?8:5));
         android.graphics.drawable.Drawable shadow=getDrawable(R.drawable.bg_key_shadow);
@@ -1253,18 +1261,20 @@ public class MayMiImeService extends InputMethodService {
     }
     private GradientDrawable liquidPanelBackground(){
         GradientDrawable glass=new GradientDrawable();
-        glass.setColor(0x1AFFFFFF);
+        // Opaque-enough smoked tint prevents chat text beneath the IME from
+        // competing with key legends while retaining a translucent glass look.
+        glass.setColor(0xCC121622);
         glass.setCornerRadius(dp(12));
-        glass.setStroke(dp(1),0x80FFFFFF);
+        glass.setStroke(dp(1),0x66FFFFFF);
         return glass;
     }
     private GradientDrawable round(int color,int radius){
         if(liquidGlassTheme&&(color==functionBg||color==Color.rgb(75,101,160)
                 ||color==Color.rgb(65,69,91))){
             GradientDrawable glass=new GradientDrawable();
-            glass.setColor(0x38FFFFFF);
+            glass.setColor(0x2660A5FA);
             glass.setCornerRadius(radius);
-            glass.setStroke(dp(1),0x8CFFFFFF);
+            glass.setStroke(dp(1),0x4D93C5FD);
             return glass;
         }
         GradientDrawable d=new GradientDrawable();d.setColor(color);d.setCornerRadius(radius);
