@@ -169,7 +169,9 @@ public class MayMiImeService extends InputMethodService {
     private ImageView voiceToolbarMic;
     private TextView voiceRecordingDot;
     private FrameLayout voiceMicFrame;
+    private View voicePulseRing;
     private ObjectAnimator voicePulseAnimator;
+    private ObjectAnimator voiceDotAnimator;
     private long voiceRecordingStartedAt=0L;
     private String voiceLiveTranscript="";
     private final Handler voiceUiHandler=new Handler(Looper.getMainLooper());
@@ -1076,6 +1078,10 @@ public class MayMiImeService extends InputMethodService {
         mic.setPadding(dp(4),0,dp(4),0);
         FrameLayout.LayoutParams iconParams=new FrameLayout.LayoutParams(-1,-1);
         frame.addView(mic,iconParams);
+        View ring=new View(this);
+        ring.setBackground(voiceRingBackground());
+        FrameLayout.LayoutParams ringParams=new FrameLayout.LayoutParams(dp(28),dp(28),Gravity.CENTER);
+        frame.addView(ring,ringParams);
         TextView dot=new TextView(this);
         dot.setText("●");
         dot.setTextColor(Color.rgb(239,68,68));
@@ -1089,6 +1095,7 @@ public class MayMiImeService extends InputMethodService {
         voiceMicFrame=frame;
         voiceToolbarMic=mic;
         voiceRecordingDot=dot;
+        voicePulseRing=ring;
         frame.setOnClickListener(v->startVoiceTyping());
         updateVoiceRecordingVisuals(false);
     }
@@ -2132,6 +2139,7 @@ public class MayMiImeService extends InputMethodService {
                 @Override public void onError(int error){
                     if(session!=voiceSessionId)return;
                     voiceListening=false;
+                    stopVoiceVisualFeedback();
                     destroySpeechRecognizer();
                     if(error==SpeechRecognizer.ERROR_CLIENT || error==SpeechRecognizer.ERROR_SERVER
                             || error==SpeechRecognizer.ERROR_SERVER_DISCONNECTED
@@ -2255,10 +2263,19 @@ public class MayMiImeService extends InputMethodService {
         if(candidates==null)return;
         candidates.removeAllViews();
         TextView status=new TextView(this);
-        status.setText(message);status.setTextColor(voiceListening?Color.rgb(239,68,68):muted);status.setTextSize(12);
+        status.setText(voiceListening?"● အသံဖမ်းနေသည်... (စကားပြောပါ)":message);
+        status.setTextColor(voiceListening?Color.rgb(239,68,68):muted);status.setTextSize(12);
         status.setGravity(Gravity.CENTER);status.setSingleLine(true);
         status.setEllipsize(android.text.TextUtils.TruncateAt.MIDDLE);
-        candidates.addView(status,new LinearLayout.LayoutParams(-1,dp(34)));
+        candidates.addView(status,new LinearLayout.LayoutParams(-1,dp(28)));
+        if(voiceListening&&!voiceLiveTranscript.isEmpty()){
+            TextView preview=new TextView(this);
+            preview.setText("ကြားရသည်: "+voiceLiveTranscript);
+            preview.setTextColor(ink);preview.setTextSize(12);
+            preview.setGravity(Gravity.CENTER);preview.setSingleLine(true);
+            preview.setEllipsize(android.text.TextUtils.TruncateAt.MIDDLE);
+            candidates.addView(preview,new LinearLayout.LayoutParams(-1,dp(22)));
+        }
         if(voiceListening){
             TextView timer=new TextView(this);
             timer.setTextColor(Color.rgb(239,68,68));timer.setTextSize(11);
@@ -2297,31 +2314,37 @@ public class MayMiImeService extends InputMethodService {
         voiceRecordingStartedAt=android.os.SystemClock.elapsedRealtime();
         voiceLiveTranscript="";
         updateVoiceRecordingVisuals(true);
-        if(voiceMicFrame!=null){
-            voicePulseAnimator=ObjectAnimator.ofFloat(voiceMicFrame,"scaleX",1f,1.45f);
+        if(voiceMicFrame!=null&&voicePulseRing!=null){
+            voicePulseAnimator=ObjectAnimator.ofFloat(voicePulseRing,"scaleX",1f,1.45f);
             voicePulseAnimator.setDuration(850);
             voicePulseAnimator.setRepeatCount(ValueAnimator.INFINITE);
             voicePulseAnimator.setRepeatMode(ValueAnimator.REVERSE);
             voicePulseAnimator.start();
+            ObjectAnimator ringY=ObjectAnimator.ofFloat(voicePulseRing,"scaleY",1f,1.45f);
+            ringY.setDuration(850);ringY.setRepeatCount(ValueAnimator.INFINITE);
+            ringY.setRepeatMode(ValueAnimator.REVERSE);ringY.start();
+            voiceDotAnimator=ObjectAnimator.ofFloat(voiceRecordingDot,"alpha",1f,0.15f);
+            voiceDotAnimator.setDuration(500);voiceDotAnimator.setRepeatCount(ValueAnimator.INFINITE);
+            voiceDotAnimator.setRepeatMode(ValueAnimator.REVERSE);voiceDotAnimator.start();
         }
     }
     private void updateVoiceRms(float rmsdB){
         if(!voiceListening||voiceMicFrame==null)return;
         float strength=Math.max(0f,Math.min(1f,(rmsdB+55f)/55f));
-        float scale=1f+(0.12f*strength);
-        voiceMicFrame.setScaleY(scale);
-        voiceMicFrame.setAlpha(0.72f+(0.28f*strength));
+        if(voicePulseRing!=null)voicePulseRing.setAlpha(0.20f+(0.80f*strength));
     }
     private void updateVoiceRecordingVisuals(boolean recording){
         if(voiceToolbarMic==null||voiceMicFrame==null)return;
         if(recording){
             voiceToolbarMic.setColorFilter(Color.rgb(239,68,68));
-            voiceMicFrame.setBackground(round(0x33EF4444,dp(9)));
+            voiceMicFrame.setBackground(voiceRecordingSurface());
             if(voiceRecordingDot!=null)voiceRecordingDot.setVisibility(View.VISIBLE);
+            if(voicePulseRing!=null)voicePulseRing.setVisibility(View.VISIBLE);
         }else{
             voiceToolbarMic.setColorFilter(ink);
             voiceMicFrame.setBackground(round(functionBg,dp(9)));
-            if(voiceRecordingDot!=null)voiceRecordingDot.setVisibility(View.GONE);
+            if(voiceRecordingDot!=null){voiceRecordingDot.setVisibility(View.GONE);voiceRecordingDot.setAlpha(1f);}
+            if(voicePulseRing!=null){voicePulseRing.setVisibility(View.GONE);voicePulseRing.setAlpha(0f);voicePulseRing.setScaleX(1f);voicePulseRing.setScaleY(1f);}
             voiceMicFrame.setScaleX(1f);voiceMicFrame.setScaleY(1f);voiceMicFrame.setAlpha(1f);
         }
     }
@@ -2329,7 +2352,22 @@ public class MayMiImeService extends InputMethodService {
         voiceUiHandler.removeCallbacksAndMessages(null);
         voiceTimerRunnable=null;
         if(voicePulseAnimator!=null){voicePulseAnimator.cancel();voicePulseAnimator=null;}
+        if(voiceDotAnimator!=null){voiceDotAnimator.cancel();voiceDotAnimator=null;}
         updateVoiceRecordingVisuals(false);
+    }
+    private GradientDrawable voiceRecordingSurface(){
+        GradientDrawable drawable=new GradientDrawable();
+        drawable.setColor(0x33EF4444);
+        drawable.setCornerRadius(dp(9));
+        drawable.setStroke(dp(1),Color.rgb(239,68,68));
+        return drawable;
+    }
+    private GradientDrawable voiceRingBackground(){
+        GradientDrawable drawable=new GradientDrawable();
+        drawable.setShape(GradientDrawable.OVAL);
+        drawable.setColor(Color.TRANSPARENT);
+        drawable.setStroke(dp(1),Color.rgb(239,68,68));
+        return drawable;
     }
     private void showVoiceCandidates(List<String> values){
         if(candidates==null)return;
