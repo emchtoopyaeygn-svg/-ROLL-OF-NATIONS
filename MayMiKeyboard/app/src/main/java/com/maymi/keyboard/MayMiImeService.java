@@ -2378,7 +2378,7 @@ public class MayMiImeService extends InputMethodService {
 
             java.util.Set<String> uniquePali=new java.util.TreeSet<>();
             for(String word:loadedPali){
-                String normalized=normalizeMyanmarLookupKey(word);
+                String normalized=MyanmarLookupNormalizer.normalize(word);
                 if(!normalized.isEmpty())uniquePali.add(normalized);
             }
             if(myanmarSpellChecker!=null&&myanmarSpellChecker.isLoaded())
@@ -2552,11 +2552,11 @@ public class MayMiImeService extends InputMethodService {
 
     private boolean isPaliSuggestion(String candidate){
         if(candidate==null||candidate.isEmpty())return false;
-        String key=normalizeMyanmarLookupKey(candidate);
+        String key=MyanmarLookupNormalizer.normalize(candidate);
         if(key.contains("ပစ္စယော"))return true;
         synchronized(paliWords){
             for(String pali:paliWords){
-                if(key.equals(normalizeMyanmarLookupKey(pali)))return true;
+                if(key.equals(MyanmarLookupNormalizer.normalize(pali)))return true;
             }
         }
         return false;
