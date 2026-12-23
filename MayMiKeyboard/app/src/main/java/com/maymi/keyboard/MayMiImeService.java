@@ -2352,8 +2352,10 @@ public class MayMiImeService extends InputMethodService {
                 try{speechRecognizer.stopListening();}catch(RuntimeException ignored){}
                 handler.postDelayed(()->finishVoiceSession(session,""),650L);
             }else{
+                // Stop capture at the hard cap, but allow Whisper to decode the
+                // buffered ten-second clip before using the live-text safety net.
                 MayMiOfflineVoice.stop();
-                handler.postDelayed(()->finishVoiceSession(session,""),900L);
+                handler.postDelayed(()->finishVoiceSession(session,""),8000L);
             }
         };
         handler.postDelayed(voiceMaxTimeoutRunnable,10000L);
