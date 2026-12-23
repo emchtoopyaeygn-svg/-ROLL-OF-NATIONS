@@ -331,10 +331,10 @@ public class MayMiImeService extends InputMethodService {
     }
     private void clearLanguageComposingState(){
         InputConnection ic=getCurrentInputConnection();
+        clearPendingPreposed(ic);
         if(ic!=null)ic.finishComposingText();
         typedBuffer="";
         dictionaryRequestSequence.incrementAndGet();
-        clearPendingPreposed(ic);
         lastAutoCorrectOriginal="";lastAutoCorrectCorrected="";lastAutoCorrectTerminator="";
     }
     private void applyInputLanguagePreference(){
