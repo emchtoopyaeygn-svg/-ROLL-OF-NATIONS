@@ -34,27 +34,27 @@ jobs:
           gradle-version: '8.9'
           cache-disabled: false
 
-      - name: Cache Maven artifacts used by Robolectric
+      - name: Cache Robolectric SDK 33 runtime artifacts
         uses: actions/cache@v4
         with:
-          path: ~/.m2/repository
-          key: ${{ runner.os }}-m2-robolectric-${{ hashFiles('MayMiKeyboard/**/*.gradle*') }}
+          path: ~/.m2/repository/org/robolectric
+          key: ${{ runner.os }}-robolectric-4.14.1-sdk33-${{ hashFiles('MayMiKeyboard/app/build.gradle', 'MayMiKeyboard/settings.gradle') }}
           restore-keys: |
-            ${{ runner.os }}-m2-robolectric-
+            ${{ runner.os }}-robolectric-4.14.1-sdk33-
 
       - name: Generate Gradle wrapper
         working-directory: MayMiKeyboard
-        run: gradle --no-daemon --max-workers=2 wrapper --gradle-version 8.9 --distribution-type bin
+        run: gradle --no-daemon --max-workers=1 wrapper --gradle-version 8.9 --distribution-type bin
 
       - name: Make Gradle wrapper executable
         working-directory: MayMiKeyboard
         run: chmod +x ./gradlew
 
-      - name: Run unit and Robolectric tests with Maven retry
+      - name: Warm Robolectric SDK 33 cache and run unit tests
         working-directory: MayMiKeyboard
         run: |
           for attempt in 1 2 3; do
-            if ./gradlew --no-daemon --max-workers=2 testDebugUnitTest; then
+            if ./gradlew --no-daemon --max-workers=1 testDebugUnitTest; then
               exit 0
             fi
             if [ "$attempt" -eq 3 ]; then
