@@ -27,6 +27,11 @@ import android.content.pm.PackageManager;
 import android.content.Intent;
 import android.content.SharedPreferences;
 import android.media.AudioManager;
+import android.os.Vibrator;
+import android.view.inputmethod.InputMethodManager;
+import java.util.concurrent.ThreadPoolExecutor;
+import java.util.concurrent.ArrayBlockingQueue;
+import java.util.concurrent.TimeUnit;
 import android.speech.RecognitionListener;
 import android.speech.RecognizerIntent;
 import android.speech.SpeechRecognizer;
@@ -102,6 +107,14 @@ public class MayMiImeService extends InputMethodService {
     private final MyanmarPreposedInputState preposedInputState=new MyanmarPreposedInputState();
     private PopupWindow previewPopup, alternatePopup;
     private final Handler handler=new Handler(Looper.getMainLooper());
+    private final Handler suggestionHandler=new Handler(Looper.getMainLooper());
+    private Runnable pendingSuggestionRunnable;
+    private final AtomicInteger latestQueryId=new AtomicInteger();
+    private final StringBuilder activeWordBuffer=new StringBuilder(64);
+    private String lastRenderedSuggestionKey="";
+    private AudioManager cachedAudioManager;
+    private Vibrator cachedVibrator;
+    private InputMethodManager cachedInputMethodManager;
     private final Handler handwritingHandler=new Handler(Looper.getMainLooper());
     private boolean deletePressed=false;
     private long deleteDownTime=0;
@@ -121,6 +134,8 @@ public class MayMiImeService extends InputMethodService {
     private volatile DictionaryDatabaseHelper assetDictionaryDb;
     private SpeechRecognizer speechRecognizer;
     private final ExecutorService dictionaryExecutor=Executors.newSingleThreadExecutor();
+    private final ThreadPoolExecutor suggestionExecutor=new ThreadPoolExecutor(1,1,0L,
+            TimeUnit.MILLISECONDS,new ArrayBlockingQueue<>(1),new ThreadPoolExecutor.DiscardOldestPolicy());
     private final AtomicInteger dictionaryRequestSequence=new AtomicInteger();
     private final LruCache<String,List<String>> suggestionL1Cache=new LruCache<>(300);
     private LinearLayout handwritingContainer;
@@ -204,6 +219,9 @@ public class MayMiImeService extends InputMethodService {
     @Override public void onCreate(){
         super.onCreate();
         activeInstance=new WeakReference<>(this);
+        cachedAudioManager=(AudioManager)getSystemService(AUDIO_SERVICE);
+        cachedVibrator=(Vibrator)getSystemService(VIBRATOR_SERVICE);
+        cachedInputMethodManager=(InputMethodManager)getSystemService(INPUT_METHOD_SERVICE);
         keyboardPrefs=getSharedPreferences("maymi_keyboard_settings",MODE_PRIVATE);
         applyKeyboardPreferences();
         preferenceListener=(prefs,key)->{
@@ -310,7 +328,8 @@ public class MayMiImeService extends InputMethodService {
         InputConnection ic=getCurrentInputConnection();
         clearPendingPreposed(ic);
         if(ic!=null)ic.finishComposingText();
-        typedBuffer="";myanglishPhraseBuffer="";
+        typedBuffer="";activeWordBuffer.setLength(0);lastRenderedSuggestionKey="";myanglishPhraseBuffer="";
+        latestQueryId.incrementAndGet();
         dictionaryRequestSequence.incrementAndGet();
         lastAutoCorrectOriginal="";lastAutoCorrectCorrected="";lastAutoCorrectTerminator="";
     }
@@ -339,7 +358,7 @@ public class MayMiImeService extends InputMethodService {
     private void playKeySound(int effect){
         if(!soundEnabled)return;
         try{
-            AudioManager audio=(AudioManager)getSystemService(AUDIO_SERVICE);
+            AudioManager audio=cachedAudioManager;
             if(audio!=null && audio.getRingerMode()==AudioManager.RINGER_MODE_NORMAL)
                 audio.playSoundEffect(effect);
         }catch(Exception ignored){}
@@ -375,6 +394,7 @@ public class MayMiImeService extends InputMethodService {
             preposedInputState.cancel();
         }
         typedBuffer="";
+        activeWordBuffer.setLength(0);lastRenderedSuggestionKey="";
         myanglishPhraseBuffer="";
         lastAutoCorrectOriginal="";lastAutoCorrectCorrected="";lastAutoCorrectTerminator="";
         lastTextKeyProcessAt=0;lastTextKeyValue="";
@@ -2213,9 +2233,12 @@ public class MayMiImeService extends InputMethodService {
         dismissKeyPopups();
         closeHandwritingRecognizer();
         dictionaryRequestSequence.incrementAndGet();
+        latestQueryId.incrementAndGet();
+        suggestionHandler.removeCallbacksAndMessages(null);
+        suggestionExecutor.shutdownNow();
         dictionaryExecutor.shutdownNow();
         if(dictionaryDb!=null){dictionaryDb.close();dictionaryDb=null;}
-        if(assetDictionaryDb!=null){assetDictionaryDb.close();assetDictionaryDb=null;}
+        if(assetDictionaryDb!=null){assetDictionaryDb=null;}
         super.onDestroy();
     }
 
@@ -2335,9 +2358,7 @@ public class MayMiImeService extends InputMethodService {
         if(!english&&!value.trim().isEmpty()){
             String combined=MyanmarSpellChecker.normalizeAndValidate(typedBuffer+value);
             if(combined.isEmpty())return;
-            CharSequence before=ic.getTextBeforeCursor(128,0);
-            if(!typedBuffer.isEmpty()
-                    &&MyanmarCandidateReplacement.matchesTypedSuffix(before,typedBuffer)){
+            if(!typedBuffer.isEmpty()){
                 deleteBeforeCodePoints(ic,typedBuffer.codePointCount(0,typedBuffer.length()));
                 safeCommitText(ic,combined,1);
                 typedBuffer=combined;
@@ -2362,8 +2383,7 @@ public class MayMiImeService extends InputMethodService {
         if(corrected==null||corrected.equals(original))return;
         corrected=MyanmarSpellChecker.normalizeAndValidate(corrected);
         if(corrected.isEmpty())return;
-        CharSequence before=ic.getTextBeforeCursor(128,0);
-        if(!MyanmarCandidateReplacement.matchesTypedSuffix(before,typedBuffer))return;
+        if(typedBuffer.isEmpty())return;
         deleteBeforeCodePoints(ic,typedBuffer.codePointCount(0,typedBuffer.length()));
         safeCommitText(ic,corrected,1);
         typedBuffer=corrected;
@@ -2382,7 +2402,7 @@ public class MayMiImeService extends InputMethodService {
         playKeySound(AudioManager.FX_KEYPRESS_DELETE);
         if(!lastAutoCorrectCorrected.isEmpty()){
             String suffix=lastAutoCorrectCorrected+lastAutoCorrectTerminator;
-            CharSequence beforeCorrection=ic.getTextBeforeCursor(160,0);
+            CharSequence beforeCorrection=ic.getTextBeforeCursor(24,0);
             if(MyanmarCandidateReplacement.matchesTypedSuffix(beforeCorrection,suffix)){
                 deleteBeforeCodePoints(ic,suffix.codePointCount(0,suffix.length()));
                 safeCommitText(ic,lastAutoCorrectOriginal+lastAutoCorrectTerminator,1);
@@ -2400,7 +2420,7 @@ public class MayMiImeService extends InputMethodService {
         }
         // Read the editor's actual text at the cursor and derive the exact suffix
         // being deleted. Keep suggestions only when typedBuffer matches that suffix.
-        CharSequence before=ic.getTextBeforeCursor(96,0);
+        CharSequence before=ic.getTextBeforeCursor(24,0);
         int deleteCount=before==null?1:MyanmarTextBoundary.codePointsInLastCluster(before);
         if(deleteCount<1)deleteCount=1;
         String removed=null;
@@ -2431,7 +2451,7 @@ public class MayMiImeService extends InputMethodService {
            action==android.view.inputmethod.EditorInfo.IME_ACTION_DONE){if(myanglishMode)try{ic.finishComposingText();}catch(RuntimeException ignored){}
             playKeySound(AudioManager.FX_KEYPRESS_RETURN);ic.performEditorAction(action);}
         else typeText("\n");
-        typedBuffer="";
+        typedBuffer="";activeWordBuffer.setLength(0);
         if(myanglishMode)myanglishPhraseBuffer="";
     }
     private void chooseCandidate(String word){
@@ -2442,7 +2462,7 @@ public class MayMiImeService extends InputMethodService {
         }
         if(myanglishMode){chooseMyanglishEquivalent(word);return;}
         if(!typedBuffer.isEmpty()){
-            CharSequence before=ic.getTextBeforeCursor(96,0);
+            CharSequence before=ic.getTextBeforeCursor(24,0);
             if(!MyanmarCandidateReplacement.matchesTypedSuffix(before,typedBuffer)){
                 // The cursor moved or editor text changed; do not replace unrelated text.
                 typedBuffer="";
@@ -2552,17 +2572,27 @@ public class MayMiImeService extends InputMethodService {
     private Runnable candidateRefreshRunnable;
     private void refreshCandidates(){
         if(candidates==null)return;
-        if(candidateRefreshRunnable!=null)handler.removeCallbacks(candidateRefreshRunnable);
-        candidateRefreshRunnable=()->{candidateRefreshRunnable=null;refreshCandidatesNow();};
-        handler.postDelayed(candidateRefreshRunnable,50);
+        final int requestId=latestQueryId.incrementAndGet();
+        dictionaryRequestSequence.incrementAndGet();
+        activeWordBuffer.setLength(0);activeWordBuffer.append(typedBuffer);
+        if(candidateRefreshRunnable!=null)suggestionHandler.removeCallbacks(candidateRefreshRunnable);
+        if(pendingSuggestionRunnable!=null)suggestionHandler.removeCallbacks(pendingSuggestionRunnable);
+        pendingSuggestionRunnable=()->{
+            pendingSuggestionRunnable=null;candidateRefreshRunnable=null;
+            if(requestId==latestQueryId.get())refreshCandidatesNow(requestId);
+        };
+        candidateRefreshRunnable=pendingSuggestionRunnable;
+        suggestionHandler.postDelayed(pendingSuggestionRunnable,60);
     }
-    private void refreshCandidatesNow(){
-        if(candidates==null)return;
-        final int requestId=dictionaryRequestSequence.incrementAndGet();
+    private void refreshCandidatesNow(int requestId){
+        if(candidates==null||requestId!=latestQueryId.get())return;
+        dictionaryRequestSequence.set(requestId);
         final LanguageMode mode=currentLanguageMode();
         final String prefix=myanglishMode?myanglishPhraseBuffer:typedBuffer;
-        candidates.removeAllViews();
-        if(!suggestionsEnabled||privateInputField)return;
+        if(!suggestionsEnabled||privateInputField){
+            if(candidates.getChildCount()>0){candidates.removeAllViews();lastRenderedSuggestionKey="";}
+            return;
+        }
         if(prefix.isEmpty()){
             if(mode==LanguageMode.MYANGLISH)return;
             if(mode==LanguageMode.PALI){
@@ -2600,9 +2630,12 @@ public class MayMiImeService extends InputMethodService {
         };
         final String cacheKey=mode.name()+":"+prefix;
         try{
-            dictionaryExecutor.execute(()->{
+            suggestionExecutor.execute(()->{
+                final int myId=requestId;
+                if(myId!=latestQueryId.get()||serviceDestroyed)return;
                 List<String> cached=suggestionL1Cache.get(cacheKey);
                 List<String> result=cached==null?DictionarySuggestionRouter.query(mode,prefix,sources,3):new ArrayList<>(cached);
+                if(myId!=latestQueryId.get()||serviceDestroyed)return;
                 if(cached==null)suggestionL1Cache.put(cacheKey,new ArrayList<>(result));
                 handler.post(()->{
                     if(requestId!=dictionaryRequestSequence.get()||currentLanguageMode()!=mode
@@ -2655,16 +2688,19 @@ public class MayMiImeService extends InputMethodService {
         // candidates are ranked separately against the Pali lexicon.
         final String language=OfflineDictionaryDb.suggestionLanguageForMode("my");
         try{
-            dictionaryExecutor.execute(()->{
+            suggestionExecutor.execute(()->{
+                final int myId=requestId;
+                if(myId!=latestQueryId.get()||serviceDestroyed)return;
                 List<OfflineDictionaryDb.Entry> entries;
                 try{
                     entries=dictionaryDb.findMyanmarPrefix(prefix,language,3);
                 }catch(Exception ignored){
                     entries=new ArrayList<>();
                 }
+                if(myId!=latestQueryId.get()||serviceDestroyed)return;
                 final List<OfflineDictionaryDb.Entry> results=entries;
                 handler.post(()->{
-                    if(requestId!=dictionaryRequestSequence.get()||currentLanguageMode()!=LanguageMode.MYANMAR||candidates==null||!prefix.equals(typedBuffer))return;
+                    if(requestId!=latestQueryId.get()||requestId!=dictionaryRequestSequence.get()||currentLanguageMode()!=LanguageMode.MYANMAR||candidates==null||!prefix.equals(typedBuffer))return;
                     List<String> dictionaryWords=new ArrayList<>();
                     for(OfflineDictionaryDb.Entry entry:results){
                         if(entry!=null&&entry.script!=null&&!dictionaryWords.contains(entry.script))dictionaryWords.add(entry.script);
@@ -2701,7 +2737,7 @@ public class MayMiImeService extends InputMethodService {
         if(currentLanguageMode()!=LanguageMode.PALI||prefix==null||prefix.isEmpty()||paliPhrasePredictor==null)return;
         final List<String> fallbackCopy=new ArrayList<>(fallback);
         paliPhrasePredictor.suggestAsync(prefix, results -> {
-            if(requestId!=dictionaryRequestSequence.get()||currentLanguageMode()!=LanguageMode.PALI||candidates==null
+            if(requestId!=latestQueryId.get()||requestId!=dictionaryRequestSequence.get()||currentLanguageMode()!=LanguageMode.PALI||candidates==null
                     ||!prefix.equals(typedBuffer))return;
             List<String> merged=new ArrayList<>();
             for(String value:results)if(!merged.contains(value))merged.add(value);
@@ -2719,6 +2755,7 @@ public class MayMiImeService extends InputMethodService {
                 List<String> indexed;
                 try{indexed=assetDictionaryDb.nextPaliWords(context,3);}
                 catch(Exception ignored){indexed=new ArrayList<>();}
+                if(myId!=latestQueryId.get()||serviceDestroyed)return;
                 final List<String> results=indexed;
                 handler.post(()->{
                     if(requestId!=dictionaryRequestSequence.get()||currentLanguageMode()!=LanguageMode.PALI||candidates==null
@@ -2736,13 +2773,15 @@ public class MayMiImeService extends InputMethodService {
         if(currentLanguageMode()!=LanguageMode.MYANGLISH||prefix==null||prefix.isEmpty()||assetDictionaryDb==null)return;
         final List<String> fallbackCopy=new ArrayList<>(fallback);
         try{
-            dictionaryExecutor.execute(()->{
+            suggestionExecutor.execute(()->{
+                final int myId=requestId;
+                if(myId!=latestQueryId.get()||serviceDestroyed)return;
                 List<String> indexed;
                 try{indexed=assetDictionaryDb.myanglishPrefix(prefix,5);}
                 catch(Exception ignored){indexed=new ArrayList<>();}
                 final List<String> results=indexed;
                 handler.post(()->{
-                    if(requestId!=dictionaryRequestSequence.get()||currentLanguageMode()!=LanguageMode.MYANGLISH||candidates==null
+                    if(requestId!=latestQueryId.get()||requestId!=dictionaryRequestSequence.get()||currentLanguageMode()!=LanguageMode.MYANGLISH||candidates==null
                             ||!prefix.equals(typedBuffer))return;
                     List<String> merged=new ArrayList<>();
                     for(String value:results)if(!merged.contains(value))merged.add(value);
@@ -2757,12 +2796,15 @@ public class MayMiImeService extends InputMethodService {
         final String phrase=raw==null?"":raw.trim().replaceAll("\\s+"," ");
         if(phrase.isEmpty())return;
         try{
-            dictionaryExecutor.execute(()->{
+            suggestionExecutor.execute(()->{
+                final int myId=requestId;
+                if(myId!=latestQueryId.get()||serviceDestroyed)return;
                 List<String> aliases=myanglishDictionary==null?new ArrayList<>():myanglishDictionary.prefixAliases(phrase);
                 String romanized=aliases.isEmpty()
                         ?(myanglishDictionary==null?phrase:myanglishDictionary.romanizedCompletion(phrase))
                         :aliases.get(0);
                 String myanmar=myanglishDictionary==null?null:myanglishDictionary.exact(romanized);
+                if(myId!=latestQueryId.get()||serviceDestroyed)return;
                 String englishMeaning=null;
                 OfflineDictionaryDb.Entry entry=dictionaryDb==null?null:dictionaryDb.findRoman(romanized,"my");
                 if(entry==null&&dictionaryDb!=null)entry=dictionaryDb.findRoman(phrase,"my");
@@ -2783,8 +2825,9 @@ public class MayMiImeService extends InputMethodService {
                 String left=aliases.size()>1?aliases.get(1):myanmar;
                 String right=aliases.size()>2?aliases.get(2):englishMeaning;
                 final String center=romanized,leftValue=left,rightValue=right;
+                if(myId!=latestQueryId.get()||serviceDestroyed)return;
                 handler.post(()->{
-                    if(requestId!=dictionaryRequestSequence.get()||!myanglishMode||candidates==null
+                    if(myId!=latestQueryId.get()||requestId!=dictionaryRequestSequence.get()||!myanglishMode||candidates==null
                             ||!phrase.equals(myanglishPhraseBuffer.trim().replaceAll("\\s+"," ")))return;
                     renderMyanglishSlots(leftValue,center,rightValue);
                 });
@@ -2808,6 +2851,9 @@ public class MayMiImeService extends InputMethodService {
 
     private void renderMyanglishSlots(String left,String center,String right){
         if(candidates==null)return;
+        String renderKey="myanglish|"+left+"|"+center+"|"+right;
+        if(renderKey.equals(lastRenderedSuggestionKey))return;
+        lastRenderedSuggestionKey=renderKey;
         candidates.removeAllViews();
         String[] labels={left,center,right};
         for(int i=0;i<3;i++){
@@ -2841,7 +2887,7 @@ public class MayMiImeService extends InputMethodService {
         String phrase=myanglishPhraseBuffer;
         try{
             ic.finishComposingText();
-            CharSequence before=ic.getTextBeforeCursor(Math.max(phrase.length()+8,phrase.length()),0);
+            CharSequence before=ic.getTextBeforeCursor(Math.min(24,phrase.length()+8),0);
             if(before==null||before.length()<phrase.length()
                     ||!before.toString().endsWith(phrase)){
                 typedBuffer="";myanglishPhraseBuffer="";refreshCandidates();return;
@@ -2855,7 +2901,6 @@ public class MayMiImeService extends InputMethodService {
 
     private void renderCandidateWords(List<String> words){
         if(candidates==null)return;
-        candidates.removeAllViews();
         List<String> display=words;
         if(myanglishMode&&!words.isEmpty()){
             display=new ArrayList<>();
@@ -2863,6 +2908,12 @@ public class MayMiImeService extends InputMethodService {
             display.add(words.get(0));
             if(words.size()>2)display.add(words.get(2));
         }
+        StringBuilder renderKeyBuilder=new StringBuilder(currentLanguageMode().name());
+        for(String value:display)renderKeyBuilder.append('|').append(value);
+        String renderKey=renderKeyBuilder.toString();
+        if(renderKey.equals(lastRenderedSuggestionKey))return;
+        lastRenderedSuggestionKey=renderKey;
+        candidates.removeAllViews();
         if(currentLanguageMode()==LanguageMode.MYANMAR&&myanmarSpellChecker!=null){
             String corrected=myanmarSpellChecker.correct(typedBuffer);
             if(corrected!=null&&display.contains(corrected)){
