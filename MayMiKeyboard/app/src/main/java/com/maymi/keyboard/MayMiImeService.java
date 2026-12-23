@@ -1618,9 +1618,13 @@ public class MayMiImeService extends InputMethodService {
         bottom.setOrientation(LinearLayout.HORIZONTAL);
         bottom.setPadding(dp(1),dp(1),dp(1),dp(1));
 
-        addPaliBottomView(bottom,key("?၁၂၃",true,12),1.3f);
-        bottom.getChildAt(0).setContentDescription("သင်္ကေတများ ဖွင့်ရန်");
-        bindActionKey(bottom.getChildAt(0),()->{paliMode=false;symbols=true;shift=false;rebuild();});
+        TextView symbolsKey=key("?၁၂၃",true,13);
+        symbolsKey.setGravity(Gravity.CENTER);
+        symbolsKey.setIncludeFontPadding(false);
+        symbolsKey.setTypeface(Typeface.create("sans-serif-medium",Typeface.BOLD));
+        symbolsKey.setContentDescription("သင်္ကေတများ ဖွင့်ရန်");
+        addPaliBottomView(bottom,symbolsKey,1.65f);
+        bindActionKey(symbolsKey,()->{paliMode=false;symbols=true;shift=false;rebuild();});
         addPaliBottomIcon(bottom,R.drawable.ic_keyboard_emoji,"Emoji",1.0f,this::showEmojiPicker);
         addPaliBottomIcon(bottom,R.drawable.ic_keyboard_globe,"ဘာသာစကားပြောင်းရန်",1.0f,this::cycleInputMode);
         TextView space=key("ပါဠိ",true,15);
