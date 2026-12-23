@@ -548,7 +548,7 @@ public class MayMiImeService extends InputMethodService {
         if(paliMode){buildPaliPanel();return;}
         if(emojiPicker){buildEmojiPanel();return;}
 
-        // Four evenly weighted feature tabs, with a compact settings shortcut pinned right.
+        // Two equally weighted feature tabs, with a compact settings shortcut pinned right.
         LinearLayout top=new LinearLayout(this); top.setGravity(Gravity.CENTER_VERTICAL);
         addPaliFunction(top);
         addHandwritingFunction(top);
