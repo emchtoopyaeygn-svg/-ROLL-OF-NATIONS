@@ -20,13 +20,25 @@ public class MyanmarComposingBufferTest {
                 composing.toString());
     }
 
-    @Test public void doesNotReorderEWhenAConsonantIsAlreadyInTheCurrentSyllable() {
+    @Test public void eAfterAnAlreadyTypedConsonantMovesAfterTheNextConsonant() {
         StringBuilder composing = new StringBuilder();
         boolean pending = MyanmarComposingBuffer.append(composing, "မ", false);
         pending = MyanmarComposingBuffer.append(composing, "\u1031", pending);
+        assertTrue(pending);
+        pending = MyanmarComposingBuffer.append(composing, "တ", pending);
         assertFalse(pending);
-        MyanmarComposingBuffer.append(composing, "တ", pending);
-        assertEquals("မေတ", composing.toString());
+        assertEquals("မတေ", composing.toString());
+    }
+
+    @Test public void eMovesAfterTheThirdConsonantInTwoConsonantSequences() {
+        assertEquals("မနမေ", compose("မန\\u1031မ"));
+        assertEquals("သမရေ", compose("သမ\\u1031ရ"));
+    }
+
+    private String compose(String input) {
+        StringBuilder composing = new StringBuilder();
+        MyanmarComposingBuffer.append(composing, input, false);
+        return composing.toString();
     }
 
     @Test public void consecutiveThawethoSyllablesStayInLogicalOrder() {
