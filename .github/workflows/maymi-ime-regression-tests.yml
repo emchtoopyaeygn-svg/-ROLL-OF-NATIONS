@@ -31,10 +31,11 @@ jobs:
         uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: '8.9'
+          cache-disabled: false
 
       - name: Generate Gradle wrapper
         working-directory: MayMiKeyboard
-        run: gradle --no-daemon wrapper --gradle-version 8.9 --distribution-type bin
+        run: gradle --no-daemon --max-workers=2 wrapper --gradle-version 8.9 --distribution-type bin
 
       - name: Make Gradle wrapper executable
         working-directory: MayMiKeyboard
@@ -42,7 +43,7 @@ jobs:
 
       - name: Run unit and Robolectric tests
         working-directory: MayMiKeyboard
-        run: ./gradlew --no-daemon testDebugUnitTest
+        run: ./gradlew --no-daemon --max-workers=2 testDebugUnitTest
 
       - name: Upload test reports
         if: always()
