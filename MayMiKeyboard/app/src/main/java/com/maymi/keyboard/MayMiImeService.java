@@ -18,6 +18,8 @@ import android.widget.HorizontalScrollView;
 import android.graphics.Color;
 import android.graphics.Typeface;
 import android.graphics.drawable.GradientDrawable;
+import android.graphics.drawable.LayerDrawable;
+import android.graphics.drawable.StateListDrawable;
 import android.graphics.drawable.ColorDrawable;
 import android.os.Handler;
 import android.net.ConnectivityManager;
@@ -700,7 +702,7 @@ public class MayMiImeService extends InputMethodService {
             item.setIncludeFontPadding(false);
             item.setGravity(Gravity.CENTER);
             item.setTextColor(ink);
-            item.setBackground(liquidGlassTheme?createKeyBackground(false):borderlessSelectableBackground());
+            item.setBackground(createKeyBackground(false));
             item.setPadding(0,dp(2),0,dp(2));
             RecyclerView.LayoutParams params=new RecyclerView.LayoutParams(
                     ViewGroup.LayoutParams.MATCH_PARENT,dp(42));
@@ -795,7 +797,7 @@ public class MayMiImeService extends InputMethodService {
     private void addEnglishShiftKey(LinearLayout row){
         ImageView v=new ImageView(this);v.setImageResource(R.drawable.ic_keyboard_shift);
         v.setColorFilter(englishCapsLock?accent:ink);v.setScaleType(ImageView.ScaleType.CENTER_INSIDE);
-        v.setBackground(round(functionBg,dp(7)));v.setContentDescription("Shift / Caps Lock");
+        v.setBackground(createKeyBackground(true));v.setContentDescription("Shift / Caps Lock");
         LinearLayout.LayoutParams p=new LinearLayout.LayoutParams(0,keyDp(45),1.5f);
         p.setMargins(dp(1),keyDp(2),dp(1),keyDp(2));row.addView(v,p);
         v.setOnClickListener(w->{
@@ -950,7 +952,7 @@ public class MayMiImeService extends InputMethodService {
     }
     private void addBottomIcon(LinearLayout row,int icon,String description,float weight,Runnable action){
         ImageView v=new ImageView(this);v.setImageResource(icon);v.setColorFilter(ink);
-        v.setScaleType(ImageView.ScaleType.CENTER_INSIDE);v.setBackground(round(functionBg,dp(8)));
+        v.setScaleType(ImageView.ScaleType.CENTER_INSIDE);v.setBackground(createKeyBackground(true));
         LinearLayout.LayoutParams p=new LinearLayout.LayoutParams(0,keyDp(39),weight);
         p.setMargins(dp(2),keyDp(1),dp(2),keyDp(1));row.addView(v,p);v.setContentDescription(description);
         v.setOnClickListener(w->action.run());
@@ -972,7 +974,7 @@ public class MayMiImeService extends InputMethodService {
         LinearLayout tab=new LinearLayout(this);
         tab.setGravity(Gravity.CENTER);
         tab.setOrientation(LinearLayout.HORIZONTAL);
-        tab.setBackground(toolbarKeyBackground());
+        tab.setBackground(createKeyBackground(true));
         TextView mark=new TextView(this);
         mark.setText("က္က");
         mark.setTextColor(ink);
@@ -1029,7 +1031,7 @@ public class MayMiImeService extends InputMethodService {
         settings.setPadding(dp(8),dp(8),dp(8),dp(8));
         settings.setScaleType(ImageView.ScaleType.CENTER_INSIDE);
         GradientDrawable surface=toolbarKeyBackground();
-        settings.setBackground(surface);
+        settings.setBackground(createKeyBackground(true));
         settings.setContentDescription("ကီးဘုတ် ဆက်တင်များ ဖွင့်ရန်");
         LinearLayout.LayoutParams params=new LinearLayout.LayoutParams(dp(38),dp(38),0f);
         params.setMargins(dp(2),0,dp(2),0);
@@ -1050,7 +1052,7 @@ public class MayMiImeService extends InputMethodService {
         icon.setColorFilter(ink);
         icon.setScaleType(ImageView.ScaleType.CENTER_INSIDE);
         icon.setPadding(dp(5),dp(3),dp(5),dp(3));
-        icon.setBackground(round(functionBg,dp(9)));
+        icon.setBackground(createKeyBackground(true));
         icon.setContentDescription(description);
         LinearLayout.LayoutParams p=new LinearLayout.LayoutParams(0,dp(36),weight);
         p.setMargins(dp(2),0,dp(2),0);
@@ -1081,7 +1083,7 @@ public class MayMiImeService extends InputMethodService {
     private void addFunction(LinearLayout row,String label,Runnable action,float weight){
         TextView v=key(label,true,13);
         v.setGravity(Gravity.CENTER);
-        v.setBackground(toolbarKeyBackground());
+        v.setBackground(createKeyBackground(true));
         styleToolbarLabel(v);
         row.addView(v,mainToolbarTabParams());
         v.setOnClickListener(w->action.run());
@@ -1229,29 +1231,67 @@ public class MayMiImeService extends InputMethodService {
         // Action/toolbar keys use their dedicated click or touch handler.
         return v;
     }
-    private android.graphics.drawable.Drawable createKeyBackground(boolean function){
-        if(liquidGlassTheme){
-            GradientDrawable face=new GradientDrawable();
-            face.setColor(function?0x2660A5FA:0x33FFFFFF);
-            face.setCornerRadius(dp(9));
-            face.setStroke(dp(1),function?0x4D93C5FD:0x59FFFFFF);
-            GradientDrawable depth=new GradientDrawable();
-            depth.setColor(0x66000000);
-            depth.setCornerRadius(dp(9));
-            android.graphics.drawable.LayerDrawable layers=
-                    new android.graphics.drawable.LayerDrawable(
-                            new android.graphics.drawable.Drawable[]{depth,face});
-            layers.setLayerInset(0,0,dp(1),0,0);
-            layers.setLayerInset(1,0,0,0,dp(2));
-            return layers;
+    /**
+     * Builds a low-cost, three-layer mechanical keycap. The drawable is created
+     * once per view/background assignment; no per-frame drawing or animation is used.
+     */
+    private android.graphics.drawable.Drawable create3DKeyBackground(
+            int baseColor,int lipColor,int topHighlightColor,boolean pressed){
+        int radius=dp(9);
+        GradientDrawable lip=new GradientDrawable();
+        lip.setColor(lipColor);
+        lip.setCornerRadius(radius);
+
+        int faceTop=baseColor;
+        int faceBottom=darkenColor(baseColor,0.13f);
+        GradientDrawable face=new GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM,
+                new int[]{faceTop,faceBottom});
+        face.setCornerRadius(radius);
+        face.setStroke(dp(1),topHighlightColor);
+
+        GradientDrawable topBevel=new GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM,
+                new int[]{topHighlightColor,0x00FFFFFF});
+        topBevel.setCornerRadius(radius);
+
+        LayerDrawable layers=new LayerDrawable(new android.graphics.drawable.Drawable[]{lip,face,topBevel});
+        if(pressed){
+            layers.setLayerInset(0,0,dp(2.5f),0,dp(1));
+            layers.setLayerInset(1,0,dp(2.5f),0,dp(1));
+            layers.setLayerInset(2,dp(1),dp(2.5f),dp(1),dp(1));
+        }else{
+            layers.setLayerInset(0,0,0,0,0);
+            layers.setLayerInset(1,0,0,0,dp(3.5f));
+            layers.setLayerInset(2,dp(1),0,dp(1),dp(3.5f));
         }
-        GradientDrawable face=round(function?functionBg:keyBg,dp(function?8:5));
-        android.graphics.drawable.Drawable shadow=getDrawable(R.drawable.bg_key_shadow);
-        android.graphics.drawable.LayerDrawable layers=new android.graphics.drawable.LayerDrawable(
-                new android.graphics.drawable.Drawable[]{shadow,face});
-        layers.setLayerInset(0,0,0,0,0);
-        layers.setLayerInset(1,0,0,0,dp(2));
         return layers;
+    }
+    private int darkenColor(int color,float amount){
+        int a=Color.alpha(color);
+        int r=Math.max(0,Math.round(Color.red(color)*(1f-amount)));
+        int g=Math.max(0,Math.round(Color.green(color)*(1f-amount)));
+        int b=Math.max(0,Math.round(Color.blue(color)*(1f-amount)));
+        return Color.argb(a,r,g,b);
+    }
+    private android.graphics.drawable.Drawable createKeyBackground(boolean function){
+        int base,lip,highlight;
+        if(liquidGlassTheme){
+            base=function?0x3D60A5FA:0x3DFFFFFF;
+            lip=0x660B101D;
+            highlight=0x8CFFFFFF;
+        }else if(ink==Color.WHITE){
+            base=function?functionBg:0xFF34353A;
+            lip=0xFF111216;
+            highlight=0x33FFFFFF;
+        }else{
+            base=function?functionBg:Color.WHITE;
+            lip=0xFF9EA3B0;
+            highlight=Color.WHITE;
+        }
+        StateListDrawable states=new StateListDrawable();
+        states.addState(new int[]{android.R.attr.state_pressed},
+                create3DKeyBackground(base,lip,highlight,true));
+        states.addState(new int[]{},create3DKeyBackground(base,lip,highlight,false));
+        return states;
     }
     private GradientDrawable liquidPanelBackground(){
         GradientDrawable glass=new GradientDrawable();
