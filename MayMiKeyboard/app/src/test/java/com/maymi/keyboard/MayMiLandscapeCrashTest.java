@@ -99,9 +99,8 @@ public class MayMiLandscapeCrashTest {
 
     private static void assertNoRecoveryPlaceholder(View view) {
         if (view instanceof TextView) {
-            assertNotEquals("IME must not enter the recovery placeholder state",
-                    "ကီးဘုတ် ပြန်လည်စတင်နေသည်…",
-                    ((TextView) view).getText().toString());
+            assertFalse("IME must not enter the recovery placeholder state",
+                    ((TextView) view).getText().toString().contains("ကီးဘုတ် ပြန်လည်စတင်နေသည်"));
         }
         if (view instanceof ViewGroup) {
             ViewGroup group = (ViewGroup) view;
