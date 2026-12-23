@@ -509,30 +509,30 @@ public class MayMiImeService extends InputMethodService {
         refreshCandidates();
 
         if(symbols){
-            addSymbolNumberRow();
-            addKeyRow(SYM[1],1,SYM.length);
-            addSymbolsActionRow(SYM[2]);
+            addSymbolNumberRow();addMainRowGap();
+            addKeyRow(SYM[1],1,SYM.length);addMainRowGap();
+            addSymbolsActionRow(SYM[2]);addMainRowGap();
         }else if(english){
-            addKeyRow(EN[0],0,EN.length);
-            addKeyRow(EN[1],1,EN.length);
-            addEnglishActionRow(EN[2]);
+            addKeyRow(EN[0],0,EN.length);addMainRowGap();
+            addKeyRow(EN[1],1,EN.length);addMainRowGap();
+            addEnglishActionRow(EN[2]);addMainRowGap();
         }else if(shift){
-            addMyanmarShiftNumberRow();
-            addMyanmarFullRow(MM_SHIFT[1]);
-            addCenteredMyanmarRow(MM_SHIFT[2],2);
+            addMyanmarShiftNumberRow();addMainRowGap();
+            addMyanmarFullRow(MM_SHIFT[1]);addMainRowGap();
+            addCenteredMyanmarRow(MM_SHIFT[2],2);addMainRowGap();
             addMyanmarShiftActionRow();
         }else{
-            addMyanmarNumberRow();
-            addMyanmarFullRow(MM[1]);
-            addCenteredMyanmarRow(MM[2],2);
+            addMyanmarNumberRow();addMainRowGap();
+            addMyanmarFullRow(MM[1]);addMainRowGap();
+            addCenteredMyanmarRow(MM[2],2);addMainRowGap();
             addMyanmarActionRow();
         }
 
-        // Keep a four-row body in every language/symbol mode so switching modes
-        // never changes the keyboard's overall height.
+        // English and symbol layouts use three active rows plus one reserved
+        // row, preserving the same 4-row body height as Myanmar.
         if(english||symbols){
             View rowSpacer=new View(this);
-            panel.addView(rowSpacer,new LinearLayout.LayoutParams(-1,dp(56)));
+            panel.addView(rowSpacer,new LinearLayout.LayoutParams(-1,dp(52)));
         }
 
         // Bottom navigation: Myanmar modes expose both Burmese punctuation marks.
@@ -554,6 +554,11 @@ public class MayMiImeService extends InputMethodService {
         addBottomIcon(bottom,R.drawable.ic_keyboard_enter,"Enter",1.5f,this::enterAction);
         panel.addView(bottom,new LinearLayout.LayoutParams(-1,dp(48)));
     }
+    private void addMainRowGap(){
+        View gap=new View(this);
+        panel.addView(gap,new LinearLayout.LayoutParams(-1,dp(4)));
+    }
+
     private void showEmojiPicker(){
         
         emojiPicker=true;
@@ -762,32 +767,32 @@ public class MayMiImeService extends InputMethodService {
         for(String value:MM[0]){
             TextView v=key(value,false,19);
             LinearLayout.LayoutParams p=new LinearLayout.LayoutParams(0,dp(52),1f);
-            p.setMargins(dp(1.5f),dp(2),dp(1.5f),dp(2));row.addView(v,p);
+            p.setMargins(dp(1.5f),0,dp(1.5f),0);row.addView(v,p);
             bindCharacterKey(v,()->typeText(value),value);
         }
-        panel.addView(row,new LinearLayout.LayoutParams(-1,dp(56)));
+        panel.addView(row,new LinearLayout.LayoutParams(-1,dp(52)));
     }
     private void addMyanmarShiftNumberRow(){
         LinearLayout row=new LinearLayout(this);row.setGravity(Gravity.CENTER);
         for(String value:MM_SHIFT[0]){
             TextView v=key(value,false,18);
             LinearLayout.LayoutParams p=new LinearLayout.LayoutParams(0,dp(52),1f);
-            p.setMargins(dp(1.5f),dp(2),dp(1.5f),dp(2));row.addView(v,p);
+            p.setMargins(dp(1.5f),0,dp(1.5f),0);row.addView(v,p);
             bindCharacterKey(v,()->typeText(value),value);
             v.setOnLongClickListener(w->{showAlternates(v,value);return true;});
         }
-        panel.addView(row,new LinearLayout.LayoutParams(-1,dp(56)));
+        panel.addView(row,new LinearLayout.LayoutParams(-1,dp(52)));
     }
     private void addMyanmarFullRow(String[] values){
         LinearLayout row=new LinearLayout(this);row.setGravity(Gravity.CENTER);
         for(String value:values){
             TextView v=key(value,false,19);
             LinearLayout.LayoutParams p=new LinearLayout.LayoutParams(0,dp(52),1f);
-            p.setMargins(dp(1.5f),dp(2),dp(1.5f),dp(2));row.addView(v,p);
+            p.setMargins(dp(1.5f),0,dp(1.5f),0);row.addView(v,p);
             bindCharacterKey(v,()->typeText(value),value);
             v.setOnLongClickListener(w->{showAlternates(v,value);return true;});
         }
-        panel.addView(row,new LinearLayout.LayoutParams(-1,dp(56)));
+        panel.addView(row,new LinearLayout.LayoutParams(-1,dp(52)));
     }
     private void addCenteredMyanmarRow(String[] values,int rowIndex){
         LinearLayout row=new LinearLayout(this);row.setGravity(Gravity.CENTER);
@@ -800,11 +805,11 @@ public class MayMiImeService extends InputMethodService {
             TextView v=key(value,false,value.length()>2?16:19);
             float weight=shiftedThirdRow&&i<shiftedWeights.length?shiftedWeights[i]:1.0f;
             LinearLayout.LayoutParams p=new LinearLayout.LayoutParams(0,dp(52),weight);
-            p.setMargins(dp(1.5f),dp(2),dp(1.5f),dp(2));row.addView(v,p);
+            p.setMargins(dp(1.5f),0,dp(1.5f),0);row.addView(v,p);
             bindCharacterKey(v,()->typeText(value),value);
             v.setOnLongClickListener(w->{showAlternates(v,value);return true;});
         }
-        panel.addView(row,new LinearLayout.LayoutParams(-1,dp(56)));
+        panel.addView(row,new LinearLayout.LayoutParams(-1,dp(52)));
     }
     private void addEnglishActionRow(String[] values){
         LinearLayout row=new LinearLayout(this);row.setGravity(Gravity.CENTER);
@@ -814,7 +819,7 @@ public class MayMiImeService extends InputMethodService {
             String display=upper?value.toUpperCase(java.util.Locale.ROOT):value.toLowerCase(java.util.Locale.ROOT);
             TextView v=key(display,false,17);
             LinearLayout.LayoutParams p=new LinearLayout.LayoutParams(0,dp(52),1f);
-            p.setMargins(dp(1.5f),dp(2),dp(1.5f),dp(2));row.addView(v,p);
+            p.setMargins(dp(1.5f),0,dp(1.5f),0);row.addView(v,p);
             bindCharacterKey(v,()->{
                 String out=(shift||englishCapsLock)?value.toUpperCase(java.util.Locale.ROOT):value.toLowerCase(java.util.Locale.ROOT);
                 typeText(out);
@@ -823,14 +828,14 @@ public class MayMiImeService extends InputMethodService {
             v.setOnLongClickListener(w->{showAlternates(v,value);return true;});
         }
         addActionIconKey(row,R.drawable.ic_keyboard_backspace,"Backspace",1.5f,this::backspace);
-        panel.addView(row,new LinearLayout.LayoutParams(-1,dp(56)));
+        panel.addView(row,new LinearLayout.LayoutParams(-1,dp(52)));
     }
     private void addEnglishShiftKey(LinearLayout row){
         ImageView v=new ImageView(this);v.setImageResource(R.drawable.ic_keyboard_shift);
         v.setColorFilter(englishCapsLock?accent:ink);v.setScaleType(ImageView.ScaleType.CENTER_INSIDE);
         v.setBackground(createKeyBackground(true));v.setContentDescription("Shift / Caps Lock");
         LinearLayout.LayoutParams p=new LinearLayout.LayoutParams(0,dp(52),1.5f);
-        p.setMargins(dp(1.5f),dp(2),dp(1.5f),dp(2));row.addView(v,p);
+        p.setMargins(dp(1.5f),0,dp(1.5f),0);row.addView(v,p);
         bindActionKey(v,()->{
             long now=android.os.SystemClock.uptimeMillis();
             if(englishCapsLock){englishCapsLock=false;shift=false;}
@@ -851,13 +856,13 @@ public class MayMiImeService extends InputMethodService {
             final String alternate=arabic[i];
             TextView v=key(value,false,17);
             LinearLayout.LayoutParams p=new LinearLayout.LayoutParams(0,dp(52),1f);
-            p.setMargins(dp(1.5f),dp(2),dp(1.5f),dp(2));row.addView(v,p);
+            p.setMargins(dp(1.5f),0,dp(1.5f),0);row.addView(v,p);
             bindCharacterKey(v,()->typeText(value),value);
             if(!english){
                 v.setOnLongClickListener(w->{typeText(alternate);return true;});
             }
         }
-        panel.addView(row,new LinearLayout.LayoutParams(-1,dp(56)));
+        panel.addView(row,new LinearLayout.LayoutParams(-1,dp(52)));
     }
     private void addSymbolsActionRow(String[] values){
         LinearLayout row=new LinearLayout(this);row.setGravity(Gravity.CENTER);
@@ -865,12 +870,12 @@ public class MayMiImeService extends InputMethodService {
         for(String value:values){
             TextView v=key(value,false,17);
             LinearLayout.LayoutParams p=new LinearLayout.LayoutParams(0,dp(52),1f);
-            p.setMargins(dp(1.5f),dp(2),dp(1.5f),dp(2));row.addView(v,p);
+            p.setMargins(dp(1.5f),0,dp(1.5f),0);row.addView(v,p);
             bindCharacterKey(v,()->typeText(value),value);
             v.setOnLongClickListener(w->{showAlternates(v,value);return true;});
         }
         addActionIconKey(row,R.drawable.ic_keyboard_backspace,"Backspace",1.5f,this::backspace);
-        panel.addView(row,new LinearLayout.LayoutParams(-1,dp(56)));
+        panel.addView(row,new LinearLayout.LayoutParams(-1,dp(52)));
     }
     private void addMyanmarActionRow(){
         LinearLayout row=new LinearLayout(this);row.setGravity(Gravity.CENTER);
@@ -878,12 +883,12 @@ public class MayMiImeService extends InputMethodService {
         for(String value:MM[3]){
             TextView v=key(value,false,19);
             LinearLayout.LayoutParams p=new LinearLayout.LayoutParams(0,dp(52),1f);
-            p.setMargins(dp(1.5f),dp(2),dp(1.5f),dp(2));row.addView(v,p);
+            p.setMargins(dp(1.5f),0,dp(1.5f),0);row.addView(v,p);
             bindCharacterKey(v,()->typeText(value),value);
             v.setOnLongClickListener(w->{showAlternates(v,value);return true;});
         }
         addActionIconKey(row,R.drawable.ic_keyboard_backspace,"Backspace",1.4f,this::backspace);
-        panel.addView(row,new LinearLayout.LayoutParams(-1,dp(56)));
+        panel.addView(row,new LinearLayout.LayoutParams(-1,dp(52)));
     }
     private void addMyanmarShiftActionRow(){
         LinearLayout row=new LinearLayout(this);row.setGravity(Gravity.CENTER);
@@ -891,18 +896,18 @@ public class MayMiImeService extends InputMethodService {
         for(String value:MM_SHIFT[3]){
             TextView v=key(value,false,19);
             LinearLayout.LayoutParams p=new LinearLayout.LayoutParams(0,dp(52),1f);
-            p.setMargins(dp(1.5f),dp(2),dp(1.5f),dp(2));row.addView(v,p);
+            p.setMargins(dp(1.5f),0,dp(1.5f),0);row.addView(v,p);
             bindCharacterKey(v,()->typeText(value),value);
             v.setOnLongClickListener(w->{showAlternates(v,value);return true;});
         }
         addActionIconKey(row,R.drawable.ic_keyboard_backspace,"Backspace",1.4f,this::backspace);
-        panel.addView(row,new LinearLayout.LayoutParams(-1,dp(56)));
+        panel.addView(row,new LinearLayout.LayoutParams(-1,dp(52)));
     }
     private void addActionIconKey(LinearLayout row,int icon,String description,float weight,Runnable action){
         ImageView v=new ImageView(this);v.setImageResource(icon);v.setColorFilter(ink);
         v.setScaleType(ImageView.ScaleType.CENTER_INSIDE);v.setBackground(createKeyBackground(true));
         LinearLayout.LayoutParams p=new LinearLayout.LayoutParams(0,dp(52),weight);
-        p.setMargins(dp(1.5f),dp(2),dp(1.5f),dp(2));row.addView(v,p);v.setContentDescription(description);
+        p.setMargins(dp(1.5f),0,dp(1.5f),0);row.addView(v,p);v.setContentDescription(description);
         if("Backspace".equals(description)){
             v.setOnTouchListener((view,event)->{
                 try{
@@ -1207,7 +1212,7 @@ public class MayMiImeService extends InputMethodService {
             String display=upper?value.toUpperCase(java.util.Locale.ROOT):value.toLowerCase(java.util.Locale.ROOT);
             TextView v=key(display,false,latin?17:19);
             LinearLayout.LayoutParams p=new LinearLayout.LayoutParams(0,dp(52),1);
-            p.setMargins(dp(1.5f),dp(2),dp(1.5f),dp(2)); row.addView(v,p);
+            p.setMargins(dp(1.5f),0,dp(1.5f),0); row.addView(v,p);
             bindCharacterKey(v,()->{
                 String out=value;
                 if(latin&&(shift||englishCapsLock)&&out.length()==1)out=out.toUpperCase(java.util.Locale.ROOT);
@@ -1216,7 +1221,7 @@ public class MayMiImeService extends InputMethodService {
             },display);
             v.setOnLongClickListener(w->{showAlternates(v,value);return true;});
         }
-        panel.addView(row,new LinearLayout.LayoutParams(-1,dp(56)));
+        panel.addView(row,new LinearLayout.LayoutParams(-1,dp(52)));
     }
     private void addBottom(LinearLayout row,String label,float weight,Runnable action){
         TextView v=key(label,true,label.length()>4?12:15);
