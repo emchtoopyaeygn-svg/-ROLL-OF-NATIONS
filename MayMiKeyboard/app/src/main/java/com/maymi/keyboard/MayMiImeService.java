@@ -1818,7 +1818,7 @@ public class MayMiImeService extends InputMethodService {
         LinearLayout.LayoutParams progressParams=new LinearLayout.LayoutParams(dp(17),dp(17));
         progressParams.setMargins(0,0,dp(6),0);
         statusRow.addView(handwritingProgress,progressParams);
-        handwritingStatus=new TextView(this);
+        handwritingStatus=new TextView(this);applyKeyboardFont(handwritingStatus);
         handwritingStatus.setTextColor(muted);handwritingStatus.setTextSize(12);
         handwritingStatus.setGravity(Gravity.CENTER);handwritingStatus.setSingleLine(true);
         handwritingStatus.setEllipsize(android.text.TextUtils.TruncateAt.END);
@@ -2964,7 +2964,7 @@ public class MayMiImeService extends InputMethodService {
         lastRenderedSuggestionKey=cacheKey;
         candidates.removeAllViews();
         for(String value:chips){
-            TextView chip=new TextView(this);
+            TextView chip=new TextView(this);applyKeyboardFont(chip);
             chip.setText(value);
             chip.setTextSize(12);
             chip.setTextColor(liquidGlassTheme?Color.WHITE:ink);
