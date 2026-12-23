@@ -27,7 +27,7 @@ final class PaliCandidateRanker {
         String[] words = candidate.trim().split("[\\s၊။,;:!?]+");
         int score = 0;
         for (String rawWord : words) {
-            String word = OfflineDictionaryDb.normalizeMyanmarLookupKey(rawWord);
+            String word = MyanmarLookupNormalizer.normalize(rawWord);
             if (word.isEmpty()) continue;
             boolean known = STARTER_TERMS.contains(word);
             if (!known && loaded && sortedLexicon != null && !sortedLexicon.isEmpty()) {
