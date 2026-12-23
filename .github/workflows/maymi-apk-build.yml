@@ -1,14 +1,15 @@
 name: MayMi Keyboard APK Build
 
-# Build on source updates on the active MayMi branch; also allow manual builds.
 on:
-  workflow_dispatch:
   push:
-    branches:
-      - feature/maymi-screen-translator
     paths:
       - 'MayMiKeyboard/**'
       - '.github/workflows/maymi-apk-build.yml'
+  pull_request:
+    paths:
+      - 'MayMiKeyboard/**'
+      - '.github/workflows/maymi-apk-build.yml'
+  workflow_dispatch:
 
 permissions:
   contents: read
@@ -25,21 +26,25 @@ jobs:
       - name: Set up Java 17
         uses: actions/setup-java@v4
         with:
-          distribution: temurin
-          java-version: "17"
+          distribution: 'temurin'
+          java-version: '17'
 
       - name: Set up Gradle 8.9
         uses: gradle/actions/setup-gradle@v4
         with:
-          gradle-version: "8.9"
+          gradle-version: '8.9'
 
-      - name: Run unit tests
+      - name: Generate Gradle wrapper
         working-directory: MayMiKeyboard
-        run: gradle --no-daemon :app:testDebugUnitTest
+        run: gradle --no-daemon wrapper --gradle-version 8.9 --distribution-type bin
 
-      - name: Assemble debug APK only after tests pass
+      - name: Make Gradle wrapper executable
         working-directory: MayMiKeyboard
-        run: gradle --no-daemon :app:assembleDebug
+        run: chmod +x ./gradlew
+
+      - name: Run unit tests and assemble debug APK
+        working-directory: MayMiKeyboard
+        run: ./gradlew --no-daemon testDebugUnitTest assembleDebug
 
       - name: Upload APK
         uses: actions/upload-artifact@v4
