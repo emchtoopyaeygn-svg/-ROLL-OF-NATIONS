@@ -233,14 +233,6 @@ public class MayMiImeService extends InputMethodService {
         keyboardPrefs.registerOnSharedPreferenceChangeListener(preferenceListener);
     }
 
-    @Override public void onDestroy(){
-        if(keyboardPrefs!=null&&preferenceListener!=null){
-            keyboardPrefs.unregisterOnSharedPreferenceChangeListener(preferenceListener);
-            preferenceListener=null;
-        }
-        super.onDestroy();
-    }
-
     @Override public void onConfigurationChanged(android.content.res.Configuration newConfig){
         super.onConfigurationChanged(newConfig);
         applyKeyboardPreferences();
