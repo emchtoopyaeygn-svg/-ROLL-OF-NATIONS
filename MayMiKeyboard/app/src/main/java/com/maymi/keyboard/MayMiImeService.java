@@ -74,17 +74,16 @@ public class MayMiImeService extends InputMethodService {
         if(service==null||text==null)return false;
         InputConnection connection=service.getCurrentInputConnection();
         if(connection==null)return false;
-        if(!service.english&&!service.myanglishMode){
+        if(!service.english){
             text=MyanmarSpellChecker.normalizeAndValidate(text);
             if(text.isEmpty())return false;
         }
         safeCommitText(connection,text,1);
         return true;
     }
-    private boolean english=false, symbols=false, shift=false, paliMode=false, myanglishMode=false;
+    private boolean english=false, symbols=false, shift=false, paliMode=false;
     private boolean englishCapsLock=false;
     private long lastEnglishShiftTap=0;
-    private volatile MyanglishDictionary myanglishDictionary;
     private volatile MyanmarSpellChecker myanmarSpellChecker;
     private boolean autoCorrectEnabled=true;
     private String lastAutoCorrectOriginal="",lastAutoCorrectCorrected="",lastAutoCorrectTerminator="";
@@ -99,7 +98,6 @@ public class MayMiImeService extends InputMethodService {
     private EmojiGridAdapter emojiGridAdapter;
     private FrameLayout keyboardRoot;
     private String typedBuffer="";
-    private String myanglishPhraseBuffer="";
     private final MyanmarPreposedInputState preposedInputState=new MyanmarPreposedInputState();
     private final StringBuilder activeSyllableBuilder=new StringBuilder(48);
     private boolean hasPendingThawetho=false;
@@ -253,10 +251,6 @@ public class MayMiImeService extends InputMethodService {
                     });
                 }catch(Throwable t){android.util.Log.e("MayMiImeService","Asset dictionary initialization failed",t);}
                 try{
-                    myanglishDictionary=new MyanglishDictionary(this,()->handler.post(()->{
-                        if(!serviceDestroyed)refreshCandidates();
-                    }));
-                }catch(Throwable t){android.util.Log.e("MayMiImeService","Myanglish dictionary initialization failed",t);}
                 try{
                     myanmarSpellChecker=new MyanmarSpellChecker(this,()->handler.post(()->{
                         if(serviceDestroyed||myanmarSpellChecker==null)return;
@@ -320,7 +314,6 @@ public class MayMiImeService extends InputMethodService {
 
     private LanguageMode currentLanguageMode(){
         if(paliMode)return LanguageMode.PALI;
-        if(myanglishMode)return LanguageMode.MYANGLISH;
         return english?LanguageMode.ENGLISH:LanguageMode.MYANMAR;
     }
     private String currentLanguageModeKey(){return currentLanguageMode().name().toLowerCase(java.util.Locale.ROOT);}
@@ -328,7 +321,7 @@ public class MayMiImeService extends InputMethodService {
         InputConnection ic=getCurrentInputConnection();
         clearPendingPreposed(ic);
         if(ic!=null)ic.finishComposingText();
-        typedBuffer="";activeWordBuffer.setLength(0);activeSyllableBuilder.setLength(0);hasPendingThawetho=false;characterKeyUpGate.reset();lastRenderedSuggestionKey="";myanglishPhraseBuffer="";
+        typedBuffer="";activeWordBuffer.setLength(0);activeSyllableBuilder.setLength(0);hasPendingThawetho=false;characterKeyUpGate.reset();lastRenderedSuggestionKey="";
         latestQueryId.incrementAndGet();
         dictionaryRequestSequence.incrementAndGet();
         lastAutoCorrectOriginal="";lastAutoCorrectCorrected="";lastAutoCorrectTerminator="";
@@ -338,11 +331,9 @@ public class MayMiImeService extends InputMethodService {
         String previousMode=currentLanguageModeKey();
         String mode=keyboardPrefs.getString("input_language_mode","");
         if("myanmar".equals(mode)){
-            english=false;myanglishMode=false;paliMode=false;
-        }else if("myanglish".equals(mode)){
-            english=true;myanglishMode=true;paliMode=false;
+            english=false; paliMode=false;
         }else if("english".equals(mode)){
-            english=true;myanglishMode=false;paliMode=false;
+            english=true;paliMode=false;
         }else if("pali".equals(mode)){
             paliMode=true;handwriting=false;
         }
@@ -400,7 +391,7 @@ public class MayMiImeService extends InputMethodService {
         lastTextKeyProcessAt=0;
         privateInputField=isPasswordInput(info);
         browserOrAutocompleteField=isBrowserOrAutocompleteField(info);
-        shift=english&&!myanglishMode&&!privateInputField&&isEnglishSentenceStart();
+        shift=english&&!privateInputField&&isEnglishSentenceStart();
         englishCapsLock=false;lastEnglishShiftTap=0;
         lastSpaceTapTime=0;
         rebuild();
@@ -444,7 +435,7 @@ public class MayMiImeService extends InputMethodService {
                 variation==android.text.InputType.TYPE_NUMBER_VARIATION_PASSWORD);
     }
     private boolean isEnglishSentenceStart(){
-        if(!english||myanglishMode||privateInputField)return false;
+        if(!english||privateInputField)return false;
         InputConnection ic=getCurrentInputConnection();
         if(ic==null)return true;
         CharSequence before=ic.getTextBeforeCursor(4,0);
@@ -453,7 +444,7 @@ public class MayMiImeService extends InputMethodService {
         return text.endsWith(". ")||text.endsWith("! ")||text.endsWith("? ");
     }
     private void updateEnglishAutoCaps(){
-        if(!english||myanglishMode||privateInputField)return;
+        if(!english||privateInputField)return;
         boolean shouldShift=isEnglishSentenceStart();
         if(shouldShift!=shift&&!englishCapsLock){shift=shouldShift;rebuild();}
     }
@@ -520,12 +511,12 @@ public class MayMiImeService extends InputMethodService {
         // Bottom navigation: Myanmar modes expose both Burmese punctuation marks.
         LinearLayout bottom=new LinearLayout(this); bottom.setGravity(Gravity.CENTER);
         String symbolLabel=symbols?(english?"ABC":"ကခဂ"):(english?"123":"?၁၂၃");
-        String spaceLabel=myanglishMode?"Myanglish":(english?"English":"မြန်မာ");
+        String spaceLabel=english?"English":"မြန်မာ";
         addBottom(bottom,symbolLabel,1.3f,()->{symbols=!symbols;shift=false;rebuild();});
         addBottomIcon(bottom,R.drawable.ic_keyboard_emoji,"Emoji",1.0f,this::showEmojiPicker);
         addBottomIcon(bottom,R.drawable.ic_keyboard_globe,"ဘာသာစကားပြောင်းရန်",1.0f,this::cycleInputMode);
         addSpacebarKey(bottom,spaceLabel,3.2f,()->{
-            if(myanglishMode)finishMyanglishWord();else finishWith(" ");
+            finishWith(" ");
         });
         if(!english){
             addPunctuationBottom(bottom,"၊",1.0f);
@@ -952,7 +943,7 @@ public class MayMiImeService extends InputMethodService {
                         if(ic!=null){int keyCode=delta<0?android.view.KeyEvent.KEYCODE_DPAD_LEFT:android.view.KeyEvent.KEYCODE_DPAD_RIGHT;
                             int steps=Math.max(1,(int)(Math.abs(delta)/cursorStep));for(int i=0;i<steps;i++)sendDpadKeyEvents(ic,keyCode);}
                     }else{
-                        if(english&&!myanglishMode)typeText(" ");else tapAction.run();
+                        if(english)typeText(" ");else tapAction.run();
                     }
                     return true;
                 case MotionEvent.ACTION_CANCEL:
@@ -974,41 +965,12 @@ public class MayMiImeService extends InputMethodService {
     private void switchInputMode(int direction){
         clearLanguageComposingState();
         
-        int current=myanglishMode?1:(english?2:0);
-        int next=(current+(direction>=0?1:2))%3;
-        english=next!=0;
-        myanglishMode=next==1;
+        english=!english;
         paliMode=false;
         symbols=false;shift=false;englishCapsLock=false;lastEnglishShiftTap=0;typedBuffer="";
         rebuild();
     }
 
-    private void finishMyanglishWord(){
-        if(!myanglishMode){
-            if(english)typeText(" ");
-            return;
-        }
-        InputConnection ic=getCurrentInputConnection();if(ic==null)return;
-        playKeySound(AudioManager.FX_KEYPRESS_SPACEBAR);
-        if(myanglishDictionary!=null&&myanglishDictionary.hasLongerAliasPrefix(typedBuffer)){
-            if(!typedBuffer.endsWith(" ")){
-                typedBuffer+=" ";
-                ic.setComposingText(typedBuffer,1);
-            }
-            refreshCandidates();
-            return;
-        }
-        String selected=myanglishDictionary==null?null:myanglishDictionary.exact(typedBuffer);
-        // Never guess a Myanmar conversion on Space. A fuzzy prefix or phonetic
-        // fallback may be shown as a candidate, but only an exact alias is committed
-        // automatically. Unknown English words (software, download, OK, names, etc.)
-        // remain exactly as typed until the user explicitly chooses a suggestion.
-        if(selected==null||selected.isEmpty())selected=typedBuffer;
-        // commitText replaces the active composing span; it does not append beside it.
-        safeCommitText(ic,selected,1);
-        safeCommitText(ic," ",1);
-        typedBuffer="";refreshCandidates();
-    }
 
     private void addPaliFunction(LinearLayout row){
         LinearLayout tab=new LinearLayout(this);
@@ -1169,7 +1131,7 @@ public class MayMiImeService extends InputMethodService {
         }
         row.setPadding(inset,0,inset,0);
         for(String value:keys){
-            boolean latin=english||myanglishMode;
+            boolean latin=english;
             boolean upper=latin&&(shift||englishCapsLock)&&value.length()==1;
             String display=upper?value.toUpperCase(java.util.Locale.ROOT):value.toLowerCase(java.util.Locale.ROOT);
             TextView v=key(display,false,latin?17:19);
@@ -1245,13 +1207,6 @@ public class MayMiImeService extends InputMethodService {
     private void deleteWordBeforeCursor(){
         lastTextKeyProcessAt=android.os.SystemClock.uptimeMillis();
         InputConnection ic=getCurrentInputConnection();if(ic==null)return;
-        if(myanglishMode&&!typedBuffer.isEmpty()){
-            int end=typedBuffer.length();
-            while(end>0&&Character.isWhitespace(typedBuffer.codePointBefore(end)))end-=Character.charCount(typedBuffer.codePointBefore(end));
-            while(end>0&&!Character.isWhitespace(typedBuffer.codePointBefore(end)))end-=Character.charCount(typedBuffer.codePointBefore(end));
-            typedBuffer=typedBuffer.substring(0,end);
-            ic.setComposingText(typedBuffer,1);refreshCandidates();return;
-        }
         if(!english&&!typedBuffer.isEmpty()){
             deleteBeforeCodePoints(ic,typedBuffer.codePointCount(0,typedBuffer.length()));
             typedBuffer="";activeWordBuffer.setLength(0);refreshCandidates();return;
@@ -1571,14 +1526,13 @@ public class MayMiImeService extends InputMethodService {
         @Override public int getItemCount(){return PALI.length;}
     }
 
-    private String handwritingModelLanguage(){return ("en-US".equals(handwritingLanguage)||"myanglish".equals(handwritingLanguage))?"en-US":"my";}
+    private String handwritingModelLanguage(){return "en-US".equals(handwritingLanguage)?"en-US":"my";}
     private void setHandwritingLanguage(String language){
         finishHandwritingInput();handwritingLanguage=language;handwritingModelDownloaded=false;
         closeHandwritingRecognizer();handwritingDownloadTag="";rebuild();
     }
     private String handwritingReadyText(){
         if("en-US".equals(handwritingLanguage))return "Ready for English handwriting";
-        if("myanglish".equals(handwritingLanguage))return "Write Myanglish (e.g., mingalar)";
         return "လက်ရေးဖတ်ရန် အသင့်ဖြစ်ပါပြီ";
     }
     private String handwritingClearText(){return "my".equals(handwritingLanguage)||"pali".equals(handwritingLanguage)?"ရှင်းရန်":"Clear";}
@@ -1612,9 +1566,8 @@ public class MayMiImeService extends InputMethodService {
         String current=handwritingLanguage;
         TextView mm=handwritingModeButton("မြန်မာ","my".equals(current),()->setHandwritingLanguage("my"));
         TextView en=handwritingModeButton("English","en-US".equals(current),()->setHandwritingLanguage("en-US"));
-        TextView mya=handwritingModeButton("Myanglish","myanglish".equals(current),()->setHandwritingLanguage("myanglish"));
         TextView pali=handwritingModeButton("ပါဠိ","pali".equals(current),()->setHandwritingLanguage("pali"));
-        for(TextView v:new TextView[]{mm,en,mya,pali}){
+        for(TextView v:new TextView[]{mm,en,pali}){
             LinearLayout.LayoutParams p=new LinearLayout.LayoutParams(0,dp(37),1f);
             p.setMargins(dp(2),keyDp(2),dp(2),keyDp(2));modes.addView(v,p);
         }
@@ -1982,12 +1935,6 @@ public class MayMiImeService extends InputMethodService {
                     rawCandidates.add(result.getCandidates().get(candidateIndex).getText());
                 }
                 List<String> words=HandwritingCandidates.normalize(rawCandidates,5);
-                if("myanglish".equals(handwritingLanguage)){
-                    List<String> phonetic=new ArrayList<>();
-                    for(String latin:words)for(String candidate:MyanglishDictionary.transliterationCandidates(latin))
-                        if(candidate!=null&&!candidate.isEmpty()&&!phonetic.contains(candidate))phonetic.add(candidate);
-                    if(!phonetic.isEmpty())words=phonetic;
-                }
                 if("pali".equals(handwritingLanguage) && words.size()>1){
                     Collections.sort(words,(a,b)->Integer.compare(paliCandidateScore(b),paliCandidateScore(a)));
                 }
@@ -2185,7 +2132,7 @@ public class MayMiImeService extends InputMethodService {
         if(currentLanguageMode()==LanguageMode.PALI&&preposedInputState.hasPending()){
             clearPendingPreposed(ic);
         }
-        if(!english&&!myanglishMode&&typedBuffer.endsWith("\u1039")
+        if(!english&&typedBuffer.endsWith("္")
                 &&(" ".equals(value)||"၊".equals(value)||"။".equals(value)))return;
         if(currentLanguageMode()==LanguageMode.ENGLISH){
             // Standard English stays verbatim and tracks only the active word locally.
@@ -2212,20 +2159,6 @@ public class MayMiImeService extends InputMethodService {
             if(" ".equals(value)||"\n".equals(value)||".".equals(value)||"!".equals(value)||"?".equals(value))updateEnglishAutoCaps();
             refreshCandidates();
             return;
-        }
-        if(myanglishMode){
-            if(value.matches("[A-Za-z]+")){
-                typedBuffer+=value;
-                myanglishPhraseBuffer+=value;
-                ic.setComposingText(typedBuffer,1);
-            }else if(" ".equals(value)){
-                // Commit the literal separator, never a dictionary replacement.
-                ic.finishComposingText();safeCommitText(ic," ",1);
-                myanglishPhraseBuffer+=" ";typedBuffer="";
-            }else{
-                ic.finishComposingText();safeCommitText(ic,value,1);typedBuffer="";myanglishPhraseBuffer="";
-            }
-            refreshCandidates();return;
         }
         if(currentLanguageMode()==LanguageMode.MYANMAR){
             if(" ".equals(value)||"\n".equals(value)||"၊".equals(value)||"။".equals(value)){
@@ -2258,7 +2191,7 @@ public class MayMiImeService extends InputMethodService {
         refreshCandidates();
     }
     private void applyEnglishAutoCorrection(InputConnection ic,String terminator){
-        // Hard mode boundary: English correction must never touch Myanglish or Myanmar input.
+        // Keep English correction isolated from Myanmar input.
         if(currentLanguageMode()!=LanguageMode.ENGLISH)return;
         if(ic==null||typedBuffer.length()<3||privateInputField)return;
         String original=typedBuffer;
@@ -2325,12 +2258,6 @@ public class MayMiImeService extends InputMethodService {
             }
             lastAutoCorrectOriginal="";lastAutoCorrectCorrected="";lastAutoCorrectTerminator="";
         }
-        if(myanglishMode&&!typedBuffer.isEmpty()){
-            int end=typedBuffer.offsetByCodePoints(typedBuffer.length(),-1);
-            typedBuffer=typedBuffer.substring(0,end);
-            ic.setComposingText(typedBuffer,1);
-            refreshCandidates();return;
-        }
         // Read the editor's actual text at the cursor and derive the exact suffix
         // being deleted. Keep suggestions only when typedBuffer matches that suffix.
         CharSequence before=ic.getTextBeforeCursor(24,0);
@@ -2362,7 +2289,7 @@ public class MayMiImeService extends InputMethodService {
         int action=getCurrentInputEditorInfo()==null?0:getCurrentInputEditorInfo().imeOptions&0xff;
         if(action==android.view.inputmethod.EditorInfo.IME_ACTION_GO||action==android.view.inputmethod.EditorInfo.IME_ACTION_SEARCH||
            action==android.view.inputmethod.EditorInfo.IME_ACTION_SEND||action==android.view.inputmethod.EditorInfo.IME_ACTION_NEXT||
-           action==android.view.inputmethod.EditorInfo.IME_ACTION_DONE){if(myanglishMode)try{ic.finishComposingText();}catch(RuntimeException ignored){}
+           action==android.view.inputmethod.EditorInfo.IME_ACTION_DONE){
             playKeySound(AudioManager.FX_KEYPRESS_RETURN);ic.performEditorAction(action);}
         else typeText("\n");
         typedBuffer="";activeWordBuffer.setLength(0);
@@ -2371,7 +2298,7 @@ public class MayMiImeService extends InputMethodService {
     private void chooseCandidate(String word){
         lastTextKeyProcessAt=android.os.SystemClock.uptimeMillis();
         InputConnection ic=getCurrentInputConnection();if(ic==null)return;
-        if(!english&&!myanglishMode){
+        if(!english){
             word=MyanmarSpellChecker.normalizeAndValidate(word);
             if(word.isEmpty())return;
         }
@@ -2509,14 +2436,13 @@ public class MayMiImeService extends InputMethodService {
         if(candidates==null||requestId!=latestQueryId.get())return;
         dictionaryRequestSequence.set(requestId);
         final LanguageMode mode=currentLanguageMode();
-        final String prefix=myanglishMode?myanglishPhraseBuffer:typedBuffer;
+        final String prefix=typedBuffer;
         if(!suggestionsEnabled||privateInputField){
             if(candidates.getChildCount()>0){candidates.removeAllViews();lastRenderedSuggestionKey="";}
             return;
         }
         if(prefix.isEmpty()){
             if(candidates.getChildCount()>0){candidates.removeAllViews();lastRenderedSuggestionKey="";}
-            if(mode==LanguageMode.MYANGLISH)return;
             if(mode==LanguageMode.PALI){
                 InputConnection ic=getCurrentInputConnection();
                 CharSequence before=ic==null?null:ic.getTextBeforeCursor(24,0);
@@ -2539,7 +2465,6 @@ public class MayMiImeService extends InputMethodService {
             return;
         }
         if(mode==LanguageMode.ENGLISH){requestEnglishSuggestions(prefix,requestId);return;}
-        if(mode==LanguageMode.MYANGLISH){refreshMyanglishSlots(prefix,requestId);return;}
         DictionarySuggestionRouter.Sources sources=new DictionarySuggestionRouter.Sources(){
             public List<String> myanmarWords(String value){
                 List<String> out=new ArrayList<>();
@@ -2553,10 +2478,6 @@ public class MayMiImeService extends InputMethodService {
                 return out;
             }
             public List<String> englishWords(String value){return new ArrayList<>();}
-            public List<String> myanglishDictionary(String value){
-                return myanglishDictionary==null?new ArrayList<>():myanglishDictionary.suggestions(value,3);
-            }
-            public List<String> myanglishPhonetic(String value){return MyanglishDictionary.transliterationCandidates(value);}
             public List<String> paliWordsAndPhrases(String value){
                 List<String> out=new ArrayList<>();addPrefixMatches(paliWords,paliLoaded,value,out,3);return out;
             }
@@ -2584,7 +2505,6 @@ public class MayMiImeService extends InputMethodService {
                             while(found.size()>3)found.remove(found.size()-1);
                         }
                         requestMyanmarDictionarySuggestions(prefix,found,requestId);
-                    }else if(mode==LanguageMode.MYANGLISH)requestMyanglishAssetSuggestions(prefix,found,requestId);
                     else if(mode==LanguageMode.PALI)requestPaliPrefixSuggestions(prefix,found,requestId);
                     if(found.isEmpty()&&mode!=LanguageMode.ENGLISH)found.add(prefix);
                     if(!found.isEmpty())renderCandidateWords(found);
@@ -2759,148 +2679,14 @@ public class MayMiImeService extends InputMethodService {
         }catch(java.util.concurrent.RejectedExecutionException ignored){}
     }
 
-    private void requestMyanglishAssetSuggestions(String prefix,List<String> fallback,int requestId){
-        if(currentLanguageMode()!=LanguageMode.MYANGLISH||prefix==null||prefix.isEmpty()||assetDictionaryDb==null)return;
-        final List<String> fallbackCopy=new ArrayList<>(fallback);
-        try{
-            suggestionExecutor.execute(()->{
-                final int myId=requestId;
-                if(myId!=latestQueryId.get()||serviceDestroyed)return;
-                List<String> indexed;
-                try{indexed=assetDictionaryDb.myanglishPrefix(prefix,5);}
-                catch(Exception ignored){indexed=new ArrayList<>();}
-                final List<String> results=indexed;
-                handler.post(()->{
-                    if(requestId!=latestQueryId.get()||requestId!=dictionaryRequestSequence.get()||currentLanguageMode()!=LanguageMode.MYANGLISH||candidates==null
-                            ||!prefix.equals(typedBuffer))return;
-                    List<String> merged=new ArrayList<>();
-                    for(String value:results)if(!merged.contains(value))merged.add(value);
-                    for(String value:fallbackCopy)if(!merged.contains(value))merged.add(value);
-                    if(!merged.isEmpty())renderCandidateWords(merged.subList(0,Math.min(3,merged.size())));
-                });
-            });
-        }catch(java.util.concurrent.RejectedExecutionException ignored){}
-    }
 
-    private void refreshMyanglishSlots(String raw,int requestId){
-        final String phrase=raw==null?"":raw.trim().replaceAll("\\s+"," ");
-        if(phrase.isEmpty())return;
-        try{
-            suggestionExecutor.execute(()->{
-                final int myId=requestId;
-                if(myId!=latestQueryId.get()||serviceDestroyed)return;
-                List<String> aliases=myanglishDictionary==null?new ArrayList<>():myanglishDictionary.prefixAliases(phrase);
-                String romanized=aliases.isEmpty()
-                        ?(myanglishDictionary==null?phrase:myanglishDictionary.romanizedCompletion(phrase))
-                        :aliases.get(0);
-                String myanmar=myanglishDictionary==null?null:myanglishDictionary.exact(romanized);
-                if(myId!=latestQueryId.get()||serviceDestroyed)return;
-                String englishMeaning=null;
-                if(myId!=latestQueryId.get()||serviceDestroyed)return;
-                OfflineDictionaryDb.Entry entry=dictionaryDb==null?null:dictionaryDb.findRoman(romanized,"my");
-                if(myId!=latestQueryId.get()||serviceDestroyed)return;
-                if(entry==null&&dictionaryDb!=null)entry=dictionaryDb.findRoman(phrase,"my");
-                if(entry!=null){
-                    if(myanmar==null||myanmar.isEmpty())myanmar=entry.script;
-                    englishMeaning=entry.englishMeaning;
-                }
-                if(myanmar==null||myanmar.isEmpty()){
-                    List<String> phonetic=MyanglishDictionary.transliterationCandidates(phrase);
-                    if(!phonetic.isEmpty())myanmar=phonetic.get(0);
-                }
-                if(myanmar==null||myanmar.isEmpty())myanmar=phrase;
-                if(englishMeaning==null||englishMeaning.trim().isEmpty()){
-                    if(myId!=latestQueryId.get()||serviceDestroyed)return;
-                    OfflineDictionaryDb.Entry translation=dictionaryDb==null?null:dictionaryDb.findMyanmarTranslation(myanmar);
-                    if(translation!=null)englishMeaning=translation.englishMeaning;
-                }
-                if(englishMeaning==null||englishMeaning.trim().isEmpty())englishMeaning=myanglishEnglishFallback(romanized,myanmar);
-                String left=aliases.size()>1?aliases.get(1):myanmar;
-                String right=aliases.size()>2?aliases.get(2):englishMeaning;
-                final String center=romanized,leftValue=left,rightValue=right;
-                if(myId!=latestQueryId.get()||serviceDestroyed)return;
-                handler.post(()->{
-                    if(myId!=latestQueryId.get()||requestId!=dictionaryRequestSequence.get()||!myanglishMode||candidates==null
-                            ||!phrase.equals(myanglishPhraseBuffer.trim().replaceAll("\\s+"," ")))return;
-                    renderMyanglishSlots(leftValue,center,rightValue);
-                });
-            });
-        }catch(java.util.concurrent.RejectedExecutionException ignored){}
-    }
 
-    private String myanglishEnglishFallback(String roman,String myanmar){
-        String key=roman.toLowerCase(java.util.Locale.ROOT).trim().replaceAll("\\s+"," ");
-        if("nay kaung lar".equals(key)||"nay kaung la".equals(key))return "How are you?";
-        if("asinpyaylar".equals(key)||"a sin pyay lar".equals(key))return "Are you okay?";
-        if("mingalarpar".equals(key)||"mingalar bar".equals(key)||"mingalabar".equals(key))return "Hello";
-        if("kyay zu tin par tal".equals(key)||"kyay zu tin par de".equals(key))return "Thank you";
-        if("ma shi bu".equals(key))return "No / Don't have";
-        if("ဟုတ်ကဲ့".equals(myanmar))return "Yes";
-        if("မင်္ဂလာပါ".equals(myanmar))return "Hello";
-        if("နေကောင်းလား".equals(myanmar))return "How are you?";
-        if("ကျေးဇူးတင်ပါတယ်".equals(myanmar))return "Thank you";
-        return "Meaning not in phrasebook yet";
-    }
 
-    private void renderMyanglishSlots(String left,String center,String right){
-        if(candidates==null)return;
-        String renderKey="myanglish|"+left+"|"+center+"|"+right;
-        if(renderKey.equals(lastRenderedSuggestionKey))return;
-        lastRenderedSuggestionKey=renderKey;
-        candidates.removeAllViews();
-        String[] labels={left,center,right};
-        for(int i=0;i<3;i++){
-            final String replacement=labels[i];
-            TextView slot=new TextView(this);
-            boolean dark=bg==Color.rgb(22,22,24);
-            slot.setText(replacement);slot.setTextSize(12);slot.setTypeface(Typeface.DEFAULT,Typeface.BOLD);
-            slot.setTextColor(liquidGlassTheme?Color.WHITE:(dark?Color.WHITE:Color.rgb(28,28,30)));slot.setGravity(Gravity.CENTER);slot.setSingleLine(true);
-            slot.setEllipsize(android.text.TextUtils.TruncateAt.END);
-            slot.setPadding(dp(5),0,dp(5),0);
-            GradientDrawable surface=new GradientDrawable();
-            if(liquidGlassTheme){
-                surface.setColor(0x26FFFFFF);
-                surface.setStroke(dp(1),0x73FFFFFF);
-                slot.setShadowLayer(dp(3),0,dp(1),0xCC000000);
-            }else{
-                surface.setColor(dark?Color.rgb(44,44,46):Color.WHITE);
-                surface.setStroke(dp(1),dark?Color.rgb(105,105,112):Color.rgb(166,168,176));
-            }
-            surface.setCornerRadius(dp(8));
-            slot.setBackground(surface);
-            LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(0,dp(34),1f);
-            lp.setMargins(dp(2),dp(2),dp(2),dp(2));candidates.addView(slot,lp);
-            slot.setOnClickListener(v->chooseMyanglishEquivalent(replacement));
-        }
-    }
 
-    private void chooseMyanglishEquivalent(String replacement){
-        InputConnection ic=getCurrentInputConnection();
-        if(ic==null||replacement==null||myanglishPhraseBuffer.isEmpty())return;
-        String phrase=myanglishPhraseBuffer;
-        try{
-            ic.finishComposingText();
-            CharSequence before=ic.getTextBeforeCursor(Math.min(24,phrase.length()+8),0);
-            if(before==null||before.length()<phrase.length()
-                    ||!before.toString().endsWith(phrase)){
-                typedBuffer="";myanglishPhraseBuffer="";refreshCandidates();return;
-            }
-            deleteBeforeCodePoints(ic,phrase.codePointCount(0,phrase.length()));
-            safeCommitText(ic,replacement,1);
-            typedBuffer="";myanglishPhraseBuffer="";
-            refreshCandidates();
-        }catch(RuntimeException ignored){}
-    }
 
     private void renderCandidateWords(List<String> words){
         if(candidates==null)return;
         List<String> display=words;
-        if(myanglishMode&&!words.isEmpty()){
-            display=new ArrayList<>();
-            if(words.size()>1)display.add(words.get(1));
-            display.add(words.get(0));
-            if(words.size()>2)display.add(words.get(2));
-        }
         StringBuilder renderKeyBuilder=new StringBuilder(currentLanguageMode().name());
         for(String value:display)renderKeyBuilder.append('|').append(value);
         String renderKey=renderKeyBuilder.toString();
@@ -2918,7 +2704,7 @@ public class MayMiImeService extends InputMethodService {
         }
         for(int i=0;i<display.size();i++){
             String word=display.get(i);
-            boolean primary=myanglishMode?i==(display.size()==1?0:1):i==display.size()/2;
+            boolean primary=i==display.size()/2;
             TextView t=new TextView(this);
             boolean orthographyMatch=currentLanguageMode()==LanguageMode.MYANMAR&&myanmarSpellChecker!=null
                     &&word.equals(myanmarSpellChecker.correct(typedBuffer));
