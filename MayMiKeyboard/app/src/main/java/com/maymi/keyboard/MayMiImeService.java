@@ -324,8 +324,22 @@ public class MayMiImeService extends InputMethodService {
         }
     }
 
+    private String currentLanguageModeKey(){
+        if(paliMode)return "pali";
+        if(myanglishMode)return "myanglish";
+        return english?"english":"myanmar";
+    }
+    private void clearLanguageComposingState(){
+        InputConnection ic=getCurrentInputConnection();
+        if(ic!=null)ic.finishComposingText();
+        typedBuffer="";
+        dictionaryRequestSequence.incrementAndGet();
+        clearPendingPreposed(ic);
+        lastAutoCorrectOriginal="";lastAutoCorrectCorrected="";lastAutoCorrectTerminator="";
+    }
     private void applyInputLanguagePreference(){
         if(keyboardPrefs==null)return;
+        String previousMode=currentLanguageModeKey();
         String mode=keyboardPrefs.getString("input_language_mode","");
         if("myanmar".equals(mode)){
             english=false;myanglishMode=false;paliMode=false;
@@ -339,6 +353,7 @@ public class MayMiImeService extends InputMethodService {
         if(!paliMode){
             symbols=false;shift=false;englishCapsLock=false;lastEnglishShiftTap=0;
         }
+        if(!previousMode.equals(currentLanguageModeKey()))clearLanguageComposingState();
     }
 
     private void playKeySound(int effect){
@@ -663,12 +678,8 @@ public class MayMiImeService extends InputMethodService {
         switchInputMode(1);
     }
     private void switchInputMode(int direction){
-        clearPendingPreposed(getCurrentInputConnection());
+        clearLanguageComposingState();
         stopVoiceTyping();
-        if(myanglishMode&&!typedBuffer.isEmpty()){
-            InputConnection ic=getCurrentInputConnection();
-            if(ic!=null)ic.finishComposingText();
-        }
         int current=myanglishMode?1:(english?2:0);
         int next=(current+(direction>=0?1:2))%3;
         english=next!=0;
@@ -679,6 +690,10 @@ public class MayMiImeService extends InputMethodService {
     }
 
     private void finishMyanglishWord(){
+        if(!myanglishMode){
+            if(english)typeText(" ");
+            return;
+        }
         InputConnection ic=getCurrentInputConnection();if(ic==null)return;
         playKeySound(AudioManager.FX_KEYPRESS_SPACEBAR);
         if(myanglishDictionary!=null&&myanglishDictionary.hasLongerAliasPrefix(typedBuffer)){
@@ -1672,6 +1687,14 @@ public class MayMiImeService extends InputMethodService {
                 &&(" ".equals(value)||"၊".equals(value)||"။".equals(value))){
             applyMyanmarAutoCorrection(ic,value);
         }
+        if(english&&!myanglishMode){
+            // Standard English is committed verbatim: no Myanglish dictionary,
+            // composing underline, phonetic fallback, or Myanmar autocorrection.
+            ic.commitText(value,1);
+            typedBuffer="";
+            refreshCandidates();
+            return;
+        }
         if(myanglishMode){
             if(value.matches("[A-Za-z]+")){
                 typedBuffer+=value.toLowerCase(java.util.Locale.ROOT);
@@ -1899,6 +1922,9 @@ public class MayMiImeService extends InputMethodService {
         // Suggestions are user-configurable. When the composing buffer is empty,
         // continue a known Pali/Buddhist phrase from the text immediately before the cursor.
         if(!suggestionsEnabled)return;
+        // English QWERTY has no Myanmar/Myanglish dictionary suggestions.
+        // Keep the candidate strip clean until an English suggestion engine exists.
+        if(english&&!myanglishMode)return;
         if(typedBuffer.isEmpty()){
             InputConnection ic=getCurrentInputConnection();
             CharSequence before=ic==null?null:ic.getTextBeforeCursor(256,0);
