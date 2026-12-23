@@ -81,6 +81,8 @@ public class MayMiImeService extends InputMethodService {
     private LinearLayout panel, candidates;
     private FrameLayout keyboardRoot;
     private String typedBuffer="";
+    private boolean hasPendingThawetho=false;
+    private boolean hasPendingYayit=false;
     private PopupWindow previewPopup, alternatePopup;
     private final Handler handler=new Handler(Looper.getMainLooper());
     private final Handler handwritingHandler=new Handler(Looper.getMainLooper());
@@ -342,7 +344,9 @@ public class MayMiImeService extends InputMethodService {
         return keyboardRoot;
     }
     @Override public void onStartInputView(android.view.inputmethod.EditorInfo info,boolean restarting){
-        super.onStartInputView(info,restarting); typedBuffer=""; refreshCandidates(); attachVoiceDownloadObserver();
+        super.onStartInputView(info,restarting);
+        clearPendingPreposed(getCurrentInputConnection());
+        typedBuffer=""; refreshCandidates(); attachVoiceDownloadObserver();
     }
     @Override public void onFinishInputView(boolean finishingInput){
         handwritingHandler.removeCallbacksAndMessages(null);
@@ -350,6 +354,7 @@ public class MayMiImeService extends InputMethodService {
         cancelPendingHandwritingRecognition();
         handwritingDownloadTag="";
         if(handwriting)finishHandwritingInput();
+        clearPendingPreposed(getCurrentInputConnection());
         closeHandwritingRecognizer();
         dismissKeyPopups();
         stopDeleteRepeat();stopVoiceTyping();detachVoiceDownloadObserver();
@@ -530,6 +535,7 @@ public class MayMiImeService extends InputMethodService {
         v.setOnClickListener(w->action.run());
     }
     private void cycleInputMode(){
+        clearPendingPreposed(getCurrentInputConnection());
         stopVoiceTyping();
         if(myanglishMode&&!typedBuffer.isEmpty()){
             InputConnection ic=getCurrentInputConnection();
