@@ -1,6 +1,6 @@
 package com.maymi.keyboard;
 
-import static org.junit.Assert.assertTrue;
+import static org.junit.Assert.*;
 
 import android.inputmethodservice.InputMethodService;
 import android.view.MotionEvent;
@@ -23,7 +23,7 @@ import java.util.ArrayList;
 import java.util.List;
 
 @RunWith(RobolectricTestRunner.class)
-@Config(sdk = 28)
+@Config(sdk = 33)
 public class MayMiKeyPressTest {
     private static final class RecordingConnection implements java.lang.reflect.InvocationHandler {
         final StringBuilder committed = new StringBuilder();
@@ -130,7 +130,7 @@ public class MayMiKeyPressTest {
         assertEquals("multiline Enter must commit exactly one character", 1, recording.committed.length());
         assertEquals("multiline Enter must commit LF (U+000A)", 10, recording.committed.charAt(0));
         assertFalse("Enter must never commit the literal backslash+n pair",
-                recording.committed.toString().contains("\\\\n"));
+                recording.committed.toString().contains("\\n"));
     }
 
 }
