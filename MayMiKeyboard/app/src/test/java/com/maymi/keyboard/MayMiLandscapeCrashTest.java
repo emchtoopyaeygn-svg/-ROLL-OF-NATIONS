@@ -114,13 +114,28 @@ public class MayMiLandscapeCrashTest {
         ViewGroup group = (ViewGroup) view;
         ViewGroup.LayoutParams params = group.getLayoutParams();
         if (params != null && params.height == expectedHeight && group.getChildCount() > 0
-                && group.getChildAt(0) instanceof TextView) {
-            TextView firstKey = (TextView) group.getChildAt(0);
-            if (firstKey.getMeasuredWidth() > 0 && firstKey.getMeasuredHeight() > 0
-                    && firstKey.getTextSize() > 0) return true;
+                && hasMeasuredTextLabel(group)) {
+            return true;
         }
         for (int i = 0; i < group.getChildCount(); i++) {
             if (hasCompactCharacterRow(group.getChildAt(i), expectedHeight)) return true;
+        }
+        return false;
+    }
+
+    private static boolean hasMeasuredTextLabel(View view) {
+        if (view instanceof TextView) {
+            TextView label = (TextView) view;
+            return label.getVisibility() == View.VISIBLE
+                    && label.getMeasuredWidth() > 0
+                    && label.getMeasuredHeight() > 0
+                    && label.getTextSize() > 0;
+        }
+        if (view instanceof ViewGroup) {
+            ViewGroup group = (ViewGroup) view;
+            for (int i = 0; i < group.getChildCount(); i++) {
+                if (hasMeasuredTextLabel(group.getChildAt(i))) return true;
+            }
         }
         return false;
     }
