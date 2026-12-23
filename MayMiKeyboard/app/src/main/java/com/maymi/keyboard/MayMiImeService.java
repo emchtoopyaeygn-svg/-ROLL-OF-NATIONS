@@ -183,6 +183,8 @@ public class MayMiImeService extends InputMethodService {
     private String voiceLiveTranscript="";
     private final Handler voiceUiHandler=new Handler(Looper.getMainLooper());
     private Runnable voiceTimerRunnable;
+    private Runnable voiceMaxTimeoutRunnable;
+    private boolean voiceSessionCommitted=false;
     private Observer<List<WorkInfo>> voiceDownloadObserver;
     private int bg=Color.rgb(22,22,24), keyBg=Color.rgb(44,44,46),
         functionBg=Color.rgb(58,58,62), ink=Color.WHITE, muted=Color.rgb(198,205,218),
@@ -2143,7 +2145,7 @@ public class MayMiImeService extends InputMethodService {
         }
     }
     private void startVoiceTyping(){
-        if(voiceListening){stopVoiceTyping();showVoiceStatus("အသံနားထောင်မှု ရပ်လိုက်ပါပြီ။");return;}
+        if(voiceListening){stopVoiceTyping();return;}
         if(android.os.Build.VERSION.SDK_INT>=23
                 &&checkSelfPermission(android.Manifest.permission.RECORD_AUDIO)!=PackageManager.PERMISSION_GRANTED){
             openVoiceSetup();return;
@@ -2151,26 +2153,15 @@ public class MayMiImeService extends InputMethodService {
         stopVoiceTyping();
         playVoiceStartFeedback();
         final int session=++voiceSessionId;
+        voiceSessionCommitted=false;
+        voiceLiveTranscript="";
         final String nativeLanguage=(english||myanglishMode)?"en-US":"my-MM";
         if(!SpeechRecognizer.isRecognitionAvailable(this)){
             startOfflineVoiceTyping(session);
             return;
         }
         try{
-            // On Android 12+, explicitly bind to the on-device recognizer.
-            // A generic recognizer plus EXTRA_PREFER_OFFLINE is only a hint and
-            // some providers may ignore it.
-            if(android.os.Build.VERSION.SDK_INT>=android.os.Build.VERSION_CODES.S){
-                if(!SpeechRecognizer.isOnDeviceRecognitionAvailable(this)){
-                    startOfflineVoiceTyping(session);
-                    return;
-                }
-                speechRecognizer=SpeechRecognizer.createOnDeviceSpeechRecognizer(this);
-            }else{
-                // API 24-30 has no public on-device factory; request offline mode
-                // and fall back to the bundled local Whisper model on provider errors.
-                speechRecognizer=SpeechRecognizer.createSpeechRecognizer(this);
-            }
+            speechRecognizer=SpeechRecognizer.createSpeechRecognizer(this);
             speechRecognizer.setRecognitionListener(new RecognitionListener(){
                 @Override public void onReadyForSpeech(Bundle params){
                     if(session!=voiceSessionId)return;
@@ -2195,13 +2186,9 @@ public class MayMiImeService extends InputMethodService {
                     voiceListening=false;
                     stopVoiceVisualFeedback();
                     destroySpeechRecognizer();
-                    if(error==SpeechRecognizer.ERROR_CLIENT || error==SpeechRecognizer.ERROR_SERVER
-                            || error==SpeechRecognizer.ERROR_SERVER_DISCONNECTED
-                            || error==SpeechRecognizer.ERROR_LANGUAGE_NOT_SUPPORTED
-                            || error==SpeechRecognizer.ERROR_LANGUAGE_UNAVAILABLE
-                            || error==SpeechRecognizer.ERROR_NETWORK
-                            || error==SpeechRecognizer.ERROR_NETWORK_TIMEOUT){
-                        playVoiceStartFeedback();
+                    if(!hasInternetConnection() && (error==SpeechRecognizer.ERROR_NETWORK
+                            || error==SpeechRecognizer.ERROR_NETWORK_TIMEOUT
+                            || error==SpeechRecognizer.ERROR_CLIENT)){
                         startOfflineVoiceTyping(session);
                         return;
                     }
@@ -2221,10 +2208,7 @@ public class MayMiImeService extends InputMethodService {
                     ArrayList<String> matches=results==null?null:
                             results.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION);
                     String finalText=matches==null||matches.isEmpty()?"":matches.get(0);
-                    voiceListening=false;
-                    stopVoiceVisualFeedback();
-                    if(!finalText.trim().isEmpty())commitVoiceTranscript(finalText);
-                    else showVoiceStatus("စာသားမတွေ့ပါ။ ထပ်ပြောကြည့်ပါ။");
+                    finishVoiceSession(session,finalText);
                     destroySpeechRecognizer();
                 }
                 @Override public void onPartialResults(Bundle partialResults){
@@ -2247,13 +2231,14 @@ public class MayMiImeService extends InputMethodService {
             intent.putExtra(RecognizerIntent.EXTRA_LANGUAGE,nativeLanguage);
             intent.putExtra(RecognizerIntent.EXTRA_LANGUAGE_PREFERENCE,nativeLanguage);
             intent.putExtra(RecognizerIntent.EXTRA_ONLY_RETURN_LANGUAGE_PREFERENCE,false);
-            intent.putExtra(RecognizerIntent.EXTRA_PREFER_OFFLINE,true);
+            intent.putExtra(RecognizerIntent.EXTRA_PREFER_OFFLINE,false);
             intent.putExtra(RecognizerIntent.EXTRA_PARTIAL_RESULTS,true);
-            intent.putExtra(RecognizerIntent.EXTRA_SPEECH_INPUT_COMPLETE_SILENCE_LENGTH_MILLIS,2000L);
-            intent.putExtra(RecognizerIntent.EXTRA_SPEECH_INPUT_POSSIBLY_COMPLETE_SILENCE_LENGTH_MILLIS,2000L);
+            intent.putExtra(RecognizerIntent.EXTRA_SPEECH_INPUT_COMPLETE_SILENCE_LENGTH_MILLIS,1500L);
+            intent.putExtra(RecognizerIntent.EXTRA_SPEECH_INPUT_POSSIBLY_COMPLETE_SILENCE_LENGTH_MILLIS,1500L);
             intent.putExtra(RecognizerIntent.EXTRA_MAX_RESULTS,4);
             speechRecognizer.startListening(intent);
             voiceListening=true;
+            startVoiceMaxTimeout(session);
             startVoiceVisualFeedback();
             showVoiceStatus("စကားပြောပါ...");
         }catch(Exception error){
@@ -2268,6 +2253,7 @@ public class MayMiImeService extends InputMethodService {
         destroySpeechRecognizer();
         voiceListening=true;
         startVoiceVisualFeedback();
+        startVoiceMaxTimeout(session);
         showVoiceStatus("စကားပြောပါ...");
         final String whisperLanguage=(english||myanglishMode)?"en":"my";
         MayMiOfflineVoice.start(this,whisperLanguage,new MayMiOfflineVoice.Listener(){
@@ -2290,20 +2276,16 @@ public class MayMiImeService extends InputMethodService {
                 if(session!=voiceSessionId)return;
                 finishVoiceCaptureFeedback();
                 String finalText=values==null||values.isEmpty()?"":values.get(0);
-                handler.post(()->{
-                    if(session!=voiceSessionId)return;
-                    voiceListening=false;
-                    stopVoiceVisualFeedback();
-                    if(!finalText.trim().isEmpty())commitVoiceTranscript(finalText);
-                    else showVoiceStatus("စာသားမတွေ့ပါ။ ထပ်ပြောကြည့်ပါ။");
-                });
+                handler.post(()->finishVoiceSession(session,finalText));
             }
             @Override public void onError(String message){
                 if(session!=voiceSessionId)return;
                 finishVoiceCaptureFeedback();
                 voiceListening=false;
                 stopVoiceVisualFeedback();
+                cancelVoiceMaxTimeout();
                 if(message!=null&&(message.contains("အသံမကြား")||message.contains("စကားသံကို စာသားမပြောင်း"))){
+                    voiceLiveTranscript="";
                     showVoiceStatus("အသံမကြားရပါ၊ ထပ်မံပြောဆိုပါ");
                 }else{
                     showVoiceStatus(message==null||message.trim().isEmpty()
@@ -2361,6 +2343,42 @@ public class MayMiImeService extends InputMethodService {
                 voiceUiHandler.postDelayed(voiceTimerRunnable,250);
             };
             voiceTimerRunnable.run();
+        }
+    }
+    private void startVoiceMaxTimeout(final int session){
+        cancelVoiceMaxTimeout();
+        voiceMaxTimeoutRunnable=()->{
+            if(session!=voiceSessionId||voiceSessionCommitted)return;
+            finishVoiceCaptureFeedback();
+            if(speechRecognizer!=null){
+                try{speechRecognizer.stopListening();}catch(RuntimeException ignored){}
+                handler.postDelayed(()->finishVoiceSession(session,""),650L);
+            }else{
+                MayMiOfflineVoice.stop();
+                handler.postDelayed(()->finishVoiceSession(session,""),900L);
+            }
+        };
+        handler.postDelayed(voiceMaxTimeoutRunnable,10000L);
+    }
+    private void cancelVoiceMaxTimeout(){
+        if(voiceMaxTimeoutRunnable!=null)handler.removeCallbacks(voiceMaxTimeoutRunnable);
+        voiceMaxTimeoutRunnable=null;
+    }
+    private void finishVoiceSession(int session,String finalText){
+        if(session!=voiceSessionId||voiceSessionCommitted)return;
+        voiceSessionCommitted=true;
+        cancelVoiceMaxTimeout();
+        finishVoiceCaptureFeedback();
+        voiceListening=false;
+        stopVoiceVisualFeedback();
+        String text=finalText==null?"":finalText.trim();
+        if(text.isEmpty())text=voiceLiveTranscript==null?"":voiceLiveTranscript.trim();
+        if(!text.isEmpty())commitVoiceTranscript(text);
+        else{
+            InputConnection ic=getCurrentInputConnection();
+            if(ic!=null){try{ic.finishComposingText();}catch(RuntimeException ignored){}}
+            voiceLiveTranscript="";
+            showVoiceStatus("အသံမကြားရပါ၊ ထပ်မံပြောဆိုပါ (No speech heard, tap mic to retry)");
         }
     }
     private void commitVoiceTranscript(String text){
@@ -2498,7 +2516,11 @@ public class MayMiImeService extends InputMethodService {
         if(soundEnabled)VoiceFeedbackSound.playStop(this);
     }
     private void stopVoiceTyping(){
-        finishVoiceCaptureFeedback();
+        if(voiceListening){
+            int session=voiceSessionId;
+            finishVoiceSession(session,"");
+        }
+        cancelVoiceMaxTimeout();
         voiceListening=false;
         stopVoiceVisualFeedback();
         voiceSessionId++;
