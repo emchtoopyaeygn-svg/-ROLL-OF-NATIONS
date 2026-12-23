@@ -58,6 +58,7 @@ public class MayMiLandscapeCrashTest {
             setBoolean(service, "symbols", false);
             setBoolean(service, "shift", false);
             invokeRebuild(service);
+            panel = getField(service, "panel");
             float density = service.getResources().getDisplayMetrics().density;
             boolean foundCharacterRow = hasCompactCharacterRow(panel, Math.round(34 * density), service);
             assertTrue("English landscape character rows must use 34dp height and 17sp labels", foundCharacterRow);
