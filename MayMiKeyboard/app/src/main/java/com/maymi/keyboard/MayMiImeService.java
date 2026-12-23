@@ -131,7 +131,6 @@ public class MayMiImeService extends InputMethodService {
     private long lastSpaceTapTime=0;
     // Guard against duplicated delivery of the same character-key tap.
     private long lastTextKeyProcessAt=0;
-    private String lastTextKeyValue="";
     private final List<String> paliWords=new ArrayList<>();
     private final List<String> myanmarWords=new ArrayList<>();
     private volatile boolean paliLoaded=false;
@@ -420,7 +419,7 @@ public class MayMiImeService extends InputMethodService {
         activeWordBuffer.setLength(0);activeSyllableBuilder.setLength(0);hasPendingThawetho=false;characterKeyUpGate.reset();lastRenderedSuggestionKey="";
         myanglishPhraseBuffer="";
         lastAutoCorrectOriginal="";lastAutoCorrectCorrected="";lastAutoCorrectTerminator="";
-        lastTextKeyProcessAt=0;lastTextKeyValue="";
+        lastTextKeyProcessAt=0;
         privateInputField=isPasswordInput(info);
         shift=english&&!myanglishMode&&!privateInputField&&isEnglishSentenceStart();
         englishCapsLock=false;lastEnglishShiftTap=0;
@@ -1206,6 +1205,7 @@ public class MayMiImeService extends InputMethodService {
         view.setOnTouchListener((key,event)->{
             int action=event.getActionMasked();
             if(action==MotionEvent.ACTION_DOWN){
+                characterKeyUpGate.onDown(previewText);
                 if(vibrationEnabled)key.performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP);
                 playKeySound(AudioManager.FX_KEYPRESS_STANDARD);
                 key.setScaleX(.96f);key.setScaleY(.96f);
@@ -1214,8 +1214,7 @@ public class MayMiImeService extends InputMethodService {
             }
             if(action==MotionEvent.ACTION_UP){
                 key.setScaleX(1f);key.setScaleY(1f);
-                long now=android.os.SystemClock.uptimeMillis();
-                if(!characterKeyUpGate.accept(previewText,now)){
+                if(!characterKeyUpGate.accept(previewText)){
                     handler.postDelayed(this::hidePreview,80);
                     return true;
                 }
@@ -1225,6 +1224,7 @@ public class MayMiImeService extends InputMethodService {
             }
             if(action==MotionEvent.ACTION_CANCEL){
                 key.setScaleX(1f);key.setScaleY(1f);
+                characterKeyUpGate.reset();
                 handler.postDelayed(this::hidePreview,80);
                 return true;
             }
@@ -2556,11 +2556,7 @@ public class MayMiImeService extends InputMethodService {
     private void typeText(String value){
         if(value==null)return;
         InputConnection ic=getCurrentInputConnection();if(ic==null)return;
-        long keyEventTime=android.os.SystemClock.uptimeMillis();
-        if(value.equals(lastTextKeyValue)&&keyEventTime-lastTextKeyProcessAt>=0
-                &&keyEventTime-lastTextKeyProcessAt<45)return;
-        lastTextKeyValue=value;
-        lastTextKeyProcessAt=keyEventTime;
+        lastTextKeyProcessAt=android.os.SystemClock.uptimeMillis();
         if(currentLanguageMode()==LanguageMode.PALI&&preposedInputState.hasPending()){
             clearPendingPreposed(ic);
         }
