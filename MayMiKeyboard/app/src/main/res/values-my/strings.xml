@@ -52,4 +52,5 @@
     <string name="voice_ready">အသံနဲ့ စာရိုက်နိုင်ပါပြီ။ ကီးဘုတ်ပေါ်က 🎙 ကိုနှိပ်ပါ။</string>
     <string name="mic_granted">မိုက်ခရိုဖုန်းခွင့်ပြုချက် ရပါပြီ။</string>
     <string name="mic_denied">မိုက်ခရိုဖုန်းခွင့်ပြုချက် မရသေးပါ။</string>
+    <string name="continue_action">ဆက်လုပ်မည်</string>
 </resources>
