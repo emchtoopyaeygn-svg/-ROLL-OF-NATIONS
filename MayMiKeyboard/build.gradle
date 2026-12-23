@@ -1,3 +1,5 @@
+// All dependency repositories are centrally managed in settings.gradle.
+// Do not add project-level repositories: FAIL_ON_PROJECT_REPOS keeps resolution deterministic.
 plugins {
     id 'com.android.application' version '8.7.3' apply false
 }
