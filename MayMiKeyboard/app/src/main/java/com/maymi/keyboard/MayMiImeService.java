@@ -757,21 +757,11 @@ public class MayMiImeService extends InputMethodService {
 
     private void addMyanmarNumberRow(){
         LinearLayout row=new LinearLayout(this);row.setGravity(Gravity.CENTER);
-        String[] values=MM[0];
-        String[] numbers={"1","2","3","4","5","6","7","8","9","0"};
-        String[] longPressNumbers={"၁","၂","၃","၄","၅","၆","၇","၈","၉","၀"};
-        for(int i=0;i<values.length;i++){
-            TextView v=key(values[i],false,19);
-            android.text.SpannableString label=new android.text.SpannableString(values[i]+numbers[i]);
-            int start=values[i].length(),end=label.length();
-            label.setSpan(new android.text.style.RelativeSizeSpan(.48f),start,end,android.text.Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
-            label.setSpan(new android.text.style.SuperscriptSpan(),start,end,android.text.Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
-            v.setText(label);
+        for(String value:MM[0]){
+            TextView v=key(value,false,19);
             LinearLayout.LayoutParams p=new LinearLayout.LayoutParams(0,keyDp(45),1f);
             p.setMargins(dp(1),keyDp(2),dp(1),keyDp(2));row.addView(v,p);
-            final String value=values[i],alternate=longPressNumbers[i];
             v.setOnClickListener(w->typeText(value));
-            v.setOnLongClickListener(w->{typeText(alternate);return true;});
         }
         panel.addView(row,new LinearLayout.LayoutParams(-1,keyDp(49)));
     }
