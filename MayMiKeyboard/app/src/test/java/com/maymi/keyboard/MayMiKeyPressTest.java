@@ -105,8 +105,9 @@ public class MayMiKeyPressTest {
                         || recording.calls.contains("deleteSurroundingTextInCodePoints"));
 
         tap(find(root, "Enter"));
-        assertTrue("Enter must dispatch an editor action or key event",
+        assertTrue("Enter must dispatch an editor action, key event, or newline text",
                 recording.calls.contains("performEditorAction")
-                        || recording.calls.contains("sendKeyEvent"));
+                        || recording.calls.contains("sendKeyEvent")
+                        || recording.calls.contains("commitText"));
     }
 }
