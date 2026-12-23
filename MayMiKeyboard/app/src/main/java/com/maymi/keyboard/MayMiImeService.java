@@ -188,104 +188,14 @@ public class MayMiImeService extends InputMethodService {
         "ဘာလုပ်နေလဲ","ဘယ်သွားမလဲ","ဒီနေ့","မနက်ဖြန်","မိသားစု","သူငယ်ချင်း","စာအုပ်","ဖုန်း","ကောင်းတယ်","တောင်းပန်ပါတယ်"
     };
     private static final String[] PALI={
-        "က္က",
-        "က္ခ",
-        "ဂ္ဂ",
-        "ဂ္ဃ",
-        "င်္က",
-        "င်္ခ",
-        "င်္ဂ",
-        "င်္ဃ",
-        "စ္စ",
-        "စ္ဆ",
-        "ဇ္ဇ",
-        "ဇ္ဈ",
-        "ဉ္စ",
-        "ဉ္ဆ",
-        "ဉ္ဇ",
-        "ဉ္ဈ",
-        "ဋ္ဋ",
-        "ဋ္ဌ",
-        "ဍ္ဍ",
-        "ဍ္ဎ",
-        "ဏ္ဋ",
-        "ဏ္ဌ",
-        "ဏ္ဍ",
-        "ဏ္ဎ",
-        "ဏ္ဏ",
-        "တ္တ",
-        "တ္ထ",
-        "ဒ္ဒ",
-        "ဒ္ဓ",
-        "န္တ",
-        "န္ထ",
-        "န္ဒ",
-        "န္ဓ",
-        "န္န",
-        "ပ္ပ",
-        "ပ္ဖ",
-        "ဗ္ဗ",
-        "ဗ္ဘ",
-        "မ္ပ",
-        "မ္ဖ",
-        "မ္ဗ",
-        "မ္ဘ",
-        "မ္မ",
-        "လ္လ",
-        "ဿ",
-        "သ္မ",
-        "သ္သ",
-        "ဟ္မ",
-        "ဟ္န",
-        "ဠှ",
-        "ဠ္ဠ",
-        "င်္သ",
-        "မ္ယ",
-        "န္ယ",
-        "တ္ဝ",
-        "ဒ္ဝ",
-        "သ္ဝ",
-        "ဟ္ဝ",
-        "တ္ရ",
-        "ဒ္ရ",
-        "က္ချ",
-        "ဂ္ဃျ",
-        "စ္ဆျ",
-        "ဇ္ဈျ",
-        "ဋ္ဌျ",
-        "ဍ္ဎျ",
-        "တ္ထျ",
-        "ဒ္ဓျ",
-        "န္တျ",
-        "န္ဒျ",
-        "န္ဓျ",
-        "ဗ္ဗျ",
-        "ဗ္ဘျ",
-        "မ္ဗျ",
-        "မ္ဘျ",
-        "မ္မျ",
-        "လ္လျ",
-        "ဿျ",
-        "သ္မျ",
-        "က္ယ",
-        "ခ္ယ",
-        "စ္ယ",
-        "တ္ယ",
-        "ဒ္ယ",
-        "န္ဝ",
-        "သ္က",
-        "သ္ခ",
-        "သ္တ",
-        "သ္ထ",
-        "သ္န",
-        "သ္ပ",
-        "သ္ဖ",
-        "သ္ယ",
-        "သ္ရ",
-        "ဟ္ယ",
-        "ဟ္ရ",
-        "ဟ္လ",
-        "္"
+        "က္က","က္ခ","ဂ္ဂ","ဂ္ဃ","င်္က","င်္ခ","င်္ဂ","င်္ဃ",
+        "စ္စ","စ္ဆ","ဇ္ဇ","ဇ္ဈ","ဉ္စ","ဉ္ဆ","ဉ္ဇ","ဉ္ဈ",
+        "ဋ္ဋ","ဋ္ဌ","ဍ္ဍ","ဍ္ဎ","ဏ္ဋ","ဏ္ဌ","ဏ္ဍ","ဏ္ဎ","ဏ္ဏ",
+        "တ္တ","တ္ထ","ဒ္ဒ","ဒ္ဓ","န္တ","န္ထ","န္ဒ","န္ဓ","န္န",
+        "ပ္ပ","ပ္ဖ","ဗ္ဗ","ဗ္ဘ","မ္ပ","မ္ဖ","မ္ဗ","မ္ဘ","မ္မ",
+        "လ္လ","ဿ","သ္မ","ဟ္မ","ဠှ","င်္သ",
+        "က္ချ","ဂ္ဃျ","စ္ဆျ","ဇ္ဈျ","ဋ္ဌျ","တ္ထျ","ဒ္ဓျ","န္တျ","န္ဒျ","န္ဓျ",
+        "ဗ္ဗျ","ဗ္ဘျ","မ္ဗျ","မ္ဘျ","မ္မျ","ဿျ","္"
     };
 
     @Override public void onCreate(){
@@ -1332,49 +1242,134 @@ public class MayMiImeService extends InputMethodService {
     }
 
     private void buildPaliPanel(){
+        // Keep the stacked-consonant picker within the same compact IME footprint.
+        int targetHeight=dp(Math.round(329f*keyboardHeightScale()));
+        if(keyboardRoot!=null){
+            FrameLayout.LayoutParams rootParams=(FrameLayout.LayoutParams)panel.getLayoutParams();
+            if(rootParams!=null){
+                rootParams.height=targetHeight;
+                rootParams.gravity=Gravity.CENTER;
+                panel.setLayoutParams(rootParams);
+            }
+        }
+        panel.setPadding(dp(4),dp(4),dp(4),dp(5));
+        panel.setBackgroundColor(bg);
+
         LinearLayout header=new LinearLayout(this);
         header.setGravity(Gravity.CENTER_VERTICAL);
+        header.setPadding(dp(4),0,dp(3),0);
         TextView title=new TextView(this);
         title.setText("ပါဠ်ဆင့် စာလုံးများ");
         title.setTextColor(accent);
         title.setTextSize(15);
         title.setTypeface(Typeface.DEFAULT_BOLD);
-        header.addView(title,new LinearLayout.LayoutParams(0,dp(36),1));
-        TextView keyboard=key("⌨",true,19);
-        LinearLayout.LayoutParams backParams=new LinearLayout.LayoutParams(dp(52),dp(34));
-        header.addView(keyboard,backParams);
-        keyboard.setOnClickListener(v->{clearLanguageComposingState();paliMode=false;rebuild();refreshCandidates();});
-        panel.addView(header,new LinearLayout.LayoutParams(-1,dp(39)));
+        title.setGravity(Gravity.CENTER_VERTICAL);
+        header.addView(title,new LinearLayout.LayoutParams(0,-1,1f));
 
-        android.widget.ScrollView scroll=new android.widget.ScrollView(this);
-        scroll.setFillViewport(false);
-        scroll.setVerticalScrollBarEnabled(false);
-        LinearLayout grid=new LinearLayout(this);
-        grid.setOrientation(LinearLayout.VERTICAL);
-        grid.setPadding(dp(1),dp(2),dp(1),dp(3));
-        for(int i=0;i<PALI.length;i+=7){
-            LinearLayout row=new LinearLayout(this);
-            row.setGravity(Gravity.CENTER);
-            for(int j=i;j<Math.min(i+7,PALI.length);j++){
-                final String syllable=PALI[j];
-                TextView item=key(syllable,false,syllable.length()>3?13:17);
-                LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(0,dp(42),1);
-                lp.setMargins(dp(2),keyDp(2),dp(2),keyDp(2));
-                row.addView(item,lp);
-                item.setOnClickListener(v->typeText(syllable));
-            }
-            grid.addView(row,new LinearLayout.LayoutParams(-1,dp(46)));
-        }
-        scroll.addView(grid);
-        panel.addView(scroll,new LinearLayout.LayoutParams(-1,0,1));
+        ImageView keyboard=new ImageView(this);
+        keyboard.setImageResource(R.drawable.ic_keyboard_24);
+        keyboard.setColorFilter(ink);
+        keyboard.setScaleType(ImageView.ScaleType.CENTER_INSIDE);
+        keyboard.setBackground(round(functionBg,dp(9)));
+        keyboard.setContentDescription("စာရိုက်ရန် ကီးဘုတ်သို့ ပြန်သွားရန်");
+        LinearLayout.LayoutParams keyboardParams=new LinearLayout.LayoutParams(dp(38),dp(32));
+        header.addView(keyboard,keyboardParams);
+        keyboard.setOnClickListener(v->closePaliPanel());
+        panel.addView(header,new LinearLayout.LayoutParams(-1,dp(38)));
+
+        RecyclerView grid=new RecyclerView(this);
+        grid.setLayoutManager(new GridLayoutManager(this,5));
+        grid.setHasFixedSize(true);
+        grid.setItemAnimator(null);
+        grid.setOverScrollMode(View.OVER_SCROLL_NEVER);
+        grid.setClipToPadding(false);
+        grid.setPadding(dp(1),dp(3),dp(1),dp(3));
+        grid.setAdapter(new PaliConjunctAdapter());
+        panel.addView(grid,new LinearLayout.LayoutParams(-1,0,1f));
 
         LinearLayout bottom=new LinearLayout(this);
-        bottom.setGravity(Gravity.CENTER);
-        addBottom(bottom,"⌨",1.0f,()->{paliMode=false;rebuild();});
-        addBottom(bottom,"⌫",.85f,this::backspace);
-        addBottom(bottom,"ပါဠိ",1.7f,()->typeText(" "));
-        addBottom(bottom,"↵",.9f,this::enterAction);
-        panel.addView(bottom,new LinearLayout.LayoutParams(-1,dp(45)));
+        bottom.setGravity(Gravity.CENTER_VERTICAL);
+        bottom.setOrientation(LinearLayout.HORIZONTAL);
+        bottom.setPadding(dp(1),dp(1),dp(1),dp(1));
+
+        TextView language=key("ကခဂ",true,14);
+        language.setTypeface(Typeface.DEFAULT_BOLD);
+        language.setContentDescription("မြန်မာကီးဘုတ်သို့ ပြန်သွားရန်");
+        addPaliBottomView(bottom,language,1.05f);
+        language.setOnClickListener(v->closePaliPanel());
+
+        TextView space=key("ပါဠိ",true,15);
+        space.setTypeface(Typeface.DEFAULT_BOLD);
+        space.setContentDescription("ပါဠိ စကားလုံးကြား အကွာအဝေး ထည့်ရန်");
+        addPaliBottomView(bottom,space,2.15f);
+        space.setOnClickListener(v->finishWith(" "));
+
+        addPaliBottomIcon(bottom,R.drawable.ic_backspace_24,"Backspace",0.8f,this::backspace);
+        addPaliBottomIcon(bottom,R.drawable.ic_return_24,"Enter",0.8f,this::enterAction);
+        panel.addView(bottom,new LinearLayout.LayoutParams(-1,dp(44)));
+    }
+
+    private void closePaliPanel(){
+        clearLanguageComposingState();
+        paliMode=false;
+        if(keyboardRoot!=null&&panel!=null){
+            FrameLayout.LayoutParams params=(FrameLayout.LayoutParams)panel.getLayoutParams();
+            if(params!=null){
+                params.height=FrameLayout.LayoutParams.WRAP_CONTENT;
+                panel.setLayoutParams(params);
+            }
+        }
+        rebuild();
+        refreshCandidates();
+    }
+
+    private void addPaliBottomView(LinearLayout row,View view,float weight){
+        LinearLayout.LayoutParams params=new LinearLayout.LayoutParams(0,dp(40),weight);
+        params.setMargins(dp(2),dp(1),dp(2),dp(1));
+        row.addView(view,params);
+    }
+
+    private void addPaliBottomIcon(LinearLayout row,int drawable,String description,float weight,Runnable action){
+        ImageView icon=new ImageView(this);
+        icon.setImageResource(drawable);
+        icon.setColorFilter(ink);
+        icon.setScaleType(ImageView.ScaleType.CENTER_INSIDE);
+        icon.setPadding(dp(9),dp(8),dp(9),dp(8));
+        icon.setBackground(round(functionBg,dp(8)));
+        icon.setContentDescription(description);
+        addPaliBottomView(row,icon,weight);
+        icon.setOnClickListener(v->action.run());
+    }
+
+    private final class PaliConjunctAdapter extends RecyclerView.Adapter<PaliConjunctAdapter.Holder>{
+        final class Holder extends RecyclerView.ViewHolder{
+            final TextView label;
+            Holder(TextView view){super(view);label=view;}
+        }
+        @Override public Holder onCreateViewHolder(ViewGroup parent,int viewType){
+            TextView item=new TextView(MayMiImeService.this);
+            item.setTextColor(ink);
+            item.setTextSize(18);
+            item.setTypeface(Typeface.DEFAULT_BOLD);
+            item.setGravity(Gravity.CENTER);
+            item.setSingleLine(true);
+            item.setMaxLines(1);
+            item.setIncludeFontPadding(false);
+            item.setPadding(dp(2),0,dp(2),0);
+            item.setBackground(createKeyBackground(false));
+            RecyclerView.LayoutParams params=new RecyclerView.LayoutParams(
+                    ViewGroup.LayoutParams.MATCH_PARENT,dp(44));
+            params.setMargins(dp(2),dp(2),dp(2),dp(2));
+            item.setLayoutParams(params);
+            return new Holder(item);
+        }
+        @Override public void onBindViewHolder(Holder holder,int position){
+            String conjunct=PALI[position];
+            holder.label.setText(conjunct);
+            holder.label.setContentDescription(conjunct);
+            holder.label.setOnClickListener(v->typeText(conjunct));
+        }
+        @Override public int getItemCount(){return PALI.length;}
     }
 
     private String handwritingModelLanguage(){return ("en-US".equals(handwritingLanguage)||"myanglish".equals(handwritingLanguage))?"en-US":"my";}
