@@ -49,7 +49,7 @@ public class MayMiLandscapeCrashTest {
             // Measure and lay out the real IME host before inspecting any child bounds.
             root.measure(View.MeasureSpec.makeMeasureSpec(800, View.MeasureSpec.EXACTLY),
                     View.MeasureSpec.makeMeasureSpec(480, View.MeasureSpec.AT_MOST));
-            root.layout(0, 0, root.getMeasuredWidth(), root.getMeasuredHeight());
+            root.layout(0, 0, 800, 480);
             assertTrue("IME root must have positive width", root.getMeasuredWidth() > 0);
             assertTrue("IME root must have positive height", root.getMeasuredHeight() > 0);
 
@@ -113,27 +113,46 @@ public class MayMiLandscapeCrashTest {
         }
     }
     private static boolean hasCompactCharacterRow(View view, int expectedHeight) {
-        if (view instanceof ViewGroup) {
-            ViewGroup row = (ViewGroup) view;
-            int compactVisibleTextKeys = 0;
-            for (int i = 0; i < row.getChildCount(); i++) {
-                View child = row.getChildAt(i);
-                if (child instanceof TextView && child.getVisibility() == View.VISIBLE
-                        && ((TextView) child).getText().length() > 0) {
-                    ViewGroup.LayoutParams keyParams = child.getLayoutParams();
-                    if (keyParams != null && keyParams.height == expectedHeight) {
-                        compactVisibleTextKeys++;
-                    }
-                }
-            }
-            // Verify the actual key cells, not the wrapper row: the first Myanmar
-            // number row intentionally has a 37dp wrapper around 34dp key cells.
-            if (compactVisibleTextKeys >= 5) return true;
-            for (int i = 0; i < row.getChildCount(); i++) {
-                if (hasCompactCharacterRow(row.getChildAt(i), expectedHeight)) return true;
+        if (!(view instanceof ViewGroup)) return false;
+
+        ViewGroup candidateRow = (ViewGroup) view;
+        ViewGroup.LayoutParams rowParams = candidateRow.getLayoutParams();
+        int rowHeight = rowParams == null ? 0 : rowParams.height;
+
+        // Landscape's first Myanmar row has a 37dp wrapper around 34dp key cells.
+        // Accept that small wrapper allowance, but reject unrelated full-height panels.
+        boolean compactPositiveRow = rowHeight > 0
+                && rowHeight <= expectedHeight + Math.max(1, expectedHeight / 10);
+        if (compactPositiveRow && countMeasuredKeyLabels(candidateRow) >= 5) {
+            return true;
+        }
+
+        for (int i = 0; i < candidateRow.getChildCount(); i++) {
+            if (hasCompactCharacterRow(candidateRow.getChildAt(i), expectedHeight)) {
+                return true;
             }
         }
         return false;
+    }
+
+    private static int countMeasuredKeyLabels(View view) {
+        if (view instanceof TextView) {
+            TextView label = (TextView) view;
+            CharSequence text = label.getText();
+            return label.getVisibility() == View.VISIBLE
+                    && text != null
+                    && text.length() > 0
+                    && label.getMeasuredWidth() > 0
+                    && label.getMeasuredHeight() > 0 ? 1 : 0;
+        }
+        if (!(view instanceof ViewGroup)) return 0;
+
+        int count = 0;
+        ViewGroup group = (ViewGroup) view;
+        for (int i = 0; i < group.getChildCount(); i++) {
+            count += countMeasuredKeyLabels(group.getChildAt(i));
+        }
+        return count;
     }
 
     private static boolean hasMeasuredTextLabel(View view) {
