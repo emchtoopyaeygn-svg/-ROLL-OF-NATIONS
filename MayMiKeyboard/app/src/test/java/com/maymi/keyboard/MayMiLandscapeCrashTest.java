@@ -44,6 +44,14 @@ public class MayMiLandscapeCrashTest {
             assertEquals("test must exercise landscape resource configuration",
                     Configuration.ORIENTATION_LANDSCAPE,
                     service.getResources().getConfiguration().orientation);
+
+            // Measure and lay out the real IME host before inspecting any child bounds.
+            root.measure(View.MeasureSpec.makeMeasureSpec(800, View.MeasureSpec.EXACTLY),
+                    View.MeasureSpec.makeMeasureSpec(480, View.MeasureSpec.AT_MOST));
+            root.layout(0, 0, root.getMeasuredWidth(), root.getMeasuredHeight());
+            assertTrue("IME root must have positive width", root.getMeasuredWidth() > 0);
+            assertTrue("IME root must have positive height", root.getMeasuredHeight() > 0);
+
             View panel = getField(service, "panel");
             assertNotNull("keyboard panel must remain attached", panel);
             assertTrue("keyboard panel must contain its normal controls",
@@ -51,28 +59,18 @@ public class MayMiLandscapeCrashTest {
             assertNoRecoveryPlaceholder(panel);
             assertEquals("keyboard panel must remain visible inside the IME host",
                     View.VISIBLE, panel.getVisibility());
+            assertTrue("landscape keyboard panel must have positive width",
+                    panel.getMeasuredWidth() > 0);
+            assertTrue("landscape keyboard panel must have positive height",
+                    panel.getMeasuredHeight() > 0);
 
             View candidates = getField(service, "candidates");
             assertEquals("idle landscape suggestion strip must collapse to 0dp",
                     0, candidates.getLayoutParams().height);
-            setBoolean(service, "english", true);
-            setBoolean(service, "symbols", false);
-            setBoolean(service, "shift", false);
-            LinearLayout testPanel = new LinearLayout(service);
-            setField(service, "panel", testPanel);
-            java.lang.reflect.Method addRow = MayMiImeService.class.getDeclaredMethod(
-                    "addKeyRow", String[].class, int.class, int.class);
-            addRow.setAccessible(true);
-            addRow.invoke(service, new String[]{"a", "b", "c"}, 0, 1);
-            assertEquals("one compact character row should be built", 1, testPanel.getChildCount());
-            ViewGroup row = (ViewGroup) testPanel.getChildAt(0);
             float density = service.getResources().getDisplayMetrics().density;
-            assertEquals("landscape character row height must be 34dp",
-                    Math.round(34 * density), row.getLayoutParams().height);
-            TextView firstKey = (TextView) row.getChildAt(0);
-            assertEquals("landscape key labels must use 17sp", 17f,
-                    firstKey.getTextSize() / service.getResources().getDisplayMetrics().scaledDensity,
-                    0.2f);
+            assertTrue("compact 34dp / 17sp character row must render in landscape",
+                    hasCompactCharacterRow(panel, Math.round(34 * density), service));
+
         } finally {
             controller.destroy();
         }
