@@ -2440,7 +2440,7 @@ public class MayMiImeService extends InputMethodService {
             word=MyanmarSpellChecker.normalizeAndValidate(word);
             if(word.isEmpty())return;
         }
-        if(myanglishMode){safeCommitText(ic,word,1);typedBuffer="";refreshCandidates();return;}
+        if(myanglishMode){chooseMyanglishEquivalent(word);return;}
         if(!typedBuffer.isEmpty()){
             CharSequence before=ic.getTextBeforeCursor(96,0);
             if(!MyanmarCandidateReplacement.matchesTypedSuffix(before,typedBuffer)){
@@ -2758,12 +2758,14 @@ public class MayMiImeService extends InputMethodService {
         if(phrase.isEmpty())return;
         try{
             dictionaryExecutor.execute(()->{
-                String myanmar=null,englishMeaning=null;
-                String romanized=myanglishDictionary==null?phrase:myanglishDictionary.romanizedCompletion(phrase);
-                if(myanglishDictionary!=null)myanmar=myanglishDictionary.exact(phrase);
-                if((myanmar==null||myanmar.isEmpty())&&myanglishDictionary!=null)myanmar=myanglishDictionary.exact(romanized);
-                OfflineDictionaryDb.Entry entry=dictionaryDb==null?null:dictionaryDb.findRoman(phrase,"my");
-                if(entry==null&&dictionaryDb!=null)entry=dictionaryDb.findRoman(romanized,"my");
+                List<String> aliases=myanglishDictionary==null?new ArrayList<>():myanglishDictionary.prefixAliases(phrase);
+                String romanized=aliases.isEmpty()
+                        ?(myanglishDictionary==null?phrase:myanglishDictionary.romanizedCompletion(phrase))
+                        :aliases.get(0);
+                String myanmar=myanglishDictionary==null?null:myanglishDictionary.exact(romanized);
+                String englishMeaning=null;
+                OfflineDictionaryDb.Entry entry=dictionaryDb==null?null:dictionaryDb.findRoman(romanized,"my");
+                if(entry==null&&dictionaryDb!=null)entry=dictionaryDb.findRoman(phrase,"my");
                 if(entry!=null){
                     if(myanmar==null||myanmar.isEmpty())myanmar=entry.script;
                     englishMeaning=entry.englishMeaning;
@@ -2778,11 +2780,13 @@ public class MayMiImeService extends InputMethodService {
                     if(translation!=null)englishMeaning=translation.englishMeaning;
                 }
                 if(englishMeaning==null||englishMeaning.trim().isEmpty())englishMeaning=myanglishEnglishFallback(romanized,myanmar);
-                final String mm=myanmar,meaning=englishMeaning,roman=romanized;
+                String left=aliases.size()>1?aliases.get(1):myanmar;
+                String right=aliases.size()>2?aliases.get(2):englishMeaning;
+                final String center=romanized,leftValue=left,rightValue=right;
                 handler.post(()->{
                     if(requestId!=dictionaryRequestSequence.get()||!myanglishMode||candidates==null
                             ||!phrase.equals(myanglishPhraseBuffer.trim().replaceAll("\\s+"," ")))return;
-                    renderMyanglishSlots(roman,mm,meaning);
+                    renderMyanglishSlots(leftValue,center,rightValue);
                 });
             });
         }catch(java.util.concurrent.RejectedExecutionException ignored){}
@@ -2791,6 +2795,7 @@ public class MayMiImeService extends InputMethodService {
     private String myanglishEnglishFallback(String roman,String myanmar){
         String key=roman.toLowerCase(java.util.Locale.ROOT).trim().replaceAll("\\s+"," ");
         if("nay kaung lar".equals(key)||"nay kaung la".equals(key))return "How are you?";
+        if("asinpyaylar".equals(key)||"a sin pyay lar".equals(key))return "Are you okay?";
         if("mingalarpar".equals(key)||"mingalar bar".equals(key)||"mingalabar".equals(key))return "Hello";
         if("kyay zu tin par tal".equals(key)||"kyay zu tin par de".equals(key))return "Thank you";
         if("ma shi bu".equals(key))return "No / Don't have";
@@ -2801,10 +2806,10 @@ public class MayMiImeService extends InputMethodService {
         return "Meaning not in phrasebook yet";
     }
 
-    private void renderMyanglishSlots(String roman,String myanmar,String englishMeaning){
+    private void renderMyanglishSlots(String left,String center,String right){
         if(candidates==null)return;
         candidates.removeAllViews();
-        String[] labels={roman,myanmar,englishMeaning};
+        String[] labels={left,center,right};
         for(int i=0;i<3;i++){
             final String replacement=labels[i];
             TextView slot=new TextView(this);
