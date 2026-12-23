@@ -2224,6 +2224,9 @@ public class MayMiImeService extends InputMethodService {
             @Override public void onStatus(String message){
                 if(session==voiceSessionId)showVoiceStatus(message);
             }
+            @Override public void onRmsChanged(float rmsdB){
+                if(session==voiceSessionId)updateVoiceRms(rmsdB);
+            }
             @Override public void onCandidates(List<String> values){
                 if(session!=voiceSessionId)return;
                 String finalText=values==null||values.isEmpty()?"":values.get(0);
