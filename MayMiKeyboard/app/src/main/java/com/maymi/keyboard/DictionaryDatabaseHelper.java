@@ -94,12 +94,17 @@ public final class DictionaryDatabaseHelper extends SQLiteOpenHelper {
                     // updates corrections and the autocomplete word index without code changes.
                     importPairs(db, "myanmar_spellcheck.txt", "spellcheck");
                     if (!isImported(db, "english_10000_v1")) {
-                        int englishCount = importEnglishWords(db);
-                        ContentValues englishState = new ContentValues();
-                        englishState.put("asset", "english_10000_v1");
-                        englishState.put("imported_at", System.currentTimeMillis());
-                        englishState.put("row_count", englishCount);
-                        db.insertWithOnConflict("import_state", null, englishState, SQLiteDatabase.CONFLICT_REPLACE);
+                        int englishCount;
+                        try { englishCount = importEnglishWords(db); }
+                        catch (Exception unavailable) { englishCount = -1; }
+                        // Missing/unlicensed optional English corpus must not roll back other dictionaries.
+                        if (englishCount >= 0) {
+                            ContentValues englishState = new ContentValues();
+                            englishState.put("asset", "english_10000_v1");
+                            englishState.put("imported_at", System.currentTimeMillis());
+                            englishState.put("row_count", englishCount);
+                            db.insertWithOnConflict("import_state", null, englishState, SQLiteDatabase.CONFLICT_REPLACE);
+                        }
                     }
                     db.setTransactionSuccessful();
                 } finally {
