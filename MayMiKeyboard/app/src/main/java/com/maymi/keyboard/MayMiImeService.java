@@ -133,6 +133,7 @@ public class MayMiImeService extends InputMethodService {
     private volatile boolean serviceDestroyed=false;
     private volatile OfflineDictionaryDb dictionaryDb;
     private volatile DictionaryDatabaseHelper assetDictionaryDb;
+    private volatile java.util.Map<String,Integer> englishWordFrequencies=Collections.emptyMap();
     private SpeechRecognizer speechRecognizer;
     private final ExecutorService dictionaryExecutor=Executors.newSingleThreadExecutor();
     private final ThreadPoolExecutor suggestionExecutor=new ThreadPoolExecutor(1,1,0L,
@@ -249,9 +250,11 @@ public class MayMiImeService extends InputMethodService {
                 catch(Throwable t){android.util.Log.e("MayMiImeService","Offline dictionary initialization failed",t);}
                 try{
                     assetDictionaryDb=DictionaryDatabaseHelper.getInstance(this);
-                    assetDictionaryDb.importAssetsAsync(dictionaryExecutor,()->handler.post(()->{
-                        if(!serviceDestroyed)refreshCandidates();
-                    }));
+                    assetDictionaryDb.importAssetsAsync(dictionaryExecutor,()->{
+                        try{englishWordFrequencies=assetDictionaryDb.loadEnglishWordFrequencies();}
+                        catch(Throwable t){android.util.Log.w("MayMiImeService","English autocorrect dictionary unavailable",t);}
+                        handler.post(()->{if(!serviceDestroyed)refreshCandidates();});
+                    });
                 }catch(Throwable t){android.util.Log.e("MayMiImeService","Asset dictionary initialization failed",t);}
                 try{
                     myanglishDictionary=new MyanglishDictionary(this,()->handler.post(()->{
@@ -2362,6 +2365,11 @@ public class MayMiImeService extends InputMethodService {
                 }
                 lastSpaceTapTime=now;
             }else if(!value.isEmpty())lastSpaceTapTime=0;
+            if(!privateInputField&&autoCorrectEnabled
+                    &&(" ".equals(value)||"\\n".equals(value)||".".equals(value)||",".equals(value)
+                    ||"!".equals(value)||"?".equals(value)||";".equals(value)||":".equals(value))){
+                applyEnglishAutoCorrection(ic,value);
+            }
             safeCommitText(ic,value,1);
             if(value.matches("[A-Za-z]+")){
                 typedBuffer+=value;activeWordBuffer.setLength(0);activeWordBuffer.append(typedBuffer);
@@ -2405,6 +2413,22 @@ public class MayMiImeService extends InputMethodService {
         typedBuffer=MyanmarTextBuffer.keepLastCodePoints(typedBuffer,40);
         refreshCandidates();
     }
+    private void applyEnglishAutoCorrection(InputConnection ic,String terminator){
+        if(ic==null||typedBuffer.length()<3||privateInputField)return;
+        String original=typedBuffer;
+        java.util.Map<String,Integer> words=englishWordFrequencies;
+        if(words.isEmpty())return;
+        String corrected=EnglishAutoCorrector.correct(original,words);
+        if(corrected==null||corrected.equalsIgnoreCase(original))return;
+        deleteBeforeCodePoints(ic,original.codePointCount(0,original.length()));
+        safeCommitText(ic,corrected,1);
+        typedBuffer=corrected;
+        activeWordBuffer.setLength(0);activeWordBuffer.append(corrected);
+        lastAutoCorrectOriginal=original;
+        lastAutoCorrectCorrected=corrected;
+        lastAutoCorrectTerminator=terminator;
+    }
+
     private void applyMyanmarAutoCorrection(InputConnection ic,String terminator){
         if(myanmarSpellChecker==null||typedBuffer.isEmpty())return;
         String original=MyanmarSpellChecker.normalizeWord(typedBuffer);
