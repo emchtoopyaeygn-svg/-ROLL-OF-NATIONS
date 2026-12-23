@@ -110,6 +110,18 @@ public class MayMiImeService extends InputMethodService {
     private final CharacterKeyUpGate characterKeyUpGate=new CharacterKeyUpGate();
     private PopupWindow previewPopup;
     private TextView previewBubble;
+    private Typeface pyidaungsuTypeface;
+    private Typeface pyidaungsu(){
+        if(pyidaungsuTypeface==null){
+            try{pyidaungsuTypeface=Typeface.createFromAsset(getAssets(),"fonts/Pyidaungsu.ttf");}
+            catch(Exception e){android.util.Log.w("MayMiImeService","Pyidaungsu.ttf missing; using system regular font",e);pyidaungsuTypeface=Typeface.create("sans-serif",Typeface.NORMAL);}
+        }
+        return pyidaungsuTypeface;
+    }
+    private void applyKeyboardFont(TextView view){
+        if(view!=null)view.setTypeface(pyidaungsu(),Typeface.NORMAL);
+    }
+
     private final Handler handler=new Handler(Looper.getMainLooper());
     private final Handler suggestionHandler=new Handler(Looper.getMainLooper());
     private Runnable pendingSuggestionRunnable;
@@ -1058,7 +1070,7 @@ public class MayMiImeService extends InputMethodService {
         label.setText("ပါဠ်ဆင့်");
         label.setTextColor(ink);
         label.setTextSize(12);
-        label.setTypeface(Typeface.create("sans-serif-medium",Typeface.NORMAL));
+        applyKeyboardFont(label);
         styleToolbarLabel(label);
         tab.addView(label);
         row.addView(tab,mainToolbarTabParams());
@@ -1333,8 +1345,8 @@ public class MayMiImeService extends InputMethodService {
         v.setTextSize(targetTextSize);
         v.setTextColor(ink);
         v.setGravity(Gravity.CENTER); v.setSingleLine(true); v.setMaxLines(1);
-        v.setEllipsize(null); v.setTypeface(Typeface.DEFAULT,Typeface.BOLD);
-        if(liquidGlassTheme){v.setTextColor(0xFFFFFFFF);v.setTypeface(Typeface.DEFAULT,Typeface.BOLD);}
+        v.setEllipsize(null); applyKeyboardFont(v);
+        if(liquidGlassTheme){v.setTextColor(0xFFFFFFFF);applyKeyboardFont(v);}
         if(v.getCurrentTextColor()==Color.WHITE){
             v.setShadowLayer(dp(1.5f),0,dp(1.2f),0xB3000000);
         }
@@ -1470,7 +1482,7 @@ public class MayMiImeService extends InputMethodService {
     }
     private void initializePreviewPopup(){
         if(previewPopup!=null)return;
-        TextView bubble=new TextView(this);previewBubble=bubble;bubble.setTextSize(27);bubble.setTextColor(liquidGlassTheme?Color.WHITE:Color.rgb(30,31,36));bubble.setGravity(Gravity.CENTER);
+        TextView bubble=new TextView(this);previewBubble=bubble;applyKeyboardFont(bubble);bubble.setTextSize(27);bubble.setTextColor(liquidGlassTheme?Color.WHITE:Color.rgb(30,31,36));bubble.setGravity(Gravity.CENTER);
         if(liquidGlassTheme){
             GradientDrawable glass=new GradientDrawable();
             glass.setColor(0xB3FFFFFF);
@@ -1512,7 +1524,7 @@ public class MayMiImeService extends InputMethodService {
         LinearLayout choices=new LinearLayout(this);choices.setPadding(dp(5),dp(5),dp(5),dp(5));
         choices.setBackground(liquidGlassTheme?round(Color.WHITE,dp(12)):round(Color.rgb(48,50,58),dp(12)));
         for(String option:options){
-            TextView t=new TextView(this);t.setText(option);t.setTextSize(19);t.setTextColor(Color.WHITE);
+            TextView t=new TextView(this);applyKeyboardFont(t);t.setText(option);t.setTextSize(19);t.setTextColor(Color.WHITE);
             if(liquidGlassTheme)t.setShadowLayer(dp(3),0,dp(1),0xCC000000);
             t.setGravity(Gravity.CENTER);t.setPadding(dp(9),dp(7),dp(9),dp(7));
             choices.addView(t);bindActionKey(t,()->{typeText(option);if(previewPopup!=null&&previewPopup.isShowing())previewPopup.dismiss();});
@@ -1578,7 +1590,7 @@ public class MayMiImeService extends InputMethodService {
         title.setTextColor(accent);
         if(liquidGlassTheme)title.setShadowLayer(dp(3),0,dp(1),0xCC000000);
         title.setTextSize(15);
-        title.setTypeface(Typeface.DEFAULT_BOLD);
+        applyKeyboardFont(title);
         title.setGravity(Gravity.CENTER_VERTICAL);
         header.addView(title,new LinearLayout.LayoutParams(0,-1,1f));
 
@@ -1621,14 +1633,14 @@ public class MayMiImeService extends InputMethodService {
         TextView symbolsKey=key("?၁၂၃",true,13);
         symbolsKey.setGravity(Gravity.CENTER);
         symbolsKey.setIncludeFontPadding(false);
-        symbolsKey.setTypeface(Typeface.create("sans-serif-medium",Typeface.BOLD));
+        applyKeyboardFont(symbolsKey);
         symbolsKey.setContentDescription("သင်္ကေတများ ဖွင့်ရန်");
         addPaliBottomView(bottom,symbolsKey,1.65f);
         bindActionKey(symbolsKey,()->{paliMode=false;symbols=true;shift=false;rebuild();});
         addPaliBottomIcon(bottom,R.drawable.ic_keyboard_emoji,"Emoji",1.0f,this::showEmojiPicker);
         addPaliBottomIcon(bottom,R.drawable.ic_keyboard_globe,"ဘာသာစကားပြောင်းရန်",1.0f,this::cycleInputMode);
         TextView space=key("ပါဠိ",true,15);
-        space.setTypeface(Typeface.DEFAULT_BOLD);
+        applyKeyboardFont(space);
         space.setContentDescription("ပါဠိ စကားလုံးကြား အကွာအဝေး ထည့်ရန်");
         addPaliBottomView(bottom,space,3.2f);
         bindActionKey(space,()->finishWith(" "));
@@ -1698,16 +1710,16 @@ public class MayMiImeService extends InputMethodService {
             item.setTextColor(ink);
             // Keep Pali conjuncts crisp: heavy bold strokes can visually merge
             // virama/medial marks in stacked Myanmar glyphs on some Android fonts.
-            item.setTypeface(Typeface.create("sans-serif",Typeface.NORMAL));
+            applyKeyboardFont(item);
             item.setGravity(Gravity.CENTER);
             item.setSingleLine(true);
             item.setMaxLines(1);
             item.setIncludeFontPadding(true);
             item.setLetterSpacing(0f);
-            item.setPadding(dp(2),dp(1),dp(2),dp(1));
+            item.setPadding(dp(2),0,dp(2),0);
             item.setBackground(createKeyBackground(false));
             RecyclerView.LayoutParams params=new RecyclerView.LayoutParams(
-                    ViewGroup.LayoutParams.MATCH_PARENT,dp(46));
+                    ViewGroup.LayoutParams.MATCH_PARENT,dp(50));
             params.setMargins(dp(2),dp(2),dp(2),dp(2));
             item.setLayoutParams(params);
             return new Holder(item);
@@ -1716,7 +1728,7 @@ public class MayMiImeService extends InputMethodService {
             String conjunct=PALI[position];
             // Three-code-point conjuncts need a touch more breathing room.
             int codePoints=conjunct.codePointCount(0,conjunct.length());
-            holder.label.setTextSize(codePoints>=3?18.5f:20f);
+            holder.label.setTextSize(codePoints>=3?15.0f:16.0f);
             holder.label.setText(conjunct);
             holder.label.setContentDescription(conjunct);
             bindCharacterKey(holder.label,()->typeText(conjunct),conjunct);
@@ -2183,7 +2195,7 @@ public class MayMiImeService extends InputMethodService {
             TextView option=key(value,false,17);
             boolean darkCandidates=liquidGlassTheme||bg==Color.rgb(22,22,24);
             option.setTextColor(liquidGlassTheme||darkCandidates?Color.WHITE:Color.rgb(15,23,42));
-            option.setTypeface(Typeface.DEFAULT,Typeface.BOLD);
+            applyKeyboardFont(option);
             if(liquidGlassTheme)option.setShadowLayer(dp(3),0,dp(1),0xCC000000);
             option.setGravity(Gravity.CENTER);
             option.setSingleLine(true);
@@ -3007,7 +3019,7 @@ public class MayMiImeService extends InputMethodService {
                     &&word.equals(myanmarSpellChecker.correct(typedBuffer));
             t.setText((orthographyMatch?"✓ ":"")+word);t.setTextSize(13);
             t.setTextColor(liquidGlassTheme?Color.WHITE:(primary?Color.WHITE:ink));
-            if(liquidGlassTheme){t.setTypeface(Typeface.DEFAULT,Typeface.BOLD);t.setShadowLayer(dp(3),0,dp(1),0xCC000000);}
+            if(liquidGlassTheme){applyKeyboardFont(t);t.setShadowLayer(dp(3),0,dp(1),0xCC000000);}
             if(orthographyMatch)t.setBackground(round(Color.rgb(65,91,76),dp(7)));
             t.setGravity(Gravity.CENTER);t.setSingleLine(true);t.setEllipsize(android.text.TextUtils.TruncateAt.END);
             t.setPadding(dp(6),0,dp(6),0);
