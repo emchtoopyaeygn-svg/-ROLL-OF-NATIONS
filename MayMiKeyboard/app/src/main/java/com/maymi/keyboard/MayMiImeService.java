@@ -682,8 +682,6 @@ public class MayMiImeService extends InputMethodService {
         v.setContentDescription("လက်ရှိဘာသာစကား: "+label+"။ ဘယ်ညာပွတ်၍ ဘာသာစကားပြောင်းရန်");
         LinearLayout.LayoutParams p=new LinearLayout.LayoutParams(0,keyDp(40),weight);
         p.setMargins(dp(2),keyDp(1),dp(2),keyDp(1));row.addView(v,p);
-        final float[] downX={0f};
-        final float swipeThreshold=dp(42);
         final float[] downX={0f},downY={0f},lastCursorX={0f};
         final boolean[] trackpad={false};
         final float swipeThreshold=dp(42),cursorStep=dp(12);
