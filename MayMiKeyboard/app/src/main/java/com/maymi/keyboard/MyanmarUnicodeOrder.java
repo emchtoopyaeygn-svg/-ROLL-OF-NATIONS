@@ -54,7 +54,21 @@ public final class MyanmarUnicodeOrder {
             StringBuilder cluster = new StringBuilder();
             cluster.appendCodePoint(cps[i++]);
 
-            // Keep stacked consonants immediately after their parent consonant.
+            // Keep a kinzi sequence and its following base inside this
+            // consonant cluster before appending medials and vowel signs.
+            while (i + 3 < cps.length && cps[i] == 0x1004
+                    && cps[i + 1] == 0x103A && cps[i + 2] == 0x1039
+                    && isBase(cps[i + 3])) {
+                cluster.appendCodePoint(cps[i++]);
+                cluster.appendCodePoint(cps[i++]);
+                cluster.appendCodePoint(cps[i++]);
+                cluster.appendCodePoint(cps[i++]);
+                while (i + 1 < cps.length && cps[i] == 0x1039 && isBase(cps[i + 1])) {
+                    cluster.appendCodePoint(cps[i++]);
+                    cluster.appendCodePoint(cps[i++]);
+                }
+            }
+            // Keep ordinary stacked consonants immediately after their parent.
             while (i + 1 < cps.length && cps[i] == 0x1039 && isBase(cps[i + 1])) {
                 cluster.appendCodePoint(cps[i++]);
                 cluster.appendCodePoint(cps[i++]);
