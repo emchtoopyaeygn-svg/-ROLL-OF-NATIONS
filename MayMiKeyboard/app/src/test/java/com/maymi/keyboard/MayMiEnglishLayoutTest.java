@@ -69,9 +69,12 @@ public class MayMiEnglishLayoutTest {
             assertEnglishRow(row2, "asdfghjkl", root);
             assertEquals(View.VISIBLE, row3.getVisibility());
             assertTrue("Weighted English action row must fill its share of the fixed body",row3.getMeasuredHeight()>0);
-            assertEquals("All three English rows share equal available height",
-                    row1.getMeasuredHeight(),row2.getMeasuredHeight());
-            assertEquals(row2.getMeasuredHeight(),row3.getMeasuredHeight());
+            int row1Height=row1.getMeasuredHeight();
+            int row2Height=row2.getMeasuredHeight();
+            int row3Height=row3.getMeasuredHeight();
+            assertTrue("Weighted English rows may differ by at most one pixel from integer rounding",
+                    Math.abs(row1Height-row2Height)<=1 && Math.abs(row2Height-row3Height)<=1
+                            && Math.abs(row1Height-row3Height)<=1);
             assertEquals("Third row contains Shift, seven letters, and Backspace",
                     9, row3.getChildCount());
             assertEquals(View.VISIBLE, row3.getChildAt(0).getVisibility());
