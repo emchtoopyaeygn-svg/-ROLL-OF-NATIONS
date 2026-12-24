@@ -2605,7 +2605,7 @@ public class MayMiImeService extends InputMethodService {
             int available=activeSyllableBuilder.codePointCount(0,activeSyllableBuilder.length());
             deleteCount=Math.max(1,Math.min(deleteCount,available));
             int cut=activeSyllableBuilder.length();
-            for(int i=0;i<deleteCount;i--){
+            for(int i=0;i<deleteCount;i++){
                 int cp=Character.codePointBefore(activeSyllableBuilder,cut);
                 cut-=Character.charCount(cp);
             }
