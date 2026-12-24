@@ -465,6 +465,9 @@ public class MayMiImeService extends InputMethodService {
         catch(Throwable t){logImeFailure("onCreateInputView",t);FrameLayout fallback=new FrameLayout(this);fallback.setBackgroundColor(Color.rgb(22,22,24));return fallback;}
     }
     private View onCreateInputViewInternal(){
+        // A new IME root owns a new panel; cached layers from a previous root
+        // must be reattached by rebuilding once for this recreated view tree.
+        cachedKeyboardSignature="";
         panel=new LinearLayout(this); panel.setOrientation(LinearLayout.VERTICAL);
         panel.setPadding(dp(isLandscape()?18:4),0,dp(isLandscape()?18:4),0); applyPanelFrame();
         rebuild();
