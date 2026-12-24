@@ -2843,13 +2843,13 @@ public class MayMiImeService extends InputMethodService {
         if(value==null)return;
         InputConnection ic=getCurrentInputConnection();if(ic==null)return;
         lastTextKeyProcessAt=android.os.SystemClock.uptimeMillis();
-        if(" ".equals(value)||"\n".equals(value)||"၊".equals(value)||"။".equals(value)||".".equals(value))
-            learnWordOrPhrase();
         if(currentLanguageMode()==LanguageMode.PALI&&preposedInputState.hasPending()){
             clearPendingPreposed(ic);
         }
         if(!english&&typedBuffer.endsWith("္")
                 &&(" ".equals(value)||"၊".equals(value)||"။".equals(value)))return;
+        if(" ".equals(value)||"\n".equals(value)||"၊".equals(value)||"။".equals(value)||".".equals(value))
+            learnWordOrPhrase();
         if(currentLanguageMode()==LanguageMode.ENGLISH){
             // Standard English stays verbatim and tracks only the active word locally.
             if(" ".equals(value)&&!privateInputField){
@@ -2943,6 +2943,7 @@ public class MayMiImeService extends InputMethodService {
     private void learnWordOrPhrase() {
         LanguageMode mode=currentLanguageMode();
         if(privateInputField||(mode!=LanguageMode.MYANMAR&&mode!=LanguageMode.ENGLISH))return;
+        if(mode==LanguageMode.MYANMAR&&typedBuffer!=null&&typedBuffer.endsWith("္"))return;
         DictionaryDatabaseHelper database=assetDictionaryDb;
         InputConnection connection=getCurrentInputConnection();
         if(database==null||connection==null)return;
