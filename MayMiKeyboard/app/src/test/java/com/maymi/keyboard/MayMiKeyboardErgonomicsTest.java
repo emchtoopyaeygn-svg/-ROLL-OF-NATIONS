@@ -96,13 +96,13 @@ public class MayMiKeyboardErgonomicsTest {
         View settings=toolbar.getChildAt(2);
         LinearLayout.LayoutParams toolsParams=(LinearLayout.LayoutParams)settings.getLayoutParams();
         assertEquals("Clipboard and settings tools stay compact and unweighted",0f,toolsParams.weight,0.001f);
-        assertEquals("Top-right tools width is 73dp",dp(service,73),toolsParams.width);
+        assertEquals("Top-right tools width is 81dp",dp(service,81),toolsParams.width);
         assertEquals("Top-right tools height is 38dp",dp(service,38),toolsParams.height);
         assertEquals("Top-right tools must contain clipboard, divider, and settings",3,((ViewGroup)settings).getChildCount());
         View clipboardButton=((ViewGroup)settings).getChildAt(0);
         LinearLayout.LayoutParams clipboardParams=(LinearLayout.LayoutParams)clipboardButton.getLayoutParams();
-        assertEquals("Clipboard button width is 36dp",dp(service,36),clipboardParams.width);
-        assertEquals("Clipboard button height is 38dp",dp(service,38),clipboardParams.height);
+        assertEquals("Clipboard button width is 38dp",dp(service,38),clipboardParams.width);
+        assertEquals("Clipboard button height is 40dp",dp(service,40),clipboardParams.height);
         View divider=((ViewGroup)settings).getChildAt(1);
         LinearLayout.LayoutParams dividerParams=(LinearLayout.LayoutParams)divider.getLayoutParams();
         assertEquals("Clipboard/settings divider is a hairline",Math.max(1,dp(service,0.8f)),dividerParams.width);
