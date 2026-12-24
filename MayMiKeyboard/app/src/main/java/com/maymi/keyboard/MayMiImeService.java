@@ -167,6 +167,7 @@ public class MayMiImeService extends InputMethodService {
     private final Handler handler=new Handler(Looper.getMainLooper());
     private final Handler suggestionHandler=new Handler(Looper.getMainLooper());
     private Runnable pendingSuggestionRunnable;
+    private Runnable candidateRefreshRunnable;
     private int pendingCandidateRefreshId;
     private final Runnable candidateRefreshTask=()->{
         int requestId=pendingCandidateRefreshId;
