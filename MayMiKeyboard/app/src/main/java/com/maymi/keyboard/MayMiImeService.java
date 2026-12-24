@@ -2843,6 +2843,8 @@ public class MayMiImeService extends InputMethodService {
         if(value==null)return;
         InputConnection ic=getCurrentInputConnection();if(ic==null)return;
         lastTextKeyProcessAt=android.os.SystemClock.uptimeMillis();
+        if(" ".equals(value)||"\n".equals(value)||"၊".equals(value)||"။".equals(value)||".".equals(value))
+            learnWordOrPhrase();
         if(currentLanguageMode()==LanguageMode.PALI&&preposedInputState.hasPending()){
             clearPendingPreposed(ic);
         }
@@ -2936,6 +2938,109 @@ public class MayMiImeService extends InputMethodService {
         lastAutoCorrectOriginal=original;
         lastAutoCorrectCorrected=corrected;
         lastAutoCorrectTerminator=terminator;
+    }
+
+    private void learnWordOrPhrase() {
+        LanguageMode mode=currentLanguageMode();
+        if(privateInputField||(mode!=LanguageMode.MYANMAR&&mode!=LanguageMode.ENGLISH))return;
+        DictionaryDatabaseHelper database=assetDictionaryDb;
+        InputConnection connection=getCurrentInputConnection();
+        if(database==null||connection==null)return;
+        final boolean englishMode=mode==LanguageMode.ENGLISH;
+        try {
+            CharSequence before=connection.getTextBeforeCursor(128,0);
+            String context=before==null?"":before.toString();
+            String composing=typedBuffer==null?"":typedBuffer;
+            if(!composing.isEmpty()&&!context.endsWith(composing))context+=composing;
+            context=context.replaceAll("[၊။,.!?;:]+"," ").trim();
+            if(context.isEmpty())return;
+            String[] tokens=context.split("\\s+");
+            String last=tokens[tokens.length-1];
+            List<String> entries=new ArrayList<>();
+            if(DictionaryDatabaseHelper.isValidPersonalEntry(
+                    DictionaryDatabaseHelper.normalizePersonalEntry(last,englishMode),englishMode))
+                entries.add(last);
+            if(tokens.length>=2){
+                String phrase=tokens[tokens.length-2]+" "+last;
+                if(phrase.length()<=32&&DictionaryDatabaseHelper.isValidPersonalEntry(
+                        DictionaryDatabaseHelper.normalizePersonalEntry(phrase,englishMode),englishMode))
+                    entries.add(phrase);
+            }
+            if(entries.isEmpty())return;
+            final List<String> learned=new ArrayList<>(entries);
+            dictionaryExecutor.execute(()->{
+                for(String entry:learned){
+                    try{
+                        if(database.learnWordOrPhrase(entry,englishMode))
+                            handler.post(()->invalidatePersonalSuggestionCache(entry,englishMode));
+                    }catch(Throwable error){
+                        android.util.Log.w("MayMiImeService","Personal dictionary learning failed",error);
+                    }
+                }
+            });
+        }catch(Throwable error){
+            android.util.Log.w("MayMiImeService","Could not extract personal dictionary entry",error);
+        }
+    }
+
+    private void invalidatePersonalSuggestionCache(String word,boolean englishMode) {
+        String namespace=englishMode?"ENGLISH:":"MYANMAR:";
+        java.util.Map<String,List<String>> cached=suggestionL1Cache.snapshot();
+        for(String key:cached.keySet()){
+            if(key.startsWith(namespace)&&word.startsWith(key.substring(namespace.length())))
+                suggestionL1Cache.remove(key);
+        }
+    }
+
+    private void forgetPersonalSuggestion(String word) {
+        DictionaryDatabaseHelper database=assetDictionaryDb;
+        if(database==null||word==null)return;
+        final boolean englishMode=currentLanguageMode()==LanguageMode.ENGLISH;
+        try{
+            dictionaryExecutor.execute(()->{
+                int removed;
+                try{removed=database.deletePersonalEntry(word);}
+                catch(Throwable error){android.util.Log.w("MayMiImeService","Could not forget personal word",error);return;}
+                handler.post(()->{
+                    invalidatePersonalSuggestionCache(word,englishMode);
+                    Toast.makeText(this,removed>0?(isEnUi?"Removed":"ဖျက်ပြီးပါပြီ")
+                            :(isEnUi?"Not a personal entry":"ကိုယ်ပိုင်စကားစု မဟုတ်ပါ"),Toast.LENGTH_SHORT).show();
+                    lastRenderedSuggestionKey="";
+                    refreshCandidates();
+                });
+            });
+        }catch(java.util.concurrent.RejectedExecutionException ignored){}
+    }
+
+    private void bindSuggestionChip(TextView view,String word) {
+        if(view==null)return;
+        final boolean[] longPressed={false};
+        final float[] downX={0f},downY={0f};
+        final Runnable longPress=()->{
+            longPressed[0]=true;
+            view.setPressed(false);
+            forgetPersonalSuggestion(word);
+        };
+        view.setOnTouchListener((target,event)->{
+            switch(event.getActionMasked()){
+                case MotionEvent.ACTION_DOWN:
+                    longPressed[0]=false;downX[0]=event.getX();downY[0]=event.getY();
+                    target.setPressed(true);
+                    handler.postDelayed(longPress,android.view.ViewConfiguration.getLongPressTimeout());
+                    return true;
+                case MotionEvent.ACTION_MOVE:
+                    if(Math.abs(event.getX()-downX[0])>dp(12)||Math.abs(event.getY()-downY[0])>dp(12))
+                        handler.removeCallbacks(longPress);
+                    return true;
+                case MotionEvent.ACTION_UP:
+                    handler.removeCallbacks(longPress);target.setPressed(false);
+                    if(!longPressed[0]){playKeySound(AudioManager.FX_KEYPRESS_STANDARD);chooseCandidate(word);}
+                    return true;
+                case MotionEvent.ACTION_CANCEL:
+                    handler.removeCallbacks(longPress);target.setPressed(false);return true;
+                default:return true;
+            }
+        });
     }
 
     private void finishWith(String value){typeText(value);}
@@ -3097,6 +3202,7 @@ public class MayMiImeService extends InputMethodService {
     private void enterActionInternal(){
         lastTextKeyProcessAt=android.os.SystemClock.uptimeMillis();
         InputConnection ic=getCurrentInputConnection();if(ic==null)return;
+        learnWordOrPhrase();
 
         // End the current Myanmar syllable before dispatching Enter.
         activeSyllableBuilder.setLength(0);
@@ -3453,7 +3559,9 @@ public class MayMiImeService extends InputMethodService {
                 if(assets!=null){
                     assetCorrection=assets.findCorrection(prefix);
                     if(requestId!=latestQueryId.get()||serviceDestroyed)return;
-                    assetSpellings=assets.spellcheckPrefix(prefix,3);
+                    assetSpellings=assets.myanmarDictionaryPrefix(prefix,3);
+                    for(String spelling:assets.spellcheckPrefix(prefix,3))
+                        if(!assetSpellings.contains(spelling))assetSpellings.add(spelling);
                 }
                 final String correctionResult=assetCorrection;
                 final List<String> spellingResults=assetSpellings;
@@ -3659,7 +3767,7 @@ public class MayMiImeService extends InputMethodService {
             }
             LinearLayout.LayoutParams p=new LinearLayout.LayoutParams(0,dp(31),1);
             p.setMargins(dp(2),dp(2),dp(2),dp(2));candidates.addView(t,p);
-            bindActionKey(t,()->chooseCandidate(word));
+            bindSuggestionChip(t,word);
         }
     }
 }
