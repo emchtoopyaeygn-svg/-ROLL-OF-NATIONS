@@ -51,16 +51,16 @@ public class MayMiFunctionButtonsTest {
         assertTrue("Globe ACTION_UP must switch to English",state(service,"english"));
     }
 
-    @Test public void spacebarSwipeSwitchesLanguageMode()throws Exception{
+    @Test public void spacebarSwipeKeepsTypingLanguageMode()throws Exception{
         MayMiImeService service=Robolectric.buildService(MayMiImeService.class).create().get();
         View root=service.onCreateInputView();
-        View space=find(root,"လက်ရှိဘာသာစကား: မြန်မာ။ ဘယ်ညာပွတ်၍ ဘာသာစကားပြောင်းရန်");
+        View space=find(root,"လက်ရှိစာရိုက်ပုံစံ: မြန်မာ။ ဘယ်ညာပွတ်၍ cursor ရွှေ့ရန်");
         if(space==null)throw new AssertionError("Myanmar spacebar not found");
         space.layout(0,0,240,90);
         long now=android.os.SystemClock.uptimeMillis();
         space.dispatchTouchEvent(MotionEvent.obtain(now,now,MotionEvent.ACTION_DOWN,15,45,0));
         space.dispatchTouchEvent(MotionEvent.obtain(now,now+30,MotionEvent.ACTION_UP,130,45,0));
-        assertTrue("Spacebar swipe must toggle to English",state(service,"english"));
+        assertFalse("Spacebar swipe is the cursor trackpad; language changes only with Globe",state(service,"english"));
     }
 
     @Test public void paliHandwritingAndSettingsRespond()throws Exception{
