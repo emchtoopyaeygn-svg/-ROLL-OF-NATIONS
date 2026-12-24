@@ -862,8 +862,8 @@ public class MayMiImeService extends InputMethodService {
         candidates.setClipChildren(false);
         createCandidateSlots();
         // Keep a stable strip height; unused slots are INVISIBLE, never removed.
-        candidates.setVisibility(View.INVISIBLE);
-        panel.addView(candidates,new LinearLayout.LayoutParams(-1,dp(isLandscape()?32:38)));
+        panel.addView(candidates,new LinearLayout.LayoutParams(-1,0));
+        setCandidatesStripVisible(false);
         refreshCandidates();
 
         rebuildStage="building character rows";
@@ -3832,8 +3832,17 @@ public class MayMiImeService extends InputMethodService {
     }
     private void setCandidatesStripVisible(boolean visible){
         if(candidates==null)return;
+        ViewGroup.LayoutParams rawParams=candidates.getLayoutParams();
+        if(rawParams instanceof LinearLayout.LayoutParams){
+            LinearLayout.LayoutParams params=(LinearLayout.LayoutParams)rawParams;
+            int targetHeight=visible?dp(isLandscape()?32:38):0;
+            if(params.height!=targetHeight){
+                params.height=targetHeight;
+                candidates.setLayoutParams(params);
+            }
+        }
         candidates.setAlpha(visible?1f:0f);
-        candidates.setVisibility(visible?View.VISIBLE:View.INVISIBLE);
+        candidates.setVisibility(visible?View.VISIBLE:View.GONE);
     }
 
     private void renderSelectAllChip(){
