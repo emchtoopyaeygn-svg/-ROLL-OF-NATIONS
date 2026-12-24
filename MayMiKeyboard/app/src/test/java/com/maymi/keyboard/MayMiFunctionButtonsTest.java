@@ -39,6 +39,12 @@ public class MayMiFunctionButtonsTest {
         view.dispatchTouchEvent(MotionEvent.obtain(now,now,MotionEvent.ACTION_DOWN,110,50,0));
         view.dispatchTouchEvent(MotionEvent.obtain(now,now+35,MotionEvent.ACTION_UP,110,50,0));
     }
+    private static void setBoolean(MayMiImeService service,String name,boolean value)throws Exception{
+        Field field=MayMiImeService.class.getDeclaredField(name);field.setAccessible(true);field.setBoolean(service,value);
+    }
+    private static void rebuild(MayMiImeService service)throws Exception{
+        java.lang.reflect.Method method=MayMiImeService.class.getDeclaredMethod("rebuild");method.setAccessible(true);method.invoke(service);
+    }
     private static boolean state(MayMiImeService service,String name)throws Exception{
         Field field=MayMiImeService.class.getDeclaredField(name);field.setAccessible(true);return field.getBoolean(service);
     }
@@ -46,12 +52,15 @@ public class MayMiFunctionButtonsTest {
     @Test public void smartQuickPanelOpensAndClipboardHistoryRemainsAccessible()throws Exception{
         MayMiImeService service=Robolectric.buildService(MayMiImeService.class).create().get();
         View root=service.onCreateInputView();
-        assertTrue("Quick panel is always visible without a toolbar toggle",find(root,"🌐 Translate")!=null);
+        setBoolean(service,"english",true);
+        rebuild(service);
+        root=service.onCreateInputView();
+        assertTrue("Quick panel is always visible above English keycaps without a toolbar toggle",find(root,"🌐 Translate")!=null);
         assertTrue("AI rewrite action is visible in the panel",find(root,"✨ Rewrite")!=null);
         assertTrue("GIF action is visible in the panel",find(root,"🎬 GIF")!=null);
         assertTrue("Sticker action is visible in the panel",find(root,"🎭 Sticker")!=null);
         assertTrue("Text shortcuts action is visible in the panel",find(root,"🔤 Shortcuts")!=null);
-        tap(find(root,"📋 Clipboard"));
+        tap(find(root,"Smart Quick Panel"));
         assertTrue("Clipboard toolbar button still opens clipboard history",state(service,"clipboardOpen"));
         assertFalse("Clipboard remains independent of the always-visible panel",state(service,"smartQuickOpen"));
     }
