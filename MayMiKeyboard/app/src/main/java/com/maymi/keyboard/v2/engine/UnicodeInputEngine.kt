@@ -3,9 +3,8 @@ package com.maymi.keyboard.v2.engine
 import com.maymi.keyboard.v2.model.KeyboardStyle
 
 /**
- * Minimal Unicode-mode buffer implementation.
- * This is the foundation only; key mapping and Myanmar syllable composition
- * will be implemented after the Unicode layout specification is validated.
+ * Initial Unicode-mode engine.
+ * The keyboard's visual key map is kept outside this text-composition layer.
  */
 class UnicodeInputEngine : MyanmarInputEngine {
     override val style: KeyboardStyle = KeyboardStyle.UNICODE
@@ -13,6 +12,7 @@ class UnicodeInputEngine : MyanmarInputEngine {
 
     override fun insert(key: String): String {
         buffer.append(key)
+        buffer.replace(MyanmarUnicodeRules.normalizeCommonSignOrder(buffer.text))
         return buffer.text
     }
 
