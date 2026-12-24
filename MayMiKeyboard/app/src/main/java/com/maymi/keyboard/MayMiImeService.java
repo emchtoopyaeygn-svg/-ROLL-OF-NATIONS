@@ -1690,11 +1690,15 @@ public class MayMiImeService extends InputMethodService {
         card.setOrientation(LinearLayout.VERTICAL);
         card.setGravity(Gravity.FILL);
         card.setPadding(dp(14),dp(10),dp(14),dp(10));
-        GradientDrawable background=new GradientDrawable();
-        background.setColor(0xF2151B28);
+        GradientDrawable background=liquidGlassTheme
+                ?new GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM,
+                    new int[]{0xE64C5B78,0xE619263B})
+                :new GradientDrawable();
+        if(!liquidGlassTheme)background.setColor(0xF2151B28);
         background.setCornerRadius(dp(14));
-        background.setStroke(Math.max(1,dp(1)),0x35FFFFFF);
+        background.setStroke(Math.max(1,dp(1)),liquidGlassTheme?0x99D9EEFF:0x35FFFFFF);
         card.setBackground(background);
+        if(liquidGlassTheme)card.setElevation(dp(5));
 
         LinearLayout heading=new LinearLayout(this);
         heading.setGravity(Gravity.CENTER_VERTICAL);
@@ -1738,11 +1742,15 @@ public class MayMiImeService extends InputMethodService {
                 item.setMaxLines(3);
                 item.setEllipsize(android.text.TextUtils.TruncateAt.END);
                 item.setPadding(dp(11),dp(8),dp(11),dp(8));
-                GradientDrawable itemBackground=new GradientDrawable();
-                itemBackground.setColor(0x443F4B60);
+                GradientDrawable itemBackground=liquidGlassTheme
+                        ?new GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM,
+                            new int[]{0x665F718D,0x4433425D})
+                        :new GradientDrawable();
+                if(!liquidGlassTheme)itemBackground.setColor(0x443F4B60);
                 itemBackground.setCornerRadius(dp(10));
-                itemBackground.setStroke(Math.max(1,dp(1)),0x25FFFFFF);
+                itemBackground.setStroke(Math.max(1,dp(1)),liquidGlassTheme?0x77D8E9FF:0x25FFFFFF);
                 item.setBackground(itemBackground);
+                if(liquidGlassTheme)item.setElevation(dp(2));
                 LinearLayout.LayoutParams itemParams=new LinearLayout.LayoutParams(-1,-2);
                 itemParams.setMargins(0,dp(3),0,dp(3));
                 items.addView(item,itemParams);
