@@ -35,7 +35,9 @@ public class MainActivity extends Activity {
     private EditText unlockCodeInput;
     private LinearLayout premiumCard;
     private TextView keyboardEnabledStatus, keyboardSelectedStatus;
-    private Button enableKeyboardButton, selectKeyboardButton, smsOtpPermissionButton, notificationAccessButton;
+    private Button enableKeyboardButton, selectKeyboardButton, smsOtpPermissionButton;
+    private TextView notificationAccessLabel;
+    private Switch notificationAccessSwitch;
     private static final int SMS_PERMISSION_REQUEST=2417;
     private TextView premiumStatus;
     private static final String PREMIUM_CODE="PeaceOverEverything25101997";
@@ -112,14 +114,21 @@ public class MainActivity extends Activity {
             }else refreshSmsOtpPermissionButton();
         });
 
-        notificationAccessButton=makeButton("");
-        refreshNotificationAccessButton();
+        LinearLayout notificationAccessRow=new LinearLayout(this);
+        notificationAccessRow.setOrientation(LinearLayout.HORIZONTAL);
+        notificationAccessRow.setGravity(android.view.Gravity.CENTER_VERTICAL);
+        notificationAccessRow.setPadding(dp(12),0,dp(8),0);
+        notificationAccessRow.setBackground(surface(Color.rgb(28,31,39),dp(13),Color.rgb(65,72,91)));
+        notificationAccessLabel=label("OTP Notification Access",14,Color.WHITE,true);
+        notificationAccessRow.addView(notificationAccessLabel,new LinearLayout.LayoutParams(0,dp(54),1f));
+        notificationAccessSwitch=new Switch(this);
+        notificationAccessSwitch.setButtonTintList(android.content.res.ColorStateList.valueOf(Color.rgb(171,181,255)));
+        notificationAccessRow.addView(notificationAccessSwitch);
         LinearLayout notificationAccessParams=match();notificationAccessParams.topMargin=dp(8);
-        setup.addView(notificationAccessButton,notificationAccessParams);
-        notificationAccessButton.setOnClickListener(v->{
-            try{startActivity(new Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS));}
-            catch(Exception ignored){Toast.makeText(this,"Notification Access Settings ကို ဖွင့်လို့မရပါ",Toast.LENGTH_SHORT).show();}
-        });
+        setup.addView(notificationAccessRow,notificationAccessParams);
+        notificationAccessRow.setOnClickListener(v->openNotificationAccessSettings());
+        notificationAccessSwitch.setOnCheckedChangeListener((button,checked)->openNotificationAccessSettings());
+        refreshNotificationAccessButton();
 
         root.addView(sectionTitle(ui(R.string.section_appearance)));
         LinearLayout themeCard=card(root);
@@ -318,12 +327,19 @@ public class MainActivity extends Activity {
         return enabled!=null&&enabled.contains(component);
     }
 
+    private void openNotificationAccessSettings(){
+        try{startActivity(new Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS));}
+        catch(Exception ignored){Toast.makeText(this,"Notification Access Settings ကို ဖွင့်လို့မရပါ",Toast.LENGTH_SHORT).show();}
+    }
+
     private void refreshNotificationAccessButton(){
-        if(notificationAccessButton==null)return;
+        if(notificationAccessSwitch==null||notificationAccessLabel==null)return;
         boolean enabled=hasOtpNotificationAccess();
-        notificationAccessButton.setText(enabled?"✓ OTP Notification Access":"OTP Notification Access");
-        notificationAccessButton.setTextColor(enabled?Color.rgb(34,197,94):Color.WHITE);
-        notificationAccessButton.setBackground(surface(Color.rgb(28,38,32),dp(13),enabled?Color.rgb(34,197,94):Color.rgb(83,91,125)));
+        notificationAccessLabel.setText(enabled?"✓ OTP Notification Access":"OTP Notification Access");
+        notificationAccessLabel.setTextColor(enabled?Color.rgb(34,197,94):Color.WHITE);
+        notificationAccessSwitch.setOnCheckedChangeListener(null);
+        notificationAccessSwitch.setChecked(enabled);
+        notificationAccessSwitch.setOnCheckedChangeListener((button,checked)->openNotificationAccessSettings());
     }
 
     @Override public void onRequestPermissionsResult(int requestCode,String[] permissions,int[] grantResults){
