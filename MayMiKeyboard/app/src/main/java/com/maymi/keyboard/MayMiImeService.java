@@ -3789,8 +3789,18 @@ public class MayMiImeService extends InputMethodService {
             candidateSlots[i]=slot;
         }
     }
+    private void ensureCandidateSlotsAttached(){
+        if(candidates==null)return;
+        if(candidateSlots[0]==null||candidateSlots[0].getParent()!=candidates){
+            // Inline autofill temporarily owns this row; restore the fixed slots
+            // only when returning to the regular suggestion renderer.
+            candidates.removeAllViews();
+            createCandidateSlots();
+        }
+    }
     private void setCandidateSlot(int index,String text,Object actionTag,boolean visible){
         if(index<0||index>=candidateSlots.length)return;
+        ensureCandidateSlotsAttached();
         TextView slot=candidateSlots[index];
         if(slot==null)return;
         if(visible){
