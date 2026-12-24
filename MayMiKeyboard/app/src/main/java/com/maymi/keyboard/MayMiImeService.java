@@ -623,9 +623,8 @@ public class MayMiImeService extends InputMethodService {
             if(copiedAt<=0L||age<0L||age>=45_000L)return;
             CharSequence copied=clip.getItemAt(0).coerceToText(this);
             if(copied==null)return;
-            String exact=copied.toString().trim();
-            if(!exact.matches("\\d{4,6}"))return;
-            clipboardOtpCode=exact;
+            if(!OtpCodeParser.isRecentClipboardCode(copied.toString(),copiedAt,System.currentTimeMillis()))return;
+            clipboardOtpCode=copied.toString().trim();
             final String expected=clipboardOtpCode;
             clipboardOtpExpiryRunnable=()->{
                 if(expected.equals(clipboardOtpCode)){
