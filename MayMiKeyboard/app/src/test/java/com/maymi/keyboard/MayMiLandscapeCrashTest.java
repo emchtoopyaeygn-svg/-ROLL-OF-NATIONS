@@ -53,10 +53,10 @@ public class MayMiLandscapeCrashTest {
 
             View panel = getField(service, "panel");
             assertNotNull("keyboard panel must remain attached", panel);
-            assertEquals("landscape panel keeps a balanced 4dp inner inset",
-                    dp(service,4),panel.getPaddingLeft());
-            assertEquals("landscape panel keeps a balanced 4dp inner inset on right",
-                    dp(service,4),panel.getPaddingRight());
+            assertEquals("landscape panel keeps the 18dp safe side inset",
+                    dp(service,18),panel.getPaddingLeft());
+            assertEquals("landscape panel keeps the 18dp safe side inset on right",
+                    dp(service,18),panel.getPaddingRight());
             assertEquals("landscape keyboard must keep only 2dp bottom padding",
                     dp(service,2),root.getPaddingBottom());
             assertTrue("keyboard panel must contain its normal controls",
