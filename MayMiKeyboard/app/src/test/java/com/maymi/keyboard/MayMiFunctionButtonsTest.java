@@ -47,7 +47,9 @@ public class MayMiFunctionButtonsTest {
         MayMiImeService service=Robolectric.buildService(MayMiImeService.class).create().get();
         View root=service.onCreateInputView();
         assertFalse(state(service,"english"));
-        tap(find(root,"ဘာသာစကားပြောင်းရန်"));
+        View globe=find(root,"ဘာသာစကားပြောင်းရန်");
+        if(globe==null)globe=find(root,"Switch language");
+        tap(globe);
         assertTrue("Globe ACTION_UP must switch to English",state(service,"english"));
     }
 
