@@ -71,7 +71,7 @@ public class MayMiEnglishLayoutTest {
             assertEnglishRow(row1, "qwertyuiop", root);
             assertEnglishRow(row2, "asdfghjkl", root);
             assertEquals(View.VISIBLE, row3.getVisibility());
-            assertTrue("Weighted English action row must fill its share of the fixed body",row3.getMeasuredHeight()>0);
+            assertTrue("Natural-height English action row remains visible",row3.getMeasuredHeight()>0);
             int row1Height=row1.getMeasuredHeight();
             int row2Height=row2.getMeasuredHeight();
             int row3Height=row3.getMeasuredHeight();
