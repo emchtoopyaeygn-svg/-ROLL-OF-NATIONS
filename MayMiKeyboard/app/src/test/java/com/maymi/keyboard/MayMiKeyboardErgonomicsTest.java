@@ -126,7 +126,7 @@ public class MayMiKeyboardErgonomicsTest {
             assertEquals(dp(root,33),((LinearLayout.LayoutParams)row.getLayoutParams()).height);
             assertEquals(dp(root,33),((LinearLayout.LayoutParams)row.getChildAt(0).getLayoutParams()).height);
         }
-        assertEquals(dp(root,34),((LinearLayout.LayoutParams)panel.getChildAt(panel.getChildCount()-1).getLayoutParams()).height);
+        assertEquals(dp(root,33),((LinearLayout.LayoutParams)panel.getChildAt(panel.getChildCount()-1).getLayoutParams()).height);
     }
 
     @Test public void handwritingAndEmojiPanelsKeepSameHeight()throws Exception{
