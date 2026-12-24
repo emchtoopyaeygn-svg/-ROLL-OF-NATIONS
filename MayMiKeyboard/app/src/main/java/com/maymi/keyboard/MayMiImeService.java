@@ -570,6 +570,11 @@ public class MayMiImeService extends InputMethodService {
         lastRenderedSuggestionKey="INLINE_AUTOFILL:"+generation;
     }
 
+    public static void notifyOtpUpdated(String code){
+        if(code==null||code.isEmpty())return;
+        notifySmsOtpReceived(code,System.currentTimeMillis());
+    }
+
     public static void notifySmsOtpReceived(String code,long timestamp){
         MayMiImeService service=activeInstance==null?null:activeInstance.get();
         if(service==null)return;
