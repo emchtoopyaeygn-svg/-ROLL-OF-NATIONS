@@ -31,7 +31,7 @@ public class MainActivity extends Activity {
         root.addView(title);
 
         TextView sub = new TextView(this);
-        sub.setText("မြန်မာ + English  •  ဗားရှင်း 0.5.0");
+        sub.setText("မြန်မာ + English  •  ဗားရှင်း 25.10.1997");
         sub.setTextSize(16);
         sub.setTextColor(Color.rgb(80,84,101));
         sub.setPadding(0,dp(5),0,dp(18));
