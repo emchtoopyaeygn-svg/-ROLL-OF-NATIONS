@@ -3759,6 +3759,7 @@ public class MayMiImeService extends InputMethodService {
         for(int i=0;i<3;i++)setSuggestionSlot(i,null,SLOT_HIDDEN);
         if(inlineSuggestionHost!=null)inlineSuggestionHost.setVisibility(View.GONE);
         lastRenderedSuggestionKey="";
+        setCandidatesStripVisible(false);
     }
 
     private void setSuggestionSlot(int index,String value,int kind){
