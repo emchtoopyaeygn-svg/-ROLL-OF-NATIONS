@@ -38,6 +38,15 @@ public class MayMiCrashSafetyTest {
         view.dispatchTouchEvent(MotionEvent.obtain(now,now+35,MotionEvent.ACTION_UP,110,50,0));
     }
 
+    private static boolean isEffectivelyVisible(View view){
+        View current=view;
+        while(current!=null){
+            if(current.getVisibility()!=View.VISIBLE)return false;
+            android.view.ViewParent parent=current.getParent();
+            current=parent instanceof View?(View)parent:null;
+        }
+        return true;
+    }
     @Test public void lifecycleAndEveryVisibleKeyboardControlSurviveTouch() {
         MayMiImeService service=Robolectric.buildService(MayMiImeService.class).create().get();
         // Robolectric's create() invokes the real Service.onCreate lifecycle callback.
@@ -49,6 +58,7 @@ public class MayMiCrashSafetyTest {
         collect(root,controls);
         if(controls.isEmpty())throw new AssertionError("No keyboard controls were rendered");
         for(View control:controls){
+            if(!isEffectivelyVisible(control))continue;
             try{tap(control);}
             catch(Throwable failure){
                 String description=String.valueOf(control.getContentDescription());
