@@ -2932,8 +2932,11 @@ public class MayMiImeService extends InputMethodService {
     }
 
     private void requestEnglishSuggestions(String prefix,int requestId){
-        if(currentLanguageMode()!=LanguageMode.ENGLISH||prefix==null||prefix.isEmpty()
-                ||assetDictionaryDb==null)return;
+        if(currentLanguageMode()!=LanguageMode.ENGLISH||prefix==null||prefix.isEmpty())return;
+        if(assetDictionaryDb==null){
+            if(editorHasText(getCurrentInputConnection()))renderSelectAllChip();
+            return;
+        }
         final String cacheKey="ENGLISH:"+prefix;
         try{
             suggestionExecutor.execute(()->{
