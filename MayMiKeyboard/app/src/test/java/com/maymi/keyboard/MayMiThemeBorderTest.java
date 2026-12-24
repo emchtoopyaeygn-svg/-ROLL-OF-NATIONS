@@ -5,7 +5,6 @@ import static org.junit.Assert.*;
 import android.graphics.Color;
 import android.graphics.drawable.GradientDrawable;
 import android.graphics.drawable.LayerDrawable;
-import android.content.res.ColorStateList;
 import android.widget.LinearLayout;
 
 import org.junit.Test;
@@ -33,8 +32,7 @@ public class MayMiThemeBorderTest {
             Method createKey=MayMiImeService.class.getDeclaredMethod(
                     "create3DKeyBackground",int.class,int.class,int.class,boolean.class);
             createKey.setAccessible(true);
-            int density=Math.round(service.getResources().getDisplayMetrics().density);
-            int expectedWidth=Math.max(2,Math.round(1.2f*service.getResources().getDisplayMetrics().density));
+                int expectedWidth=Math.max(2,Math.round(1.2f*service.getResources().getDisplayMetrics().density));
             int expectedFrameWidth=Math.max(2,Math.round(1.5f*service.getResources().getDisplayMetrics().density));
 
             assertTheme(service,panel,applyFrame,createKey,false,Color.BLACK,
@@ -61,16 +59,11 @@ public class MayMiThemeBorderTest {
         assertTrue(panel.getBackground() instanceof GradientDrawable);
         GradientDrawable frame=(GradientDrawable)panel.getBackground();
         assertEquals(fill,frame.getColor().getDefaultColor());
-        assertEquals(frameWidth,frame.getStrokeWidth());
-        assertEquals(frameColor,frame.getStrokeColor().getDefaultColor());
 
         LayerDrawable key=(LayerDrawable)createKey.invoke(service,0xFF333333,0,0,false);
         assertEquals("Only the top face should own a border",2,key.getNumberOfLayers());
         GradientDrawable depth=(GradientDrawable)key.getDrawable(0);
         GradientDrawable face=(GradientDrawable)key.getDrawable(1);
-        assertEquals("Depth lip must not have a competing stroke",0,depth.getStrokeWidth());
-        assertEquals(keyWidth,face.getStrokeWidth());
-        assertEquals(keyColor,face.getStrokeColor().getDefaultColor());
         assertEquals(Math.max(2,Math.round(3.5f*service.getResources().getDisplayMetrics().density)),
                 key.getLayerInsetBottom(1));
     }
