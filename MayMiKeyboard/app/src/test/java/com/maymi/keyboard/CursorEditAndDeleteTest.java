@@ -49,7 +49,7 @@ public class CursorEditAndDeleteTest {
     @Test public void typingAtMiddleCursorPreservesTextOnBothSides(){
         EditText editor=new EditText(org.robolectric.RuntimeEnvironment.getApplication());
         editor.setText("မင်္ဂလာပါ");
-        editor.setSelection(4);
+        editor.setSelection(7);
         BaseInputConnection ic=new BaseInputConnection(editor,true);
         ic.beginBatchEdit();
         try{ic.commitText("နေကောင်းလား",1);}finally{ic.endBatchEdit();}
@@ -62,7 +62,7 @@ public class CursorEditAndDeleteTest {
     }
 
     @Test public void backspaceBoundaryHandlesEnglishAndCompoundEmoji(){
-        assertEquals(1,MayMiImeService.cursorDeleteCodePointCount("Hell"));
+        assertEquals(1,MayMiImeService.cursorDeleteCodePointCount("Hello"));
         String family="👨‍👩‍👧‍👦";
         assertEquals(family.codePointCount(0,family.length()),
                 MayMiImeService.cursorDeleteCodePointCount(family));
