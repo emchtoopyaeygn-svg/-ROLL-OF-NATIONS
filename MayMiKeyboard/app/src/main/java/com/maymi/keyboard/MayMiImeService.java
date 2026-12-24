@@ -2600,7 +2600,17 @@ public class MayMiImeService extends InputMethodService {
         }
         if(currentLanguageMode()==LanguageMode.MYANMAR&&activeSyllableBuilder.length()>0){
             int prevLen=activeSyllableBuilder.length();
-            String remaining=MyanmarComposingBuffer.backspace(activeSyllableBuilder);
+            CharSequence before=ic.getTextBeforeCursor(24,0);
+            int deleteCount=cursorDeleteCodePointCount(before);
+            int available=activeSyllableBuilder.codePointCount(0,activeSyllableBuilder.length());
+            deleteCount=Math.max(1,Math.min(deleteCount,available));
+            int cut=activeSyllableBuilder.length();
+            for(int i=0;i<deleteCount;i--){
+                int cp=Character.codePointBefore(activeSyllableBuilder,cut);
+                cut-=Character.charCount(cp);
+            }
+            activeSyllableBuilder.delete(cut,activeSyllableBuilder.length());
+            String remaining=activeSyllableBuilder.toString();
             hasPendingThawetho=remaining.endsWith("\u1031");
             typedBuffer=remaining;activeWordBuffer.setLength(0);activeWordBuffer.append(remaining);
             ic.beginBatchEdit();
