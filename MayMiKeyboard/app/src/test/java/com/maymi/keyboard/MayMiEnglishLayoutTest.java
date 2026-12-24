@@ -189,7 +189,8 @@ public class MayMiEnglishLayoutTest {
                 int[] rows="myanmar".equals(mode)?new int[]{0,2,4,6}:new int[]{0,1,2};
                 for(int i=0;i<rows.length;i++){
                     LinearLayout row=(LinearLayout)body.getChildAt(rows[i]);
-                    View key=row.getChildAt(0);
+                    int characterIndex="myanmar".equals(mode)&&i==3?1:0;
+                    View key=row.getChildAt(characterIndex);
                     assertEquals(mode+" row "+i+" keeps 36dp character keys",dp(root,36),
                             ((LinearLayout.LayoutParams)key.getLayoutParams()).height);
                     assertEquals(dp(root,36),key.getMeasuredHeight());
