@@ -1434,11 +1434,11 @@ public class MayMiImeService extends InputMethodService {
     }
 
 
-    private GradientDrawable toolbarGlassDrawable(int fill,int stroke,float radius){
+    private GradientDrawable toolbarGlassDrawable(int fill,int stroke,float radius,float strokeWidth){
         GradientDrawable drawable=new GradientDrawable();
         drawable.setColor(fill);
         drawable.setCornerRadius(dp(radius));
-        drawable.setStroke(Math.max(1,dp(1f)),stroke);
+        drawable.setStroke(Math.max(1,dp(strokeWidth)),stroke);
         return drawable;
     }
     private void addToolbarTab(LinearLayout row,String title,int icon,boolean selected,
@@ -1450,7 +1450,7 @@ public class MayMiImeService extends InputMethodService {
         tab.setPadding(dp(7),0,dp(7),0);
         int fill=selected?0x3338BDF8:(dark?0x24FFFFFF:0xFFF8FAFC);
         int stroke=selected?0xFF60A5FA:(dark?0x4DFFFFFF:0xFF94A3B8);
-        tab.setBackground(toolbarGlassDrawable(fill,stroke,12f));
+        tab.setBackground(toolbarGlassDrawable(fill,stroke,12f,selected?1.2f:1f));
         tab.setElevation(dp(selected?2.5f:1.2f));
         ImageView glyph=new ImageView(this);
         glyph.setImageResource(icon);
@@ -1496,7 +1496,7 @@ public class MayMiImeService extends InputMethodService {
         tools.setGravity(Gravity.CENTER);
         tools.setOrientation(LinearLayout.HORIZONTAL);
         tools.setBackground(toolbarGlassDrawable(dark?0x1FFFFFFF:0xFFF1F5F9,
-                dark?0x38FFFFFF:0xFF94A3B8,12f));
+                dark?0x38FFFFFF:0xFF94A3B8,12f,1f));
         tools.setElevation(dp(1f));
         int toolbarIconTint=dark?0xFFE2E8F0:0xFF475569;
 
