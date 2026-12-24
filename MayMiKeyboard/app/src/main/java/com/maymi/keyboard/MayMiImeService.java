@@ -6,6 +6,10 @@ import android.view.View;
 import android.view.HapticFeedbackConstants;
 import android.view.MotionEvent;
 import android.view.inputmethod.InputConnection;
+import android.view.inputmethod.ExtractedText;
+import android.view.inputmethod.ExtractedTextRequest;
+import java.text.BreakIterator;
+import java.util.Locale;
 import android.widget.LinearLayout;
 import android.widget.TextView;
 import android.widget.PopupWindow;
@@ -29,6 +33,13 @@ public class MayMiImeService extends InputMethodService {
     private boolean english=false, symbols=false, shift=false;
     private LinearLayout panel, candidates;
     private String typedBuffer="";
+    private int currentSelStart=-1, currentSelEnd=-1;
+    private boolean backspaceHoldConsumed=false;
+    private boolean hasPendingThawetho=false;
+    private final Runnable heldBackspaceClear=()->{
+        backspaceHoldConsumed=true;
+        if(selectAllText()) backspace();
+    };
     private PopupWindow previewPopup, alternatePopup;
     private final Handler handler=new Handler(Looper.getMainLooper());
     private final List<String> paliWords=new ArrayList<>();
@@ -88,7 +99,17 @@ public class MayMiImeService extends InputMethodService {
         rebuild(); return panel;
     }
     @Override public void onStartInputView(android.view.inputmethod.EditorInfo info,boolean restarting){
-        super.onStartInputView(info,restarting); typedBuffer=""; refreshCandidates();
+        super.onStartInputView(info,restarting); typedBuffer="";
+        currentSelStart=-1; currentSelEnd=-1; refreshCandidates();
+    }
+
+    @Override public void onUpdateSelection(int oldSelStart,int oldSelEnd,int newSelStart,int newSelEnd){
+        super.onUpdateSelection(oldSelStart,oldSelEnd,newSelStart,newSelEnd);
+        boolean cursorJump = newSelStart==newSelEnd && oldSelStart>=0 &&
+                Math.abs(newSelStart-oldSelStart)>1;
+        if(cursorJump){ typedBuffer=""; }
+        currentSelStart=newSelStart; currentSelEnd=newSelEnd;
+        if(cursorJump) refreshCandidates();
     }
     private void rebuild(){
         if(panel==null)return; panel.removeAllViews();
@@ -151,11 +172,18 @@ public class MayMiImeService extends InputMethodService {
         v.setElevation(dp(function?0:2));
         v.setOnTouchListener((view,event)->{
             if(event.getAction()==MotionEvent.ACTION_DOWN){
+                if("⌫".equals(label)){
+                    backspaceHoldConsumed=false;
+                    handler.removeCallbacks(heldBackspaceClear);
+                    handler.postDelayed(heldBackspaceClear,1200);
+                }
                 view.performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP);
                 view.setScaleX(.96f);view.setScaleY(.96f);showPreview(view,label);
             }else if(event.getAction()==MotionEvent.ACTION_UP||event.getAction()==MotionEvent.ACTION_CANCEL){
+                if("⌫".equals(label)) handler.removeCallbacks(heldBackspaceClear);
                 view.setScaleX(1f);view.setScaleY(1f);
                 handler.postDelayed(this::hidePreview,80);
+                if("⌫".equals(label) && backspaceHoldConsumed){ backspaceHoldConsumed=false; return true; }
             }
             return false;
         });
@@ -276,36 +304,86 @@ public class MayMiImeService extends InputMethodService {
     }
     private void typeText(String value){
         InputConnection ic=getCurrentInputConnection();if(ic==null)return;
-        if(!english && "\u1031".equals(value) && !typedBuffer.isEmpty()){
-            int base=lastMyanmarBaseIndex(typedBuffer);
-            if(base>=0 && (base==0 || typedBuffer.codePointBefore(base)!=0x1031)){
-                String corrected=typedBuffer.substring(0,base)+"\u1031"+typedBuffer.substring(base);
-                int count=typedBuffer.codePointCount(0,typedBuffer.length());
-                ic.deleteSurroundingTextInCodePoints(count,0);
-                ic.commitText(corrected,1);
-                typedBuffer=corrected;
-            }else{
-                ic.commitText(value,1);
-                typedBuffer+=value;
-            }
-        }else{
+        ic.beginBatchEdit();
+        try{
+            // Commit at the live editor cursor. Never infer an editor range from typedBuffer:
+            // the user may have moved the cursor or changed the selection in the host app.
             ic.commitText(value,1);
-            if(value.equals(" ")||value.equals("\n"))typedBuffer="";
-            else typedBuffer+=value;
-        }
+        }finally{ ic.endBatchEdit(); }
+        if(value.equals(" ")||value.equals("\n")) typedBuffer="";
+        else typedBuffer+=value;
         if(typedBuffer.length()>40)typedBuffer=typedBuffer.substring(typedBuffer.length()-40);
         refreshCandidates();
     }
     private void finishWith(String value){typeText(value);}
+
+    private boolean hasSelection(InputConnection ic){
+        if(currentSelStart>=0 && currentSelEnd>=0 && currentSelStart!=currentSelEnd)return true;
+        try{
+            CharSequence selected=ic.getSelectedText(0);
+            return selected!=null && selected.length()>0;
+        }catch(Exception ignored){return false;}
+    }
+
+    private boolean deleteSelection(InputConnection ic){
+        if(!hasSelection(ic))return false;
+        ic.beginBatchEdit();
+        try{ ic.commitText("",1); }
+        finally{ ic.endBatchEdit(); }
+        typedBuffer=""; hasPendingThawetho=false;
+        return true;
+    }
+
+    private boolean selectAllText(){
+        InputConnection ic=getCurrentInputConnection();if(ic==null)return false;
+        try{
+            if(ic.performContextMenuAction(android.R.id.selectAll))return true;
+        }catch(Exception ignored){}
+        try{
+            ExtractedTextRequest request=new ExtractedTextRequest();
+            request.token=1;
+            ExtractedText extracted=ic.getExtractedText(request,0);
+            if(extracted!=null && extracted.text!=null){
+                return ic.setSelection(0,extracted.text.length());
+            }
+        }catch(Exception ignored){}
+        return false;
+    }
+
     private void backspace(){
         InputConnection ic=getCurrentInputConnection();if(ic==null)return;
-        ic.deleteSurroundingTextInCodePoints(1,0);
-        if(!typedBuffer.isEmpty()){
-            int end=typedBuffer.offsetByCodePoints(typedBuffer.length(),-1);
-            typedBuffer=typedBuffer.substring(0,end);
-        }
+        if(deleteSelection(ic)){refreshCandidates();return;}
+        CharSequence beforeSeq=ic.getTextBeforeCursor(32,0);
+        if(beforeSeq==null || beforeSeq.length()==0){refreshCandidates();return;}
+        String before=beforeSeq.toString();
+        int deleteStart=CursorEditUtils.previousDeletionStart(before);
+        if(deleteStart<0 || deleteStart>=before.length())return;
+        int deleteCount=before.length()-deleteStart;
+        ic.beginBatchEdit();
+        try{ ic.deleteSurroundingText(deleteCount,0); }
+        finally{ ic.endBatchEdit(); }
+        typedBuffer="";
+        hasPendingThawetho=false;
         refreshCandidates();
     }
+
+    private void deleteWordBeforeCursor(){
+        InputConnection ic=getCurrentInputConnection();if(ic==null)return;
+        if(deleteSelection(ic))return;
+        CharSequence beforeSeq=ic.getTextBeforeCursor(256,0);
+        if(beforeSeq==null || beforeSeq.length()==0)return;
+        String before=beforeSeq.toString();
+        int end=before.length(), start=end;
+        while(start>0 && Character.isWhitespace(before.charAt(start-1)))start--;
+        while(start>0 && !Character.isWhitespace(before.charAt(start-1)))start--;
+        if(start==end)start=CursorEditUtils.previousDeletionStart(before);
+        if(start<0)return;
+        ic.beginBatchEdit();
+        try{ic.deleteSurroundingText(end-start,0);}
+        finally{ic.endBatchEdit();}
+        typedBuffer=""; hasPendingThawetho=false; refreshCandidates();
+    }
+
     private void enterAction(){
         InputConnection ic=getCurrentInputConnection();if(ic==null)return;
         int action=getCurrentInputEditorInfo()==null?0:getCurrentInputEditorInfo().imeOptions&0xff;
@@ -318,8 +396,12 @@ public class MayMiImeService extends InputMethodService {
     private void chooseCandidate(String word){
         InputConnection ic=getCurrentInputConnection();if(ic==null)return;
         int count=typedBuffer.codePointCount(0,typedBuffer.length());
-        if(count>0)ic.deleteSurroundingTextInCodePoints(count,0);
-        ic.commitText(word,1);typedBuffer="";refreshCandidates();
+        ic.beginBatchEdit();
+        try{
+            if(count>0)ic.deleteSurroundingTextInCodePoints(count,0);
+            ic.commitText(word,1);
+        }finally{ic.endBatchEdit();}
+        typedBuffer="";refreshCandidates();
     }
     private void loadPaliDictionaryAsync(){
         if(paliLoaded)return;
@@ -373,6 +455,21 @@ public class MayMiImeService extends InputMethodService {
 
     private void refreshCandidates(){
         if(candidates==null)return;candidates.removeAllViews();
+        InputConnection editor=getCurrentInputConnection();
+        boolean editorHasText=false;
+        if(editor!=null){
+            CharSequence b=editor.getTextBeforeCursor(1,0), a=editor.getTextAfterCursor(1,0);
+            editorHasText=(b!=null&&b.length()>0)||(a!=null&&a.length()>0);
+        }
+        if(editorHasText){
+            TextView selectAll=new TextView(this); selectAll.setText("အားလုံးရွေး");
+            selectAll.setTextSize(12); selectAll.setTextColor(accent); selectAll.setGravity(Gravity.CENTER);
+            selectAll.setSingleLine(true); selectAll.setPadding(dp(7),0,dp(7),0);
+            selectAll.setBackground(round(functionBg,dp(8)));
+            LinearLayout.LayoutParams chip=new LinearLayout.LayoutParams(-2,dp(31));
+            chip.setMargins(dp(2),dp(2),dp(4),dp(2)); candidates.addView(selectAll,chip);
+            selectAll.setOnClickListener(v->selectAllText());
+        }
         List<String> found=new ArrayList<>();
         if(typedBuffer.isEmpty())found.addAll(Arrays.asList(COMMON));
         else{
