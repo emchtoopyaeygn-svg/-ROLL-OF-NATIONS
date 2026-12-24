@@ -119,6 +119,9 @@ public class MayMiImeService extends InputMethodService {
     private final List<String> clipboardHistory=new ArrayList<>();
     private PopupWindow clipboardPopup;
     private String clipboardOtpCode=null;
+    private String smsOtpCode=null;
+    private long smsOtpTimestamp=0L;
+    private Runnable smsOtpExpiryRunnable;
     private boolean otpEligibleField=false;
     private Runnable clipboardOtpExpiryRunnable;
     private final List<InlineSuggestion> pendingInlineSuggestions=new ArrayList<>();
@@ -516,6 +519,64 @@ public class MayMiImeService extends InputMethodService {
             }catch(Throwable t){logImeFailure("inflate inline autofill suggestion",t);}
         }
         lastRenderedSuggestionKey="INLINE_AUTOFILL:"+generation;
+    }
+
+    public static void notifySmsOtpReceived(String code,long timestamp){
+        MayMiImeService service=activeInstance==null?null:activeInstance.get();
+        if(service==null)return;
+        service.handler.post(()->{
+            if(service.serviceDestroyed)return;
+            service.smsOtpCode=code;service.smsOtpTimestamp=timestamp;
+            if(service.smsOtpExpiryRunnable!=null)service.handler.removeCallbacks(service.smsOtpExpiryRunnable);
+            final String expected=code;
+            service.smsOtpExpiryRunnable=()->{
+                if(expected.equals(service.smsOtpCode)&&System.currentTimeMillis()-service.smsOtpTimestamp>=90_000L){
+                    service.smsOtpCode=null;service.smsOtpTimestamp=0L;service.smsOtpExpiryRunnable=null;
+                    service.refreshCandidates();
+                }
+            };
+            service.handler.postDelayed(service.smsOtpExpiryRunnable,90_000L);
+            service.lastRenderedSuggestionKey="";service.refreshCandidates();
+        });
+    }
+
+    private boolean isSmsOtpActive(){
+        SmsOtpStore.Otp otp=SmsOtpStore.getValid(this);
+        if(otp==null){smsOtpCode=null;smsOtpTimestamp=0L;return false;}
+        smsOtpCode=otp.code;smsOtpTimestamp=otp.timestamp;
+        return true;
+    }
+
+    private void clearSmsOtp(){
+        if(smsOtpExpiryRunnable!=null)handler.removeCallbacks(smsOtpExpiryRunnable);
+        smsOtpExpiryRunnable=null;smsOtpCode=null;smsOtpTimestamp=0L;
+        SmsOtpStore.clear(this);
+    }
+
+    private void renderSmsOtpChip(){
+        if(candidates==null||!isSmsOtpActive())return;
+        final String code=smsOtpCode;
+        String key="SMS_OTP:"+code;
+        if(key.equals(lastRenderedSuggestionKey)&&candidates.getChildCount()>0)return;
+        lastRenderedSuggestionKey=key;candidates.removeAllViews();
+        TextView chip=new TextView(this);
+        chip.setText("🔑 "+code);chip.setTextSize(13);chip.setTextColor(Color.WHITE);
+        chip.setGravity(Gravity.CENTER);chip.setSingleLine(true);chip.setIncludeFontPadding(false);
+        chip.setPadding(dp(16),0,dp(16),0);
+        GradientDrawable pill=new GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM,
+                new int[]{0xFF526A91,0xFF293A58});
+        pill.setCornerRadius(dp(12));pill.setStroke(Math.max(1,dp(1)),0x66FFFFFF);
+        chip.setBackground(pill);chip.setElevation(dp(5));chip.setShadowLayer(dp(1.5f),0,dp(1),0x99000000);
+        LinearLayout.LayoutParams params=new LinearLayout.LayoutParams(-2,dp(32));
+        params.setMargins(dp(3),dp(2),dp(3),dp(2));candidates.addView(chip,params);
+        setCandidatesStripVisible(true);
+        bindActionKey(chip,()->{
+            if(!code.equals(smsOtpCode)||!isSmsOtpActive())return;
+            InputConnection ic=getCurrentInputConnection();
+            if(ic!=null){try{ic.commitText(code,1);}catch(RuntimeException ignored){return;}}
+            typedBuffer="";activeWordBuffer.setLength(0);activeSyllableBuilder.setLength(0);
+            clearSmsOtp();lastRenderedSuggestionKey="";refreshCandidates();
+        });
     }
 
     private boolean isOtpEligibleInput(android.view.inputmethod.EditorInfo info){
@@ -2596,7 +2657,7 @@ public class MayMiImeService extends InputMethodService {
         if(activeInstance!=null&&activeInstance.get()==this)activeInstance.clear();
         activeInstance=null;
         if(keyboardPrefs!=null&&preferenceListener!=null)keyboardPrefs.unregisterOnSharedPreferenceChangeListener(preferenceListener);
-        clearClipboardOtp();pendingInlineSuggestions.clear();inlineSuggestionsGeneration++;
+        clearClipboardOtp();if(smsOtpExpiryRunnable!=null)handler.removeCallbacks(smsOtpExpiryRunnable);pendingInlineSuggestions.clear();inlineSuggestionsGeneration++;
         if(clipboardManager!=null&&clipboardListener!=null)clipboardManager.removePrimaryClipChangedListener(clipboardListener);
         if(clipboardPopup!=null){clipboardPopup.dismiss();clipboardPopup=null;}
         clipboardHistory.clear();
@@ -3138,6 +3199,7 @@ public class MayMiImeService extends InputMethodService {
     private void refreshCandidatesNow(int requestId){
         if(candidates==null||requestId!=latestQueryId.get())return;
         dictionaryRequestSequence.set(requestId);
+        if(isSmsOtpActive()){renderSmsOtpChip();return;}
         if(!pendingInlineSuggestions.isEmpty()){renderInlineSuggestions();return;}
         if(isClipboardOtpActive()){renderClipboardOtpChip();return;}
         final LanguageMode mode=currentLanguageMode();
