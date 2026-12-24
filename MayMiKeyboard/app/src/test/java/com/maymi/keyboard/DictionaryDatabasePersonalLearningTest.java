@@ -73,6 +73,26 @@ public class DictionaryDatabasePersonalLearningTest {
         }
     }
 
+    @Test public void personalDictionaryStoresLongSentencesAndMoreThanThirtyTwoEntries() {
+        String longEnglish="this is a very long personal dictionary sentence that contains far more than thirty two characters";
+        String longMyanmar="မင်္ဂလာပါ ".repeat(10);
+        assertTrue(database.addPersonalEntry(longEnglish,true));
+        assertTrue(database.addPersonalEntry(longMyanmar,false));
+        for(int i=0;i<100;i++)assertTrue(database.addPersonalEntry("entry"+letters(i),true));
+        assertTrue(database.getPersonalEntries(true).contains(longEnglish));
+        assertTrue(database.getPersonalEntries(false).contains(longMyanmar));
+        assertEquals(101,database.getPersonalEntries(true).size());
+    }
+
+    private static String letters(int value) {
+        StringBuilder result=new StringBuilder();
+        do {
+            result.insert(0,(char)('a'+value%26));
+            value=value/26-1;
+        } while(value>=0);
+        return result.toString();
+    }
+
     @Test public void personalEntryCanBeListedAndRemovedWithoutTouchingBaseEntries() {
         database.addPersonalEntry("custom word",true);
         ContentValues base=new ContentValues();
