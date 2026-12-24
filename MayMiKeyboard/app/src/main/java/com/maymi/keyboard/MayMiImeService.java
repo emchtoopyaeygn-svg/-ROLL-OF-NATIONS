@@ -2381,43 +2381,20 @@ public class MayMiImeService extends InputMethodService {
             int bottom=actionKey?0x66313D68:0x553A5277;
             fill(canvas,Color.WHITE,new android.graphics.LinearGradient(0,rect.top,0,rect.bottom,
                     new int[]{top,mid,bottom},new float[]{0f,.48f,1f},android.graphics.Shader.TileMode.CLAMP),radius);
-            // Subtle lavender/cyan refraction passing through the lower glass.
+            // Smooth premium glass face: keep the color refraction soft and broad,
+            // avoiding decorative streaks, etched lines or tiny point highlights.
             android.graphics.RectF spectral=new android.graphics.RectF(rect);
-            spectral.inset(1f*density,rect.height()*.53f);
+            spectral.inset(1f*density,rect.height()*.48f);
             paint.setStyle(android.graphics.Paint.Style.FILL);
             paint.setShader(new android.graphics.LinearGradient(spectral.left,spectral.top,
-                    spectral.right,spectral.bottom,new int[]{0x183E8BFF,0x365F75C9,0x1838D9E8},
+                    spectral.right,spectral.bottom,new int[]{0x103E8BFF,0x245F75C9,0x1038D9E8},
                     null,android.graphics.Shader.TileMode.CLAMP));
             canvas.drawRoundRect(spectral,radius*.65f,radius*.65f,paint);paint.setShader(null);
-            // Bright upper rim and restrained silver inner edge.
+            // One soft perimeter only; no inner etched outline or drawn shine streak. 
             paint.setStyle(android.graphics.Paint.Style.STROKE);
             paint.setStrokeWidth(Math.max(1f,density));
-            paint.setShader(new android.graphics.LinearGradient(rect.left,rect.top,rect.right,rect.top,
-                    new int[]{0x66FFFFFF,0xE8FFFFFF,0x6A9DDFFF,0xA8FFFFFF},
-                    null,android.graphics.Shader.TileMode.CLAMP));
-            canvas.drawRoundRect(rect,radius,radius,paint);paint.setShader(null);
-            android.graphics.RectF inner=new android.graphics.RectF(rect);
-            inner.inset(1.6f*density,1.6f*density);
-            paint.setStrokeWidth(Math.max(.6f,density*.55f));paint.setColor(0x38FFFFFF);
-            canvas.drawRoundRect(inner,radius*.78f,radius*.78f,paint);
-            // Curved glossy reflection near the top, like a polished glass lens.
-            android.graphics.Path shine=new android.graphics.Path();
-            shine.moveTo(rect.left+radius*.8f,rect.top+2f*density);
-            shine.cubicTo(rect.left+rect.width()*.28f,rect.top-1f*density,
-                    rect.right-rect.width()*.25f,rect.top+rect.height()*.12f,
-                    rect.right-radius*.65f,rect.top+rect.height()*.27f);
-            paint.setStyle(android.graphics.Paint.Style.STROKE);
-            paint.setStrokeWidth(1.15f*density);
-            paint.setShader(new android.graphics.LinearGradient(rect.left,rect.top,rect.right,rect.top,
-                    new int[]{0x00FFFFFF,0xD9FFFFFF,0x48DDF5FF,0x00FFFFFF},
-                    null,android.graphics.Shader.TileMode.CLAMP));
-            canvas.drawPath(shine,paint);paint.setShader(null);
-            // Small cool glints on opposing corners complete the premium glass finish.
-            paint.setStyle(android.graphics.Paint.Style.FILL);
-            paint.setColor(0x88DDF7FF);
-            canvas.drawCircle(rect.left+radius*.7f,rect.top+radius*.55f,Math.max(1f,density*.65f),paint);
-            paint.setColor(0x5598BFFF);
-            canvas.drawCircle(rect.right-radius*.65f,rect.bottom-radius*.7f,Math.max(1f,density*.55f),paint);
+            paint.setColor(0x88D8E9FF);
+            canvas.drawRoundRect(rect,radius,radius,paint);
             canvas.restore();
             // Outer lower edge makes the keycap read as a raised glass object.
             paint.setShader(null);paint.setStyle(android.graphics.Paint.Style.STROKE);
