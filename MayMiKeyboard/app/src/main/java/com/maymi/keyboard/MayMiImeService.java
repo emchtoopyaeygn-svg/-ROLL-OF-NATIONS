@@ -319,14 +319,32 @@ public class MayMiImeService extends InputMethodService {
     }
     private void typeText(String value){
         InputConnection ic=getCurrentInputConnection();if(ic==null)return;
+        CharSequence beforeSeq=ic.getTextBeforeCursor(24,0);
+        String before=beforeSeq==null?"":beforeSeq.toString();
+        String commit=value;
+        int replaceBefore=0;
+
+        // Preserve Myanmar ေ reordering, but only rewrite the single
+        // immediately preceding consonant at the live cursor—not the stale
+        // in-memory buffer or any text elsewhere in the paragraph.
+        if(!english && "\\u1031".equals(value) && !before.isEmpty()){
+            int base=lastMyanmarBaseIndex(before);
+            if(base>=0){
+                String tail=before.substring(base);
+                int cp=tail.codePointAt(0);
+                boolean onlyBase=tail.codePointCount(0,tail.length())==1 &&
+                        ((cp>=0x1000&&cp<=0x1021)||(cp>=0x1023&&cp<=0x102A)||
+                         (cp>=0x1050&&cp<=0x1055)||(cp>=0x105A&&cp<=0x105D));
+                if(onlyBase){ replaceBefore=tail.length(); commit="\\u1031"+tail; }
+            }
+        }
         ic.beginBatchEdit();
         try{
-            // Commit at the live editor cursor. Never infer an editor range from typedBuffer:
-            // the user may have moved the cursor or changed the selection in the host app.
-            ic.commitText(value,1);
+            if(replaceBefore>0)ic.deleteSurroundingText(replaceBefore,0);
+            ic.commitText(commit,1);
         }finally{ ic.endBatchEdit(); }
-        if(value.equals(" ")||value.equals("\n")) typedBuffer="";
-        else typedBuffer+=value;
+        if(value.equals(" ")||value.equals("\\n")) typedBuffer="";
+        else typedBuffer+=commit;
         if(typedBuffer.length()>40)typedBuffer=typedBuffer.substring(typedBuffer.length()-40);
         refreshCandidates();
     }
