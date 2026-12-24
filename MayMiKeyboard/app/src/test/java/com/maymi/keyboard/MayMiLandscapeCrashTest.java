@@ -64,10 +64,10 @@ public class MayMiLandscapeCrashTest {
 
             View panel = getField(service, "panel");
             assertNotNull("keyboard panel must remain attached", panel);
-            assertEquals("landscape keyboard must use 14dp side margins",
-                    dp(service,14),panel.getPaddingLeft());
-            assertEquals("landscape keyboard must use 14dp side margins on right",
-                    dp(service,14),panel.getPaddingRight());
+            assertEquals("landscape keyboard must use 18dp side margins",
+                    dp(service,18),panel.getPaddingLeft());
+            assertEquals("landscape keyboard must use 18dp side margins on right",
+                    dp(service,18),panel.getPaddingRight());
             assertEquals("landscape keyboard must keep only 2dp bottom padding",
                     dp(service,2),root.getPaddingBottom());
             assertTrue("keyboard panel must contain its normal controls",
@@ -85,9 +85,9 @@ public class MayMiLandscapeCrashTest {
                     0, candidates.getLayoutParams().height);
             java.lang.reflect.Method keyDp = MayMiImeService.class.getDeclaredMethod("keyDp", int.class);
             keyDp.setAccessible(true);
-            int expectedRowHeight = (Integer) keyDp.invoke(service, 33);
+            int expectedRowHeight = (Integer) keyDp.invoke(service, 36);
             boolean compactRowFound = hasCompactCharacterRow(panel, expectedRowHeight);
-            assertTrue("compact 33dp character row must render with measurable key labels; "
+            assertTrue("compact 36dp character row must render with measurable key labels; "
                             + "expectedRowHeight=" + expectedRowHeight
                             + ", root=" + root.getMeasuredWidth() + "x" + root.getMeasuredHeight()
                             + ", panel=" + panel.getMeasuredWidth() + "x" + panel.getMeasuredHeight()
@@ -160,7 +160,7 @@ public class MayMiLandscapeCrashTest {
         ViewGroup.LayoutParams rowParams = candidateRow.getLayoutParams();
         int rowHeight = rowParams == null ? 0 : rowParams.height;
 
-        // Landscape character rows and key cells use the compact 33dp target.
+        // Landscape character rows and key cells use the compact 36dp target.
         // Accept that small wrapper allowance, but reject unrelated full-height panels.
         boolean compactPositiveRow = rowHeight > 0
                 && rowHeight <= expectedHeight + Math.max(1, expectedHeight / 10);
