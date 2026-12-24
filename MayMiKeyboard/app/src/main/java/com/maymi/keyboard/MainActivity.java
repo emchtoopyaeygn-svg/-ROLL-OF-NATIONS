@@ -1,6 +1,7 @@
 package com.maymi.keyboard;
 
 import android.app.Activity;
+import android.Manifest;
 import android.widget.Toast;
 import android.content.Intent;
 import android.os.Bundle;
@@ -33,7 +34,8 @@ public class MainActivity extends Activity {
     private EditText unlockCodeInput;
     private LinearLayout premiumCard;
     private TextView keyboardEnabledStatus, keyboardSelectedStatus;
-    private Button enableKeyboardButton, selectKeyboardButton;
+    private Button enableKeyboardButton, selectKeyboardButton, smsOtpPermissionButton;
+    private static final int SMS_PERMISSION_REQUEST=2417;
     private TextView premiumStatus;
     private static final String PREMIUM_CODE="PeaceOverEverything25101997";
     private boolean liquidSettingsTheme=false;
@@ -95,6 +97,19 @@ public class MainActivity extends Activity {
         keyboardSelectedStatus=label("",12,Color.rgb(148,163,184),true);
         keyboardSelectedStatus.setPadding(dp(2),dp(3),0,0);setup.addView(keyboardSelectedStatus);
         updateKeyboardSetupStatus();
+        smsOtpPermissionButton=makeButton("");
+        refreshSmsOtpPermissionButton();
+        LinearLayout.LayoutParams smsOtpParams=match();smsOtpParams.topMargin=dp(8);
+        setup.addView(smsOtpPermissionButton,smsOtpParams);
+        smsOtpPermissionButton.setOnClickListener(v->{
+            if(android.os.Build.VERSION.SDK_INT>=23){
+                java.util.ArrayList<String> missing=new java.util.ArrayList<>();
+                if(checkSelfPermission(Manifest.permission.RECEIVE_SMS)!=PackageManager.PERMISSION_GRANTED)missing.add(Manifest.permission.RECEIVE_SMS);
+                if(checkSelfPermission(Manifest.permission.READ_SMS)!=PackageManager.PERMISSION_GRANTED)missing.add(Manifest.permission.READ_SMS);
+                if(missing.isEmpty()){refreshSmsOtpPermissionButton();Toast.makeText(this,"SMS OTP ခွင့်ပြုချက် ရရှိပြီးပါပြီ",Toast.LENGTH_SHORT).show();}
+                else requestPermissions(missing.toArray(new String[0]),SMS_PERMISSION_REQUEST);
+            }else refreshSmsOtpPermissionButton();
+        });
 
         root.addView(sectionTitle(ui(R.string.section_appearance)));
         LinearLayout themeCard=card(root);
@@ -277,6 +292,27 @@ public class MainActivity extends Activity {
         updateKeyboardSetupStatus();
     }
 
+    private void refreshSmsOtpPermissionButton(){
+        if(smsOtpPermissionButton==null)return;
+        boolean granted=android.os.Build.VERSION.SDK_INT<23
+                ||(checkSelfPermission(Manifest.permission.RECEIVE_SMS)==PackageManager.PERMISSION_GRANTED
+                &&checkSelfPermission(Manifest.permission.READ_SMS)==PackageManager.PERMISSION_GRANTED);
+        smsOtpPermissionButton.setText(granted?"✓ SMS OTP ဖတ်ရှုခွင့် (Auto OTP)":"SMS OTP ဖတ်ရှုခွင့် (Auto OTP)");
+        smsOtpPermissionButton.setTextColor(granted?Color.rgb(34,197,94):Color.WHITE);
+        smsOtpPermissionButton.setBackground(surface(Color.rgb(28,38,32),dp(13),granted?Color.rgb(34,197,94):Color.rgb(83,91,125)));
+    }
+
+    @Override public void onRequestPermissionsResult(int requestCode,String[] permissions,int[] grantResults){
+        super.onRequestPermissionsResult(requestCode,permissions,grantResults);
+        if(requestCode==SMS_PERMISSION_REQUEST){
+            refreshSmsOtpPermissionButton();
+            boolean all=android.os.Build.VERSION.SDK_INT<23
+                    ||(checkSelfPermission(Manifest.permission.RECEIVE_SMS)==PackageManager.PERMISSION_GRANTED
+                    &&checkSelfPermission(Manifest.permission.READ_SMS)==PackageManager.PERMISSION_GRANTED);
+            Toast.makeText(this,all?"SMS OTP အလိုအလျောက်ဖတ်ရှုနိုင်ပါပြီ":"SMS OTP အတွက် SMS ခွင့်ပြုချက် ၂ ခုလုံး လိုအပ်ပါတယ်",Toast.LENGTH_LONG).show();
+        }
+    }
+
     private void updateKeyboardSetupStatus(){
         boolean enabled=isKeyboardEnabled(),selected=isKeyboardSelected();
         if(keyboardEnabledStatus!=null){
@@ -319,6 +355,7 @@ public class MainActivity extends Activity {
     @Override protected void onResume(){
         super.onResume();
         updateSetupButtonStates();
+        refreshSmsOtpPermissionButton();
     }
 
     private void addSwitch(LinearLayout root,SharedPreferences prefs,String icon,String title,String burmese,String key,boolean defaultValue){
