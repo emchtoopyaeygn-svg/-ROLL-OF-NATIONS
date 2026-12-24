@@ -149,6 +149,11 @@ public class MayMiImeService extends InputMethodService {
     private RecyclerView emojiRecyclerView;
     private EmojiGridAdapter emojiGridAdapter;
     private FrameLayout keyboardRoot;
+    // Cached keyboard layers survive every ordinary mode switch.
+    private FrameLayout keyboardBodyContainer,myanmarBodyView,englishBodyView,symbolsBodyView;
+    private FrameLayout myanmarNormalLayer,myanmarShiftLayer,symbolsMyanmarLayer,symbolsEnglishLayer;
+    private String cachedKeyboardSignature="";
+    private TextView cachedModeLabelMyanmar,cachedModeLabelEnglish,cachedModeLabelSymbolsMyanmar,cachedModeLabelSymbolsEnglish;
     private String typedBuffer="";
     private final MyanmarPreposedInputState preposedInputState=new MyanmarPreposedInputState();
     private final StringBuilder activeSyllableBuilder=new StringBuilder(48);
@@ -816,78 +821,154 @@ public class MayMiImeService extends InputMethodService {
         }
     }
     private void rebuildInternal(){
-        if(panel==null)return; panel.removeAllViews(); englishLetterViews.clear(); applyPanelFrame();
+        if(panel==null)return;
+        applyPanelFrame();
         if(keyboardRoot!=null)keyboardRoot.setBackground(liquidGlassTheme?liquidPanelBackground():new ColorDrawable(bg));
-        if(handwriting){buildHandwritingPanel();return;}
-        if(paliMode){buildPaliPanel();return;}
-        if(emojiPicker){buildEmojiPanel();return;}
+        if(handwriting||paliMode||emojiPicker){
+            cachedKeyboardSignature="";
+            panel.removeAllViews();
+            englishLetterViews.clear();
+            if(handwriting){buildHandwritingPanel();return;}
+            if(paliMode){buildPaliPanel();return;}
+            buildEmojiPanel();return;
+        }
+        String signature=buildKeyboardCacheSignature();
+        if(!signature.equals(cachedKeyboardSignature)||keyboardBodyContainer==null
+                ||myanmarBodyView==null||englishBodyView==null||symbolsBodyView==null){
+            buildCachedKeyboardLayers(signature);
+        }
+        updateEnglishLetterCase();
+        updateCachedBodyVisibility();
+        if(candidates!=null)refreshCandidates();
+    }
 
-        rebuildStage="building top toolbar";
-        // Premium liquid-glass toolbar. The keyboard key rows below remain untouched.
+    private String buildKeyboardCacheSignature(){
+        android.content.res.Configuration c=getResources().getConfiguration();
+        int width=c.screenWidthDp,height=c.screenHeightDp;
+        return (isLandscape()?"L":"P")+":"+width+":"+height+":"+getResources().getDisplayMetrics().densityDpi
+                +":"+bg+":"+keyBg+":"+functionBg+":"+ink+":"+muted+":"+accent+":"+liquidGlassTheme+":"+isEnUi;
+    }
+
+    private int cachedKeyboardBodyHeight(){
+        return dp(isLandscape()?(40+36*3+9+33):(56*4+12+48));
+    }
+
+    private void buildCachedKeyboardLayers(String signature){
+        rebuildStage="building persistent toolbar";
+        panel.removeAllViews();
+        englishLetterViews.clear();
         LinearLayout top=new LinearLayout(this);
         top.setOrientation(LinearLayout.HORIZONTAL);
         top.setGravity(Gravity.CENTER_VERTICAL);
         top.setPadding(dp(6),dp(4),dp(6),dp(4));
-        top.setClipToPadding(false);
-        top.setClipChildren(false);
-        addPaliFunction(top);
-        addHandwritingFunction(top);
-        addSettingsShortcut(top);
+        top.setClipToPadding(false);top.setClipChildren(false);
+        addPaliFunction(top);addHandwritingFunction(top);addSettingsShortcut(top);
         panel.addView(top,new LinearLayout.LayoutParams(-1,dp(50)));
-
         View toolbarSeparator=new View(this);
         toolbarSeparator.setBackgroundColor(isDarkToolbarTheme()?0x22FFFFFF:0xFFCBD5E1);
         panel.addView(toolbarSeparator,new LinearLayout.LayoutParams(-1,Math.max(1,dp(0.8f))));
 
-        rebuildStage="building candidate strip";
+        rebuildStage="building persistent suggestion strip";
         candidates=new LinearLayout(this);
         candidates.setGravity(Gravity.CENTER_VERTICAL);
         candidates.setPadding(0,dp(2),0,dp(2));
-        candidates.setClipToPadding(false);
-        candidates.setClipChildren(false);
+        candidates.setClipToPadding(false);candidates.setClipChildren(false);
         createCandidateSlots();
-        // Keep a stable strip height; unused slots are INVISIBLE, never removed.
         panel.addView(candidates,new LinearLayout.LayoutParams(-1,0));
         setCandidatesStripVisible(false);
-        refreshCandidates();
 
-        rebuildStage="building character rows";
-        if(symbols){
-            addSymbolNumberRow();addMainRowGap();
-            addKeyRow(SYM[1],1,SYM.length);addMainRowGap();
-            addSymbolsActionRow(SYM[2]);addMainRowGap();
-        }else if(english){
-            buildEnglishKeyboard();
-        }else if(shift){
-            addMyanmarShiftNumberRow();addMainRowGap();
-            addMyanmarFullRow(MM_SHIFT[1]);addMainRowGap();
-            addCenteredMyanmarRow(MM_SHIFT[2],2);addMainRowGap();
-            addMyanmarShiftActionRow();
-        }else{
-            addMyanmarNumberRow();addMainRowGap();
-            addMyanmarFullRow(MM[1]);addMainRowGap();
-            addCenteredMyanmarRow(MM[2],2);addMainRowGap();
-            addMyanmarActionRow();
-        }
+        rebuildStage="creating fixed-height cached body container";
+        keyboardBodyContainer=new FrameLayout(this);
+        keyboardBodyContainer.setClipChildren(false);
+        keyboardBodyContainer.setClipToPadding(false);
+        panel.addView(keyboardBodyContainer,new LinearLayout.LayoutParams(-1,cachedKeyboardBodyHeight()));
 
-        // Bottom navigation: Myanmar modes expose both Burmese punctuation marks.
-        LinearLayout bottom=new LinearLayout(this); bottom.setGravity(Gravity.CENTER);
-        String symbolLabel=symbols?(english?"ABC":"ကခဂ"):(english?"123":"၁၂၃");
-        String spaceLabel=english?"English":"မြန်မာ";
-        addBottom(bottom,symbolLabel,1.4f,()->{symbols=!symbols;shift=false;rebuild();});
-        addBottomIcon(bottom,R.drawable.ic_keyboard_emoji,isEnUi?"Emoji":"အီမိုဂျီ",1.0f,this::showEmojiPicker);
-        addBottomIcon(bottom,R.drawable.ic_keyboard_globe,isEnUi?"Switch language":"ဘာသာစကားပြောင်းရန်",1.0f,this::cycleInputMode);
-        addSpacebarKey(bottom,spaceLabel,3.2f,()->{
-            finishWith(" ");
-        });
-        if(!english){
-            addPunctuationBottom(bottom,"၊",1.0f);
-            addBottom(bottom,"။",1.0f,()->finishWith("။"));
-        }else{
-            addBottom(bottom,".",1.0f,()->finishWith("."));
+        myanmarBodyView=new FrameLayout(this);
+        englishBodyView=new FrameLayout(this);
+        symbolsBodyView=new FrameLayout(this);
+        FrameLayout.LayoutParams full=new FrameLayout.LayoutParams(-1,-1);
+        keyboardBodyContainer.addView(myanmarBodyView,new FrameLayout.LayoutParams(-1,-1));
+        keyboardBodyContainer.addView(englishBodyView,new FrameLayout.LayoutParams(-1,-1));
+        keyboardBodyContainer.addView(symbolsBodyView,new FrameLayout.LayoutParams(-1,-1));
+
+        myanmarNormalLayer=new FrameLayout(this);
+        myanmarShiftLayer=new FrameLayout(this);
+        symbolsMyanmarLayer=new FrameLayout(this);
+        symbolsEnglishLayer=new FrameLayout(this);
+        myanmarBodyView.addView(myanmarNormalLayer,new FrameLayout.LayoutParams(-1,-1));
+        myanmarBodyView.addView(myanmarShiftLayer,new FrameLayout.LayoutParams(-1,-1));
+        symbolsBodyView.addView(symbolsMyanmarLayer,new FrameLayout.LayoutParams(-1,-1));
+        symbolsBodyView.addView(symbolsEnglishLayer,new FrameLayout.LayoutParams(-1,-1));
+
+        buildCachedBodyContent(myanmarNormalLayer,false,false,false);
+        buildCachedBodyContent(myanmarShiftLayer,false,false,true);
+        buildCachedBodyContent(englishBodyView,true,false,false);
+        buildCachedBodyContent(symbolsMyanmarLayer,false,true,false);
+        buildCachedBodyContent(symbolsEnglishLayer,true,true,false);
+
+        cachedKeyboardSignature=signature;
+        rebuildStage="cached keyboard layers ready";
+    }
+
+    private void buildCachedBodyContent(FrameLayout host,boolean englishMode,boolean symbolsMode,boolean shiftMode){
+        LinearLayout content=new LinearLayout(this);
+        content.setOrientation(LinearLayout.VERTICAL);
+        content.setGravity(Gravity.CENTER);
+        content.setClipChildren(false);content.setClipToPadding(false);
+        host.addView(content,new FrameLayout.LayoutParams(-1,-1));
+        LinearLayout previousPanel=panel;
+        boolean previousEnglish=english,previousSymbols=symbols,previousShift=shift;
+        panel=content;english=englishMode;symbols=symbolsMode;shift=shiftMode;
+        try{
+            if(symbolsMode){
+                addSymbolNumberRow();addMainRowGap();
+                addKeyRow(SYM[1],1,SYM.length);addMainRowGap();
+                addSymbolsActionRow(SYM[2]);addMainRowGap();
+            }else if(englishMode){
+                buildEnglishKeyboard();
+            }else if(shiftMode){
+                addMyanmarShiftNumberRow();addMainRowGap();
+                addMyanmarFullRow(MM_SHIFT[1]);addMainRowGap();
+                addCenteredMyanmarRow(MM_SHIFT[2],2);addMainRowGap();
+                addMyanmarShiftActionRow();
+            }else{
+                addMyanmarNumberRow();addMainRowGap();
+                addMyanmarFullRow(MM[1]);addMainRowGap();
+                addCenteredMyanmarRow(MM[2],2);addMainRowGap();
+                addMyanmarActionRow();
+            }
+            LinearLayout bottom=new LinearLayout(this);bottom.setGravity(Gravity.CENTER);
+            String symbolLabel=symbolsMode?(englishMode?"ABC":"ကခဂ"):(englishMode?"123":"၁၂၃");
+            String spaceLabel=englishMode?"English":"မြန်မာ";
+            addBottom(bottom,symbolLabel,1.4f,()->{
+                symbols=!symbols;shift=false;rebuild();
+            });
+            addBottomIcon(bottom,R.drawable.ic_keyboard_emoji,isEnUi?"Emoji":"အီမိုဂျီ",1.0f,this::showEmojiPicker);
+            addBottomIcon(bottom,R.drawable.ic_keyboard_globe,isEnUi?"Switch language":"ဘာသာစကားပြောင်းရန်",1.0f,this::cycleInputMode);
+            addSpacebarKey(bottom,spaceLabel,3.2f,()->finishWith(" "));
+            if(!englishMode){
+                addPunctuationBottom(bottom,"၊",1.0f);
+                addBottom(bottom,"။",1.0f,()->finishWith("။"));
+            }else addBottom(bottom,".",1.0f,()->finishWith("."));
+            addBottomIcon(bottom,R.drawable.ic_keyboard_enter,isEnUi?"Enter":"ရိုက်သွင်းရန်",1.5f,this::enterAction);
+            content.addView(bottom,new LinearLayout.LayoutParams(-1,dp(isLandscape()?33:48)));
+        }finally{
+            panel=previousPanel;english=previousEnglish;symbols=previousSymbols;shift=previousShift;
         }
-        addBottomIcon(bottom,R.drawable.ic_keyboard_enter,isEnUi?"Enter":"ရိုက်သွင်းရန်",1.5f,this::enterAction);
-        panel.addView(bottom,new LinearLayout.LayoutParams(-1,dp(isLandscape()?33:48)));
+    }
+
+    private void updateCachedBodyVisibility(){
+        if(keyboardBodyContainer==null)return;
+        boolean showMyanmar=!english&&!symbols;
+        boolean showEnglish=english&&!symbols;
+        boolean showSymbols=symbols;
+        myanmarBodyView.setVisibility(showMyanmar?View.VISIBLE:View.GONE);
+        englishBodyView.setVisibility(showEnglish?View.VISIBLE:View.GONE);
+        symbolsBodyView.setVisibility(showSymbols?View.VISIBLE:View.GONE);
+        if(myanmarNormalLayer!=null)myanmarNormalLayer.setVisibility(shift?View.GONE:View.VISIBLE);
+        if(myanmarShiftLayer!=null)myanmarShiftLayer.setVisibility(shift?View.VISIBLE:View.GONE);
+        if(symbolsMyanmarLayer!=null)symbolsMyanmarLayer.setVisibility(english?View.GONE:View.VISIBLE);
+        if(symbolsEnglishLayer!=null)symbolsEnglishLayer.setVisibility(english?View.VISIBLE:View.GONE);
     }
     private void addMainRowGap(){
         View gap=new View(this);
