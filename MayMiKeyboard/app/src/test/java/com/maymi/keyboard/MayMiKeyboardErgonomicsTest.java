@@ -66,7 +66,15 @@ public class MayMiKeyboardErgonomicsTest {
         assertEquals(dp(root,4),panel.getPaddingRight());
         assertTrue("Gesture inset must reserve at least 14dp",root.getPaddingBottom()>=dp(root,14));
         assertEquals(dp(root,42),((LinearLayout.LayoutParams)panel.getChildAt(0).getLayoutParams()).height);
-        assertEquals(dp(root,42),((LinearLayout.LayoutParams)panel.getChildAt(1).getLayoutParams()).height);
+        View suggestionStrip=panel.getChildAt(1);
+        assertEquals("Idle suggestion strip starts collapsed",View.GONE,suggestionStrip.getVisibility());
+        assertEquals(0,((LinearLayout.LayoutParams)suggestionStrip.getLayoutParams()).height);
+        java.lang.reflect.Method setSuggestionVisibility=MayMiImeService.class.getDeclaredMethod(
+                "setCandidatesStripVisible",boolean.class);
+        setSuggestionVisibility.setAccessible(true);
+        setSuggestionVisibility.invoke(service,true);
+        assertEquals("Active suggestion strip uses 38dp",dp(root,38),
+                ((LinearLayout.LayoutParams)suggestionStrip.getLayoutParams()).height);
         LinearLayout toolbar=(LinearLayout)panel.getChildAt(0);
         assertEquals("Toolbar must contain exactly three equal tabs",3,toolbar.getChildCount());
         String[] toolbarLabels={"ပါဠ်ဆင့်","လက်ရေး","ဆက်တင်"};
