@@ -956,6 +956,7 @@ public class MayMiImeService extends InputMethodService {
         addBottomIcon(bottom,R.drawable.ic_keyboard_enter,isEnUi?"Enter":"ရိုက်သွင်းရန်",1.5f,this::enterAction);
         keyboardBodyContainer.addView(bottom,new LinearLayout.LayoutParams(-1,dp(isLandscape()?landscapeBottomHeightDp():48)));
         if(clipboardOpen)renderClipboardInlinePanel();
+        else if(smartQuickOpen)renderSmartQuickPanel();
     }
     private void addMainRowGap(){
         View gap=new View(this);
