@@ -2174,51 +2174,49 @@ public class MayMiImeService extends InputMethodService {
     private void runSmartAi(String mode){
         String prompt=smartQuickInput==null?"":smartQuickInput.getText().toString().trim();
         if(prompt.isEmpty()){setSmartQuickStatus(isEnUi?"Enter some text first":"အရင်ဆုံး စာသားထည့်ပါ");return;}
-        String key=keyboardPrefs==null?"":keyboardPrefs.getString("smart_ai_api_key","");
-        String endpoint=keyboardPrefs==null?"https://api.openai.com/v1/chat/completions":
-                keyboardPrefs.getString("smart_ai_endpoint","https://api.openai.com/v1/chat/completions");
-        String model=keyboardPrefs==null?"gpt-4o-mini":keyboardPrefs.getString("smart_ai_model","gpt-4o-mini");
-        if(key==null||key.trim().isEmpty()){
-            setSmartQuickStatus(isEnUi?"Add an AI API key in Settings → Smart Services":"Settings → Smart Services မှာ AI API Key ထည့်ပါ");return;
+        if(!"translate".equals(mode)){
+            setSmartQuickStatus(isEnUi?"Only English ↔ Myanmar translation is available":"အင်္ဂလိပ် ↔ မြန်မာ ဘာသာပြန်ခြင်းသာ ရနိုင်ပါတယ်");
+            return;
         }
-        if(endpoint==null||endpoint.trim().isEmpty())endpoint="https://api.openai.com/v1/chat/completions";
-        if(model==null||model.trim().isEmpty())model="gpt-4o-mini";
-        final String apiUrl=endpoint.trim(),apiKey=key.trim(),modelName=model.trim();
-        final String instruction="translate".equals(mode)
-                ?"Translate the user's text into "+(english?"Burmese":"English")+". Return only the translation."
-                :"Rewrite the user's text to be clear, natural and concise. Preserve the original meaning. Return only the rewritten text.";
-        setSmartQuickStatus(isEnUi?"Contacting AI service…":"AI ဝန်ဆောင်မှုကို ချိတ်ဆက်နေပါတယ်…");
+        final String targetLanguage=english?"my":"en";
+        setSmartQuickStatus(isEnUi?"Translating with Google…":"Google Translate နဲ့ ဘာသာပြန်နေပါတယ်…");
         if(smartQuickResults!=null)smartQuickResults.removeAllViews();
         smartQuickExecutor.execute(()->{
             HttpURLConnection connection=null;
             try{
-                String target=apiUrl.endsWith("/chat/completions")?apiUrl:
-                        (apiUrl.endsWith("/")?apiUrl.substring(0,apiUrl.length()-1):apiUrl)+"/chat/completions";
+                String encoded=java.net.URLEncoder.encode(prompt,"UTF-8");
+                String target="https://translate.googleapis.com/translate_a/single?client=gtx&sl=auto&tl="+targetLanguage+"&dt=t&q="+encoded;
                 connection=(HttpURLConnection)new URL(target).openConnection();
-                connection.setRequestMethod("POST");connection.setConnectTimeout(12000);connection.setReadTimeout(20000);
-                connection.setDoOutput(true);connection.setRequestProperty("Authorization","Bearer "+apiKey);
-                connection.setRequestProperty("Content-Type","application/json; charset=utf-8");
-                JSONObject body=new JSONObject();body.put("model",modelName);
-                JSONArray messages=new JSONArray();
-                messages.put(new JSONObject().put("role","system").put("content",instruction));
-                messages.put(new JSONObject().put("role","user").put("content",prompt));
-                body.put("messages",messages);body.put("temperature",0.25);
-                connection.getOutputStream().write(body.toString().getBytes(StandardCharsets.UTF_8));
+                connection.setRequestMethod("GET");connection.setConnectTimeout(12000);connection.setReadTimeout(20000);
+                connection.setRequestProperty("Accept","application/json");
+                connection.setRequestProperty("User-Agent","Mozilla/5.0");
                 int status=connection.getResponseCode();
                 InputStream stream=status>=200&&status<300?connection.getInputStream():connection.getErrorStream();
                 StringBuilder response=new StringBuilder();
-                try(BufferedReader reader=new BufferedReader(new InputStreamReader(stream,StandardCharsets.UTF_8))){
-                    String line;while((line=reader.readLine())!=null)response.append(line);
+                if(stream!=null){
+                    try(BufferedReader reader=new BufferedReader(new InputStreamReader(stream,StandardCharsets.UTF_8))){
+                        String line;while((line=reader.readLine())!=null)response.append(line);
+                    }
                 }
-                if(status<200||status>=300)throw new Exception("AI service HTTP "+status);
-                JSONObject root=new JSONObject(response.toString());
-                String answer=root.getJSONArray("choices").getJSONObject(0).getJSONObject("message").optString("content","");
-                if(answer.trim().isEmpty())throw new Exception("Empty AI response");
-                final String result=answer.trim();
-                handler.post(()->{setSmartQuickStatus(isEnUi?"Tap the result to insert it":"ရလဒ်ကိုနှိပ်ပြီး စာထည့်နိုင်ပါတယ်");
-                    addSmartQuickResult(result,result,null);});
-            }catch(Exception e){handler.post(()->setSmartQuickStatus("AI: "+(e.getMessage()==null?"Connection failed":e.getMessage())));}
-            finally{if(connection!=null)connection.disconnect();}
+                if(status<200||status>=300)throw new Exception(status==429?"Google rate limit reached; try again later":"Google Translate HTTP "+status);
+                JSONArray segments=new JSONArray(response.toString()).optJSONArray(0);
+                StringBuilder translated=new StringBuilder();
+                if(segments!=null){
+                    for(int i=0;i<segments.length();i++){
+                        JSONArray segment=segments.optJSONArray(i);
+                        if(segment!=null)translated.append(segment.optString(0,""));
+                    }
+                }
+                String result=translated.toString().trim();
+                if(result.isEmpty())throw new Exception("Google returned an empty translation");
+                final String output=result;
+                handler.post(()->{
+                    setSmartQuickStatus(isEnUi?"Google translation ready · tap to insert":"ဘာသာပြန်ပြီးပါပြီ · နှိပ်ပြီး စာထည့်ပါ");
+                    addSmartQuickResult(output,output,null);
+                });
+            }catch(Exception e){
+                handler.post(()->setSmartQuickStatus("Translate: "+(e.getMessage()==null?"Connection failed":e.getMessage())));
+            }finally{if(connection!=null)connection.disconnect();}
         });
     }
     private void searchGiphy(boolean stickers){
