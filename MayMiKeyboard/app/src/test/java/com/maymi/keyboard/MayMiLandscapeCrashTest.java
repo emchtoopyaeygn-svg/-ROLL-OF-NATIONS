@@ -81,8 +81,10 @@ public class MayMiLandscapeCrashTest {
                     panel.getMeasuredHeight() > 0);
 
             View candidates = getField(service, "candidates");
-            assertEquals("idle landscape suggestion strip must collapse to 0dp",
-                    0, candidates.getLayoutParams().height);
+            assertEquals("landscape suggestion strip stays fixed at 32dp",
+                    dp(service,32), candidates.getLayoutParams().height);
+            assertEquals("suggestion strip remains visible in layout",View.VISIBLE,candidates.getVisibility());
+            assertEquals("idle suggestion content is transparent",0f,candidates.getAlpha(),0.001f);
             java.lang.reflect.Method keyDp = MayMiImeService.class.getDeclaredMethod("keyDp", int.class);
             keyDp.setAccessible(true);
             int expectedRowHeight = (Integer) keyDp.invoke(service, 36);
@@ -94,7 +96,8 @@ public class MayMiLandscapeCrashTest {
                             + ", lastImeFailure=" + service.getLastImeFailureForTests()
                             + ", tree=" + describeTree(panel),
                     compactRowFound);
-            View bottomRow=((ViewGroup)panel).getChildAt(((ViewGroup)panel).getChildCount()-1);
+            View body=getField(service,"keyboardBodyContainer");
+            View bottomRow=((ViewGroup)body).getChildAt(((ViewGroup)body).getChildCount()-1);
             assertTrue("Myanmar landscape bottom row must contain U+104A comma",
                     containsText(bottomRow,"၊"));
             assertTrue("Myanmar landscape bottom row must contain U+104B full stop",
