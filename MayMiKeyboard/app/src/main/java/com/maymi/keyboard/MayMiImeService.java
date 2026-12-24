@@ -528,29 +528,15 @@ public class MayMiImeService extends InputMethodService {
         if(enforceOtpSuggestionLock())return;
         if(android.os.Build.VERSION.SDK_INT<30||candidates==null
                 ||pendingInlineSuggestions.isEmpty()||inlineSuggestionsInflated)return;
+
+        // Keep the three weighted suggestion TextViews attached for the entire
+        // typing session. Replacing them with platform InlineSuggestion views
+        // forces a removeAllViews()/addView() layout pass and visibly jitters
+        // the suggestion row on keypresses. Fall back to the regular in-place
+        // text suggestions instead of rebuilding this fixed-height row.
+        pendingInlineSuggestions.clear();
         inlineSuggestionsInflated=true;
-        final int generation=inlineSuggestionsGeneration;
-        candidates.removeAllViews();
-        setCandidatesStripVisible(true);
-        for(InlineSuggestion suggestion:new ArrayList<>(pendingInlineSuggestions)){
-            FrameLayout slot=new FrameLayout(this);
-            GradientDrawable inlinePill=new GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM,
-                    new int[]{0xFF526A91,0xFF293A58});
-            inlinePill.setCornerRadius(dp(12));
-            inlinePill.setStroke(Math.max(1,dp(1)),0x66FFFFFF);
-            slot.setBackground(inlinePill);slot.setElevation(dp(4));
-            LinearLayout.LayoutParams slotParams=new LinearLayout.LayoutParams(-2,dp(34));
-            slotParams.setMargins(dp(2),dp(1),dp(2),dp(1));
-            candidates.addView(slot,slotParams);
-            try{
-                suggestion.inflate(this,new Size(ViewGroup.LayoutParams.WRAP_CONTENT,
-                        ViewGroup.LayoutParams.WRAP_CONTENT),getMainExecutor(),contentView->{
-                    if(serviceDestroyed||generation!=inlineSuggestionsGeneration||candidates==null)return;
-                    slot.addView(contentView,new FrameLayout.LayoutParams(-2,-1,Gravity.CENTER));
-                });
-            }catch(Throwable t){logImeFailure("inflate inline autofill suggestion",t);}
-        }
-        lastRenderedSuggestionKey="INLINE_AUTOFILL:"+generation;
+        refreshCandidates();
     }
 
     public static void notifyOtpUpdated(String code){
