@@ -4,6 +4,7 @@ import android.app.Activity;
 import android.Manifest;
 import android.widget.Toast;
 import android.content.Intent;
+import android.content.pm.PackageManager;
 import android.os.Bundle;
 import android.provider.Settings;
 import android.view.inputmethod.InputMethodManager;
