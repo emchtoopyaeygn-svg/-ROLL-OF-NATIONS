@@ -25,7 +25,8 @@ public class CursorEditAndDeleteTest {
         editor.setText("မင်္ဂလာပါ");
         BaseInputConnection ic=new BaseInputConnection(editor,true);
         editor.selectAll();
-        assertEquals("မင်္ဂလာပါ",ic.getSelectedText(0).toString());
+        assertEquals(0,editor.getSelectionStart());
+        assertEquals(editor.getText().length(),editor.getSelectionEnd());
         ic.beginBatchEdit();
         try{ic.commitText("",1);}finally{ic.endBatchEdit();}
         assertEquals("",editor.getText().toString());
@@ -49,8 +50,8 @@ public class CursorEditAndDeleteTest {
     @Test public void typingAtMiddleCursorPreservesTextOnBothSides(){
         EditText editor=new EditText(org.robolectric.RuntimeEnvironment.getApplication());
         editor.setText("မင်္ဂလာပါ");
-        editor.setSelection(7);
         BaseInputConnection ic=new BaseInputConnection(editor,true);
+        editor.setSelection("မင်္ဂလာ".length());
         ic.beginBatchEdit();
         try{ic.commitText("နေကောင်းလား",1);}finally{ic.endBatchEdit();}
         assertEquals("မင်္ဂလာနေကောင်းလားပါ",editor.getText().toString());
