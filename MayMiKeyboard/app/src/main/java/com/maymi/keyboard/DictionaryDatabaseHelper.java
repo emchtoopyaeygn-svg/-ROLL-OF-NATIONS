@@ -66,6 +66,7 @@ public final class DictionaryDatabaseHelper extends SQLiteOpenHelper {
         if (oldVersion < 4) {
             db.execSQL("CREATE TABLE IF NOT EXISTS dictionary (id INTEGER PRIMARY KEY, category TEXT NOT NULL, word TEXT NOT NULL, frequency INTEGER NOT NULL, UNIQUE(category,word))");
             db.execSQL("CREATE INDEX IF NOT EXISTS dictionary_category_word_frequency_idx ON dictionary(category,word COLLATE NOCASE,frequency DESC)");
+            db.execSQL("INSERT OR IGNORE INTO dictionary(category,word,frequency) SELECT 'MYANMAR',word,frequency FROM myanmar_words");
         }
         if (oldVersion < 5) db.execSQL("DROP TABLE IF EXISTS myanglish");
         if (oldVersion < 6) {
