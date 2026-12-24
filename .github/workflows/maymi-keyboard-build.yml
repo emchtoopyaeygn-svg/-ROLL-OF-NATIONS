@@ -1,10 +1,6 @@
 name: Build MayMi Keyboard APK
 on:
   workflow_dispatch:
-  push:
-    paths:
-      - 'MayMiKeyboard/**'
-      - '.github/workflows/maymi-keyboard-build.yml'
 jobs:
   build:
     runs-on: ubuntu-latest
