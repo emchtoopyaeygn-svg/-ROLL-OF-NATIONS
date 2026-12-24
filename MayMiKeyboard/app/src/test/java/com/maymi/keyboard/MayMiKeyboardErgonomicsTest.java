@@ -41,6 +41,15 @@ public class MayMiKeyboardErgonomicsTest {
         }
         return null;
     }
+    private static boolean containsText(View view,String expected){
+        if(view instanceof TextView && expected.contentEquals(((TextView)view).getText()))return true;
+        if(view instanceof ViewGroup){
+            ViewGroup group=(ViewGroup)view;
+            for(int i=0;i<group.getChildCount();i++)if(containsText(group.getChildAt(i),expected))return true;
+        }
+        return false;
+    }
+
     private static void tap(View view){
         if(view==null)throw new AssertionError("Missing control");
         view.layout(0,0,220,90);
@@ -58,13 +67,25 @@ public class MayMiKeyboardErgonomicsTest {
         assertTrue("Gesture inset must reserve at least 14dp",root.getPaddingBottom()>=dp(root,14));
         assertEquals(dp(root,42),((LinearLayout.LayoutParams)panel.getChildAt(0).getLayoutParams()).height);
         assertEquals(dp(root,42),((LinearLayout.LayoutParams)panel.getChildAt(1).getLayoutParams()).height);
+        LinearLayout toolbar=(LinearLayout)panel.getChildAt(0);
+        assertEquals("Toolbar must contain exactly three equal tabs",3,toolbar.getChildCount());
+        String[] toolbarLabels={"ပါဠ်ဆင့်","လက်ရေး","ဆက်တင်"};
+        for(int i=0;i<toolbarLabels.length;i++){
+            View tab=toolbar.getChildAt(i);
+            LinearLayout.LayoutParams tabParams=(LinearLayout.LayoutParams)tab.getLayoutParams();
+            assertEquals("Toolbar tab "+i+" must share equal width",1f,tabParams.weight,0.001f);
+            assertEquals(dp(root,42),tabParams.height);
+            assertTrue("Toolbar tab label missing: "+toolbarLabels[i],
+                    containsText(tab,toolbarLabels[i]));
+        }
         int[] rowIndices={2,4,6,8};
         for(int i=0;i<rowIndices.length;i++){
             int rowIndex=rowIndices[i];
-            assertEquals("Main keycap row "+(i+1)+" must be 52dp",
-                    dp(root,52),((LinearLayout.LayoutParams)panel.getChildAt(rowIndex).getLayoutParams()).height);
+            assertEquals("Main key row "+(i+1)+" must be 56dp",
+                    dp(root,56),((LinearLayout.LayoutParams)panel.getChildAt(rowIndex).getLayoutParams()).height);
             View firstKey=((ViewGroup)panel.getChildAt(rowIndex)).getChildAt(0);
-            assertEquals(dp(root,52),((LinearLayout.LayoutParams)firstKey.getLayoutParams()).height);
+            assertEquals("Keycap height must remain 52dp",dp(root,52),
+                    ((LinearLayout.LayoutParams)firstKey.getLayoutParams()).height);
             if(i<3)assertEquals("Inter-row gap must be 4dp",dp(root,4),
                     ((LinearLayout.LayoutParams)panel.getChildAt(rowIndex+1).getLayoutParams()).height);
         }
