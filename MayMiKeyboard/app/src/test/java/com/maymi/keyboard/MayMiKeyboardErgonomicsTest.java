@@ -85,27 +85,27 @@ public class MayMiKeyboardErgonomicsTest {
             View tab=toolbar.getChildAt(i);
             LinearLayout.LayoutParams tabParams=(LinearLayout.LayoutParams)tab.getLayoutParams();
             assertEquals("Main toolbar tab "+i+" must share equal width",1f,tabParams.weight,0.001f);
-            assertEquals("Portrait toolbar tabs are 40dp high",dp(root,42),tabParams.height);
+            assertEquals("Portrait toolbar tabs are 42dp high",dp(root,42),tabParams.height);
             assertTrue("Toolbar tab label missing: "+toolbarLabels[i],
                     containsText(tab,toolbarLabels[i]));
         }
         View settings=toolbar.getChildAt(2);
         LinearLayout.LayoutParams toolsParams=(LinearLayout.LayoutParams)settings.getLayoutParams();
         assertEquals("Clipboard and settings tools stay compact and unweighted",0f,toolsParams.weight,0.001f);
-        assertEquals("Top-right tools width is 74dp",dp(service,73),toolsParams.width);
-        assertEquals("Top-right tools height is 40dp",dp(service,38),toolsParams.height);
+        assertEquals("Top-right tools width is 73dp",dp(service,73),toolsParams.width);
+        assertEquals("Top-right tools height is 38dp",dp(service,38),toolsParams.height);
         assertEquals("Top-right tools must contain clipboard, divider, and settings",3,((ViewGroup)settings).getChildCount());
         View clipboardButton=((ViewGroup)settings).getChildAt(0);
         LinearLayout.LayoutParams clipboardParams=(LinearLayout.LayoutParams)clipboardButton.getLayoutParams();
         assertEquals("Clipboard button width is 36dp",dp(service,36),clipboardParams.width);
-        assertEquals("Clipboard button height is 40dp",dp(service,38),clipboardParams.height);
+        assertEquals("Clipboard button height is 38dp",dp(service,38),clipboardParams.height);
         View divider=((ViewGroup)settings).getChildAt(1);
         LinearLayout.LayoutParams dividerParams=(LinearLayout.LayoutParams)divider.getLayoutParams();
         assertEquals("Clipboard/settings divider is a hairline",Math.max(1,dp(service,0.8f)),dividerParams.width);
         View settingsButton=((ViewGroup)settings).getChildAt(2);
         LinearLayout.LayoutParams settingsParams=(LinearLayout.LayoutParams)settingsButton.getLayoutParams();
         assertEquals("Settings button width is 36dp",dp(service,36),settingsParams.width);
-        assertEquals("Settings button height is 40dp",dp(service,38),settingsParams.height);
+        assertEquals("Settings button height is 38dp",dp(service,38),settingsParams.height);
         assertEquals("ကီးဘုတ် ဆက်တင်များ ဖွင့်ရန်",String.valueOf(settingsButton.getContentDescription()));
         int[] rowIndices={3,5,7,9};
         for(int i=0;i<rowIndices.length;i++){
@@ -136,7 +136,7 @@ public class MayMiKeyboardErgonomicsTest {
         LinearLayout toolbar=(LinearLayout)panel.getChildAt(0);
         assertEquals(dp(root,50),((LinearLayout.LayoutParams)toolbar.getLayoutParams()).height);
         assertEquals(3,toolbar.getChildCount());
-        int[] rowIndices={2,4,6,8};
+        int[] rowIndices={3,5,7,9};
         for(int rowIndex:rowIndices){
             LinearLayout row=(LinearLayout)panel.getChildAt(rowIndex);
             int expectedRowHeight=rowIndex==3?37:33; // First Myanmar row reserves its existing 4dp top inset.
