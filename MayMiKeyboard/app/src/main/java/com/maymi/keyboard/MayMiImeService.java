@@ -576,12 +576,13 @@ public class MayMiImeService extends InputMethodService {
             cell.removeAllViews();
             cell.setVisibility(i<count?View.VISIBLE:View.INVISIBLE);
             if(i>=count)continue;
-            InlineSuggestion suggestion=pendingInlineSuggestions.get(i);
+            final int cellIndex=i;
+            InlineSuggestion suggestion=pendingInlineSuggestions.get(cellIndex);
             try{
                 suggestion.inflate(this,new Size(ViewGroup.LayoutParams.WRAP_CONTENT,
                         ViewGroup.LayoutParams.WRAP_CONTENT),getMainExecutor(),contentView->{
                     if(serviceDestroyed||generation!=inlineSuggestionsGeneration
-                            ||inlineAutofillCells[i]!=cell||cell.getParent()!=inlineAutofillRow
+                            ||inlineAutofillCells[cellIndex]!=cell||cell.getParent()!=inlineAutofillRow
                             ||inlineAutofillStrip==null||inlineAutofillStrip.getVisibility()!=View.VISIBLE)return;
                     cell.addView(contentView,new FrameLayout.LayoutParams(-1,-1,Gravity.CENTER));
                 });
