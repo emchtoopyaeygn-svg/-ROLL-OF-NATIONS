@@ -160,6 +160,26 @@ public class MayMiKeyboardErgonomicsTest {
                 ((LinearLayout.LayoutParams)body.getChildAt(7).getLayoutParams()).height);
     }
 
+    @Test public void suggestionSlotsStayVisibleAndFadeWithoutLayoutChanges()throws Exception{
+        MayMiImeService service=Robolectric.buildService(MayMiImeService.class).create().get();
+        service.onCreateInputView();
+        TextView[] slots=(TextView[])field(service,"candidateSlots");
+        java.lang.reflect.Method update=MayMiImeService.class.getDeclaredMethod(
+                "setCandidateSlot",int.class,String.class,Object.class,boolean.class);
+        update.setAccessible(true);
+        for(int i=0;i<3;i++){
+            assertEquals(View.VISIBLE,slots[i].getVisibility());
+            LinearLayout.LayoutParams params=(LinearLayout.LayoutParams)slots[i].getLayoutParams();
+            assertEquals(1f,params.weight,0.001f);
+            update.invoke(service,i,"",null,false);
+            assertEquals(View.VISIBLE,slots[i].getVisibility());
+            assertEquals(0f,slots[i].getAlpha(),0.001f);
+            update.invoke(service,i,"candidate", "candidate",true);
+            assertEquals(View.VISIBLE,slots[i].getVisibility());
+            assertEquals(1f,slots[i].getAlpha(),0.001f);
+        }
+    }
+
     @Test public void handwritingAndEmojiPanelsKeepSameHeight()throws Exception{
         MayMiImeService service=Robolectric.buildService(MayMiImeService.class).create().get();
         FrameLayout root=(FrameLayout)service.onCreateInputView();
