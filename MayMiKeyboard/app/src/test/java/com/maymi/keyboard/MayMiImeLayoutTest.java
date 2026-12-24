@@ -37,8 +37,8 @@ public class MayMiImeLayoutTest {
             setBoolean(service, "shift", true);
             invokeRebuild(service);
 
-            LinearLayout panel = (LinearLayout) getField(service, "panel");
-            LinearLayout row = (LinearLayout) panel.getChildAt(7);
+            LinearLayout panel = activeBody(service);
+            LinearLayout row = (LinearLayout) panel.getChildAt(4);
             String[] expected = {"ဍ", "ဏ္ဍ", "ဋ", "၎", "ဩ", "ဪ", "ဦ", "ဧ", "ဤ"};
             
             assertEquals(8.85f, row.getWeightSum(), 0.001f);
@@ -59,6 +59,21 @@ public class MayMiImeLayoutTest {
         }
     }
 
+    private static LinearLayout activeBody(MayMiImeService service) throws Exception {
+        FrameLayout container=(FrameLayout)getField(service,"keyboardBodyContainer");
+        for(int i=0;i<container.getChildCount();i++){
+            View mode=container.getChildAt(i);
+            if(mode.getVisibility()!=View.VISIBLE || !(mode instanceof FrameLayout))continue;
+            FrameLayout frame=(FrameLayout)mode;
+            for(int j=0;j<frame.getChildCount();j++){
+                View layer=frame.getChildAt(j);
+                if(layer.getVisibility()!=View.VISIBLE)continue;
+                if(layer instanceof FrameLayout)return (LinearLayout)((FrameLayout)layer).getChildAt(0);
+                if(layer instanceof LinearLayout)return (LinearLayout)layer;
+            }
+        }
+        throw new AssertionError("No active cached keyboard body");
+    }
     private void verifyConfiguration(String qualifiers, int widthDp, int heightDp) throws Exception {
         RuntimeEnvironment.setQualifiers(qualifiers);
         ServiceController<MayMiImeService> controller =
@@ -110,23 +125,24 @@ public class MayMiImeLayoutTest {
                         + "px (screen=" + widthDp + "x" + heightDp + "dp, density=" + density
                         + ", panel=" + keyboardPanel.getMeasuredWidth() + "x" + keyboardPanel.getMeasuredHeight() + "px)",
                 keyboardPanel.getMeasuredHeight() <= allowedHeight);
-        assertTreeHasUsableBounds(keyboardPanel);
+        assertTreeHasUsableBounds(keyboardPanel,true);
         assertNoSiblingOverlap(keyboardPanel);
     }
 
-    private void assertTreeHasUsableBounds(View view) {
+    private void assertTreeHasUsableBounds(View view,boolean ancestorsVisible) {
+        boolean visible=ancestorsVisible&&view.getVisibility()==View.VISIBLE;
         ViewGroup.LayoutParams params = view.getLayoutParams();
         // A zero-height placeholder is an intentional layout primitive (for example,
         // the collapsed idle suggestion strip in landscape), not a rendered key.
         boolean intentionalZeroHeight = params != null && params.height == 0;
-        boolean rendered = view.getVisibility() == View.VISIBLE && !intentionalZeroHeight;
+        boolean rendered = visible && !intentionalZeroHeight;
         if (rendered) {
             assertTrue("visible view has zero width: " + view.getClass().getSimpleName(), view.getMeasuredWidth() > 0);
             assertTrue("visible view has zero height: " + view.getClass().getSimpleName(), view.getMeasuredHeight() > 0);
         }
         if (view instanceof ViewGroup) {
             ViewGroup group = (ViewGroup) view;
-            for (int i = 0; i < group.getChildCount(); i++) assertTreeHasUsableBounds(group.getChildAt(i));
+            for (int i = 0; i < group.getChildCount(); i++) assertTreeHasUsableBounds(group.getChildAt(i),visible);
         }
     }
 
