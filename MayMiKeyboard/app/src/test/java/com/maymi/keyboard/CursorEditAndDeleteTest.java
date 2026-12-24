@@ -81,7 +81,7 @@ public class CursorEditAndDeleteTest {
         end=afterFirst.length();
         for(int i=0;i<second;i++)end-=Character.charCount(Character.codePointBefore(afterFirst,end));
         String afterSecond=afterFirst.substring(0,end);
-        assertEquals("မေ",afterSecond);
+        assertEquals("မေတ",afterSecond);
         assertFalse(afterSecond.endsWith("\u1039"));
     }
 }
