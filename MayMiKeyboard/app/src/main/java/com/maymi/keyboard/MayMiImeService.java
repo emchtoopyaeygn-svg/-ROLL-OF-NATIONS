@@ -1559,10 +1559,21 @@ public class MayMiImeService extends InputMethodService {
     }
 
     private GradientDrawable toolbarGlassBackground(boolean selected,boolean capsule){
+        // Every non-premium toolbar surface follows the active keyboard theme's
+        // actual key/function palette. Liquid Glass alone keeps its premium glass finish.
+        if(!liquidGlassTheme){
+            int fill=selected?functionBg:keyBg;
+            int stroke=selected?accent:(ink==Color.WHITE?0xFF596579:0xFFADB7C7);
+            GradientDrawable themed=new GradientDrawable();
+            themed.setColor(fill);
+            themed.setCornerRadius(dp(capsule?19:17));
+            themed.setStroke(Math.max(1,dp(selected?1.25f:1f)),stroke);
+            return themed;
+        }
         boolean dark=isDarkToolbarTheme();
         final int top,bottom,stroke;
         if(selected){
-            // Premium active tab: brighter sapphire body, crisp icy rim and visible top sheen.
+            // Preserve the original Premium Liquid Glass active-tab finish.
             top=dark?0x805ECFFF:0xFFDBF4FF;
             bottom=dark?0x503B82F6:0xFFB9E7FF;
             stroke=dark?0xE6B9E8FF:0xFF38A9E8;
