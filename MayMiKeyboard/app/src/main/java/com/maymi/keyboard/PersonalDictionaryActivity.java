@@ -78,7 +78,7 @@ public final class PersonalDictionaryActivity extends Activity {
         entryInput.setTextSize(15);
         entryInput.setTextColor(Color.WHITE);
         entryInput.setHintTextColor(Color.rgb(145,148,158));
-        entryInput.setHint(englishUi?"Add a word or two-word phrase":"စကားလုံး သို့မဟုတ် စကားစု ထည့်ရန်");
+        entryInput.setHint(englishUi?"Add a word or phrase":"စကားလုံး သို့မဟုတ် စကားစု ထည့်ရန်");
         entryInput.setPadding(dp(12),0,dp(12),0);
         entryInput.setBackground(surface(Color.rgb(19,19,22),dp(10),Color.rgb(65,65,74)));
         addCard.addView(entryInput,new LinearLayout.LayoutParams(-1,dp(80)));
@@ -139,12 +139,13 @@ public final class PersonalDictionaryActivity extends Activity {
         for(String value:values) {
             LinearLayout row=new LinearLayout(this);
             row.setGravity(Gravity.CENTER_VERTICAL);
-            row.setPadding(dp(10),0,dp(8),0);
+            row.setMinimumHeight(dp(50));
+            row.setPadding(dp(10),dp(6),dp(8),dp(6));
             row.setBackground(surface(Color.rgb(27,27,31),dp(11),Color.rgb(48,48,56)));
             TextView word=label(value,15,false);
             word.setTextColor(Color.WHITE);
             word.setPadding(0,dp(4),0,dp(4));
-            row.addView(word,new LinearLayout.LayoutParams(0,dp(48),1));
+            row.addView(word,new LinearLayout.LayoutParams(0,LinearLayout.LayoutParams.WRAP_CONTENT,1));
             Button remove=button(englishUi?"Delete":"ဖျက်မည်",false);
             LinearLayout.LayoutParams removeParams=new LinearLayout.LayoutParams(dp(84),dp(36));
             row.addView(remove,removeParams);
@@ -153,7 +154,7 @@ public final class PersonalDictionaryActivity extends Activity {
                 Toast.makeText(this,englishUi?"Removed":"ဖျက်ပြီးပါပြီ",Toast.LENGTH_SHORT).show();
                 refreshEntries();
             });
-            LinearLayout.LayoutParams rowParams=new LinearLayout.LayoutParams(-1,dp(50));
+            LinearLayout.LayoutParams rowParams=new LinearLayout.LayoutParams(-1,LinearLayout.LayoutParams.WRAP_CONTENT);
             rowParams.bottomMargin=dp(7);
             list.addView(row,rowParams);
         }
