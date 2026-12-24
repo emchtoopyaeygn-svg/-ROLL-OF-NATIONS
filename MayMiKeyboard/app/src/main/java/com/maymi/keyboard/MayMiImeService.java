@@ -2529,6 +2529,7 @@ public class MayMiImeService extends InputMethodService {
     private void clearEditingBuffers(){
         activeSyllableBuilder.setLength(0);hasPendingThawetho=false;
         typedBuffer="";activeWordBuffer.setLength(0);
+        currentSelStart=-1;currentSelEnd=-1;
         lastAutoCorrectOriginal="";lastAutoCorrectCorrected="";lastAutoCorrectTerminator="";
     }
     private boolean selectAllText(){
