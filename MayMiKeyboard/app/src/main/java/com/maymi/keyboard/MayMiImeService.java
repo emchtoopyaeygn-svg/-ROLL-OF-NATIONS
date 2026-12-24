@@ -467,6 +467,7 @@ public class MayMiImeService extends InputMethodService {
                 Gravity.CENTER_HORIZONTAL|Gravity.CENTER_VERTICAL);
         keyboardRoot.addView(panel,contentParams);
         inlineAutofillOverlay=new FrameLayout(this);
+        inlineAutofillStrip=null;inlineAutofillRow=null;inlineSuggestionsInflated=false;
         inlineAutofillOverlay.setClipChildren(false);
         inlineAutofillOverlay.setClipToPadding(false);
         inlineAutofillOverlay.setClickable(false);
