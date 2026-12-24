@@ -41,7 +41,7 @@ public class MayMiOtpSuggestionTest {
         assertEquals(false,OtpCodeParser.isRecentClipboardCode("1234",now-45_000L,now));
         assertEquals(false,OtpCodeParser.isRecentClipboardCode("code 1234",now-1_000L,now));
         assertEquals(false,OtpCodeParser.isRecentClipboardCode("1234567",now-1_000L,now));
-        assertEquals(false,OtpCodeParser.isRecentClipboardCode(" 1234 ",now-1_000L,now)==false);
+        assertEquals(true,OtpCodeParser.isRecentClipboardCode(" 1234 ",now-1_000L,now));
     }
 
     @Test public void otpStoreIsMemoryOnlyAndExpiresAfterSixtySeconds(){
