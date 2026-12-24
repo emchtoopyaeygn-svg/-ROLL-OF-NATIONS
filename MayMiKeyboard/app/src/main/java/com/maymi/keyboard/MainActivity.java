@@ -41,6 +41,10 @@ public class MainActivity extends Activity {
     @Override public void onCreate(Bundle b) {
         super.onCreate(b);
         HandwritingModelUpdateScheduler.schedule(this);
+        SharedPreferences prefs=getSharedPreferences(PREFS,MODE_PRIVATE);
+        if(!prefs.contains("app_ui_lang")){
+            prefs.edit().putString("app_ui_lang",prefs.getString("ui_language","my")).apply();
+        }
         renderSettingsScreen();
     }
 
@@ -203,7 +207,10 @@ public class MainActivity extends Activity {
     }
 
     private void changeUiLanguage(String language) {
-        getSharedPreferences(PREFS,MODE_PRIVATE).edit().putString("ui_language",language).apply();
+        getSharedPreferences(PREFS,MODE_PRIVATE).edit()
+                .putString("ui_language",language)
+                .putString("app_ui_lang",language)
+                .apply();
         renderSettingsScreen();
     }
 
