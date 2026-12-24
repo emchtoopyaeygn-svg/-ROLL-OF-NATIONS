@@ -37,10 +37,12 @@ public class MayMiImeService extends InputMethodService {
     private int currentSelStart=-1, currentSelEnd=-1;
     private boolean backspaceHoldConsumed=false;
     private long backspaceDownAt=0L;
-    private final Runnable heldBackspaceWord=()->{
-        if(backspaceDownAt>0L && SystemClock.uptimeMillis()-backspaceDownAt<1200L){
-            deleteWordBeforeCursor();
-            handler.postDelayed(heldBackspaceWord,250L);
+    private final Runnable heldBackspaceWord=new Runnable(){
+        @Override public void run(){
+            if(backspaceDownAt>0L && SystemClock.uptimeMillis()-backspaceDownAt<1200L){
+                deleteWordBeforeCursor();
+                handler.postDelayed(this,250L);
+            }
         }
     };
     private boolean hasPendingThawetho=false;
