@@ -48,6 +48,10 @@ import android.view.ViewGroup;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
+import java.text.BreakIterator;
+import java.util.Locale;
+import android.view.inputmethod.ExtractedText;
+import android.view.inputmethod.ExtractedTextRequest;
 import java.util.Collections;
 import java.lang.ref.WeakReference;
 import java.util.concurrent.ExecutorService;
@@ -134,6 +138,8 @@ public class MayMiImeService extends InputMethodService {
     private final Handler handwritingHandler=new Handler(Looper.getMainLooper());
     private boolean deletePressed=false;
     private long deleteDownTime=0;
+    private boolean deleteSelectAllTriggered=false;
+    private int currentSelStart=-1,currentSelEnd=-1;
     private Runnable deleteRepeatTask;
     private boolean privateInputField=false;
     private long lastSpaceTapTime=0;
@@ -453,10 +459,12 @@ public class MayMiImeService extends InputMethodService {
             int candidatesStart,int candidatesEnd){
         super.onUpdateSelection(oldSelStart,oldSelEnd,newSelStart,newSelEnd,candidatesStart,candidatesEnd);
         long now=android.os.SystemClock.uptimeMillis();
+        currentSelStart=newSelStart;currentSelEnd=newSelEnd;
         boolean moved=oldSelStart!=newSelStart||oldSelEnd!=newSelEnd;
         long directCommitGrace=browserOrAutocompleteField?700L:450L;
         boolean directCommitCallback=android.os.SystemClock.uptimeMillis()-lastDirectMyanmarCommitAt<directCommitGrace;
-        boolean manualCursorMove=moved&&Math.abs(newSelStart-oldSelStart)>1&&!directCommitCallback;
+        boolean manualCursorMove=moved&&newSelStart==newSelEnd
+                &&Math.abs(newSelStart-oldSelStart)>1&&!directCommitCallback;
         if(manualCursorMove){
             typedBuffer="";activeWordBuffer.setLength(0);activeSyllableBuilder.setLength(0);hasPendingThawetho=false;
             latestQueryId.incrementAndGet();dictionaryRequestSequence.incrementAndGet();
@@ -729,11 +737,13 @@ public class MayMiImeService extends InputMethodService {
             try{
             if(event.getActionMasked()==MotionEvent.ACTION_DOWN){
                 view.setPressed(true);view.setTranslationY(dp(2));stopDeleteRepeat();deletePressed=true;
-                deleteDownTime=android.os.SystemClock.uptimeMillis();backspace();
+                deleteDownTime=android.os.SystemClock.uptimeMillis();deleteSelectAllTriggered=false;backspace();
                 deleteRepeatTask=new Runnable(){public void run(){
                     if(!deletePressed)return;
                     long held=android.os.SystemClock.uptimeMillis()-deleteDownTime;
-                    if(held>=600)deleteWordBeforeCursor();else backspace();
+                    if(held>=1200){
+                        if(!deleteSelectAllTriggered){deleteSelectAllTriggered=true;selectAllText();backspace();}
+                    }else if(held>=600){deleteWordBeforeCursor();}else{backspace();}
                     handler.postDelayed(this,held>=600?90:65);
                 }};
                 handler.postDelayed(deleteRepeatTask,65);return true;
@@ -1355,7 +1365,7 @@ public class MayMiImeService extends InputMethodService {
         keyView.setOnLongClickListener(v->{showAlternates(v,value);return true;});
     }
     private void stopDeleteRepeat(){
-        deletePressed=false;deleteDownTime=0;
+        deletePressed=false;deleteDownTime=0;deleteSelectAllTriggered=false;
         if(deleteRepeatTask!=null){
             handler.removeCallbacks(deleteRepeatTask);
             deleteRepeatTask=null;
@@ -1364,9 +1374,9 @@ public class MayMiImeService extends InputMethodService {
     private void deleteWordBeforeCursor(){
         lastTextKeyProcessAt=android.os.SystemClock.uptimeMillis();
         InputConnection ic=getCurrentInputConnection();if(ic==null)return;
-        if(!english&&!typedBuffer.isEmpty()){
-            deleteBeforeCodePoints(ic,typedBuffer.codePointCount(0,typedBuffer.length()));
-            typedBuffer="";activeWordBuffer.setLength(0);refreshCandidates();return;
+        if(hasSelectedText(ic)){
+            ic.beginBatchEdit();try{ic.commitText("",1);}finally{ic.endBatchEdit();}
+            clearEditingBuffers();refreshCandidates();return;
         }
         CharSequence before=ic.getTextBeforeCursor(24,0);
         if(before==null||before.length()==0)return;
@@ -1374,7 +1384,10 @@ public class MayMiImeService extends InputMethodService {
         while(end>0&&Character.isWhitespace(Character.codePointBefore(before,end)))end-=Character.charCount(Character.codePointBefore(before,end));
         while(end>0&&!Character.isWhitespace(Character.codePointBefore(before,end)))end-=Character.charCount(Character.codePointBefore(before,end));
         int count=Character.codePointCount(before,end,before.length());
-        if(count>0){deleteBeforeCodePoints(ic,count);typedBuffer="";refreshCandidates();}
+        if(count>0){
+            ic.beginBatchEdit();try{deleteBeforeCodePoints(ic,count);}finally{ic.endBatchEdit();}
+            clearEditingBuffers();refreshCandidates();
+        }
     }
     private TextView key(String label,boolean function,int size){
         TextView v=new TextView(this); v.setText(label); int targetTextSize=english?19:21;
@@ -2501,12 +2514,84 @@ public class MayMiImeService extends InputMethodService {
     }
 
     private void finishWith(String value){typeText(value);}
+    private boolean hasSelectedText(InputConnection ic){
+        if(ic==null)return false;
+        try{CharSequence selected=ic.getSelectedText(0);if(selected!=null&&selected.length()>0)return true;}
+        catch(RuntimeException ignored){}
+        return currentSelStart>=0&&currentSelEnd>=0&&currentSelStart!=currentSelEnd;
+    }
+    private void clearEditingBuffers(){
+        activeSyllableBuilder.setLength(0);hasPendingThawetho=false;
+        typedBuffer="";activeWordBuffer.setLength(0);
+        lastAutoCorrectOriginal="";lastAutoCorrectCorrected="";lastAutoCorrectTerminator="";
+    }
+    private boolean selectAllText(){
+        InputConnection ic=getCurrentInputConnection();if(ic==null)return false;
+        try{if(ic.performContextMenuAction(android.R.id.selectAll))return true;}catch(RuntimeException ignored){}
+        try{
+            ExtractedText extracted=ic.getExtractedText(new ExtractedTextRequest(),0);
+            if(extracted!=null&&extracted.text!=null&&extracted.text.length()>0)
+                return ic.setSelection(0,extracted.text.length());
+        }catch(RuntimeException ignored){}
+        return false;
+    }
+    private boolean editorHasText(InputConnection ic){
+        if(ic==null)return false;
+        try{
+            ExtractedText extracted=ic.getExtractedText(new ExtractedTextRequest(),0);
+            if(extracted!=null&&extracted.text!=null&&extracted.text.length()>0)return true;
+        }catch(RuntimeException ignored){}
+        CharSequence before=ic.getTextBeforeCursor(1,0),after=ic.getTextAfterCursor(1,0);
+        return (before!=null&&before.length()>0)||(after!=null&&after.length()>0);
+    }
+    static int cursorDeleteCodePointCount(CharSequence before){
+        if(before==null||before.length()==0)return 0;
+        String text=before.toString();int end=text.length();
+        int last=Character.codePointBefore(text,end);
+        if(end>=3&&text.substring(end-3).equals("\u1004\u103A\u1039"))return 3;
+        int start=end-Character.charCount(last);
+        if(start>0&&Character.codePointBefore(text,start)==0x1039)return 2;
+        BreakIterator iterator=BreakIterator.getCharacterInstance(Locale.ROOT);
+        iterator.setText(text);
+        int boundary=iterator.preceding(end);
+        if(boundary==BreakIterator.DONE)boundary=0;
+        int cursor=end;
+        while(cursor>boundary){
+            int cp=Character.codePointBefore(text,cursor);
+            int cpStart=cursor-Character.charCount(cp);
+            if(cp==0x200D||cp==0xFE0F||cp==0xFE0E||(cp>=0x1F3FB&&cp<=0x1F3FF)){
+                cursor=cpStart;
+                if(cp==0x200D&&cursor>0){int prev=Character.codePointBefore(text,cursor);cursor-=Character.charCount(prev);}
+                boundary=Math.min(boundary,cursor);continue;
+            }
+            if(cpStart>0&&Character.codePointBefore(text,cpStart)==0x200D){
+                cursor=cpStart-1;
+                if(cursor>0){int prev=Character.codePointBefore(text,cursor);cursor-=Character.charCount(prev);}
+                boundary=Math.min(boundary,cursor);continue;
+            }
+            break;
+        }
+        int count=Character.codePointCount(text,boundary,end);
+        if(last>=0x1F1E6&&last<=0x1F1FF&&count==1&&boundary>0){
+            int prev=Character.codePointBefore(text,boundary);
+            if(prev>=0x1F1E6&&prev<=0x1F1FF)count++;
+        }
+        return Math.max(1,count);
+    }
     private void backspace(){
         try{backspaceInternal();}catch(Throwable t){logImeFailure("backspace",t);safeRebuildAfterFailure();}
     }
     private void backspaceInternal(){
         lastTextKeyProcessAt=android.os.SystemClock.uptimeMillis();
         InputConnection ic=getCurrentInputConnection();if(ic==null)return;
+        if(hasSelectedText(ic)){
+            ic.beginBatchEdit();try{ic.commitText("",1);}finally{ic.endBatchEdit();}
+            clearEditingBuffers();playKeySound(AudioManager.FX_KEYPRESS_DELETE);refreshCandidates();return;
+        }
+        if(currentLanguageMode()==LanguageMode.MYANMAR&&activeSyllableBuilder.length()>0){
+            CharSequence cursorBefore=ic.getTextBeforeCursor(24,0);
+            if(cursorBefore==null||!cursorBefore.toString().endsWith(activeSyllableBuilder.toString()))clearEditingBuffers();
+        }
         if(currentLanguageMode()==LanguageMode.MYANMAR&&activeSyllableBuilder.length()>0){
             int prevLen=activeSyllableBuilder.length();
             String remaining=MyanmarComposingBuffer.backspace(activeSyllableBuilder);
@@ -2540,7 +2625,7 @@ public class MayMiImeService extends InputMethodService {
         // Read the editor's actual text at the cursor and derive the exact suffix
         // being deleted. Keep suggestions only when typedBuffer matches that suffix.
         CharSequence before=ic.getTextBeforeCursor(24,0);
-        int deleteCount=before==null?1:MyanmarTextBoundary.codePointsInLastCluster(before);
+        int deleteCount=before==null?1:cursorDeleteCodePointCount(before);
         if(deleteCount<1)deleteCount=1;
         String removed=null;
         if(before!=null){
@@ -2554,7 +2639,8 @@ public class MayMiImeService extends InputMethodService {
                 removed=before.subSequence(start,before.length()).toString();
             }
         }
-        deleteBeforeCodePoints(ic,deleteCount);
+        ic.beginBatchEdit();try{deleteBeforeCodePoints(ic,deleteCount);}finally{ic.endBatchEdit();}
+        activeSyllableBuilder.setLength(0);hasPendingThawetho=false;
         if(removed!=null&&!typedBuffer.isEmpty()&&typedBuffer.endsWith(removed)){
             typedBuffer=typedBuffer.substring(0,typedBuffer.length()-removed.length());
         }else{
@@ -3010,8 +3096,10 @@ public class MayMiImeService extends InputMethodService {
 
     private void renderQuickPhraseChips(){
         if(candidates==null)return;
-        final String[] chips={"မင်္ဂလာပါ","ကျေးဇူးပါ","ဟုတ်ကဲ့","၊","။"};
-        final String cacheKey="QUICK_PHRASES:"+currentLanguageMode().name();
+        boolean showSelectAll=editorHasText(getCurrentInputConnection());
+        final String[] base={"မင်္ဂလာပါ","ကျေးဇူးပါ","ဟုတ်ကဲ့","၊","။"};
+        final String[] chips=showSelectAll?new String[]{"အားလုံးရွေး","မင်္ဂလာပါ","ကျေးဇူးပါ","ဟုတ်ကဲ့","၊","။"}:base;
+        final String cacheKey="QUICK_PHRASES:"+currentLanguageMode().name()+":"+showSelectAll;
         if(cacheKey.equals(lastRenderedSuggestionKey)&&candidates.getChildCount()==chips.length)return;
         lastRenderedSuggestionKey=cacheKey;
         candidates.removeAllViews();
@@ -3039,6 +3127,7 @@ public class MayMiImeService extends InputMethodService {
             params.setMargins(dp(2),dp(2),dp(2),dp(2));
             candidates.addView(chip,params);
             bindActionKey(chip,()->{
+                if("အားလုံးရွေး".equals(value)){selectAllText();return;}
                 if("၊".equals(value)||"။".equals(value))finishWith(value);
                 else chooseCandidate(value);
             });
