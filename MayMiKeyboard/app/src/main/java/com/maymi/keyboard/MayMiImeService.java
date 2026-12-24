@@ -29,6 +29,8 @@ import android.os.Looper;
 import android.os.Bundle;
 import android.content.pm.PackageManager;
 import android.content.Intent;
+import android.content.ClipboardManager;
+import android.content.ClipData;
 import android.content.SharedPreferences;
 import android.media.AudioManager;
 import android.os.Vibrator;
@@ -104,6 +106,10 @@ public class MayMiImeService extends InputMethodService {
     private volatile PaliPhrasePredictor paliPhrasePredictor;
     private SharedPreferences keyboardPrefs;
     private SharedPreferences.OnSharedPreferenceChangeListener preferenceListener;
+    private ClipboardManager clipboardManager;
+    private ClipboardManager.OnPrimaryClipChangedListener clipboardListener;
+    private final List<String> clipboardHistory=new ArrayList<>();
+    private PopupWindow clipboardPopup;
     private boolean soundEnabled=true, vibrationEnabled=true, popupEnabled=true, suggestionsEnabled=true, liquidGlassTheme=false;
     private volatile boolean isEnUi=false;
     private LinearLayout panel, candidates;
@@ -257,6 +263,9 @@ public class MayMiImeService extends InputMethodService {
         cachedInputMethodManager=(InputMethodManager)getSystemService(INPUT_METHOD_SERVICE);
         keyboardPrefs=getSharedPreferences("maymi_keyboard_settings",MODE_PRIVATE);
         isEnUi="en".equals(keyboardPrefs.getString("app_ui_lang","my"));
+        clipboardManager=(ClipboardManager)getSystemService(CLIPBOARD_SERVICE);
+        clipboardListener=()->handler.post(this::captureClipboardText);
+        if(clipboardManager!=null)clipboardManager.addPrimaryClipChangedListener(clipboardListener);
         applyKeyboardPreferences();
         preferenceListener=(prefs,key)->{
             // Every preference change re-reads the premium gate and active theme.
@@ -1048,51 +1057,44 @@ public class MayMiImeService extends InputMethodService {
 
     private void addSpacebarKey(LinearLayout row,String label,float weight,Runnable tapAction){
         TextView v=key(label,true,label.length()>7?11:14);
-        v.setContentDescription("လက်ရှိဘာသာစကား: "+label+"။ ဘယ်ညာပွတ်၍ ဘာသာစကားပြောင်းရန်");
+        v.setContentDescription((isEnUi?"Typing layout: ":"လက်ရှိစာရိုက်ပုံစံ: ")+label+(isEnUi?". Swipe left or right to move the cursor.":"။ ဘယ်ညာပွတ်၍ cursor ရွှေ့ရန်"));
         LinearLayout.LayoutParams p=new LinearLayout.LayoutParams(0,dp(isLandscape()?33:48),weight);
         p.setMargins(dp(isLandscape()?2:1.5f),0,dp(isLandscape()?2:1.5f),0);row.addView(v,p);
         final float[] downX={0f},downY={0f},lastCursorX={0f};
         final boolean[] trackpad={false};
-        final float swipeThreshold=dp(42),cursorStep=dp(12);
-        final long[] downAt={0};
+        final float cursorThreshold=dp(18),cursorStep=dp(18);
         v.setOnTouchListener((view,event)->{
             try{
             switch(event.getActionMasked()){
                 case MotionEvent.ACTION_DOWN:
                     downX[0]=event.getX();downY[0]=event.getY();lastCursorX[0]=event.getX();
-                    downAt[0]=android.os.SystemClock.uptimeMillis();trackpad[0]=false;
-                    if(vibrationEnabled)view.performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP);
+                    trackpad[0]=false;
                     view.setPressed(true);view.setScaleX(.98f);view.setScaleY(.98f);view.setTranslationY(dp(2));return true;
                 case MotionEvent.ACTION_MOVE:
                     float dx=event.getX()-downX[0];
-                    if(!trackpad[0]&&android.os.SystemClock.uptimeMillis()-downAt[0]>=150
-                            &&Math.abs(dx)>dp(2)&&Math.abs(event.getY()-downY[0])<dp(24)){
+                    if(!trackpad[0]&&Math.abs(dx)>cursorThreshold
+                            &&Math.abs(event.getY()-downY[0])<dp(24)){
                         trackpad[0]=true;lastCursorX[0]=downX[0];
                     }
                     if(trackpad[0]){
                         float movement=event.getX()-lastCursorX[0];
-                        int steps=(int)(movement/cursorStep);
-                        if(steps!=0){
+                        int steps=(int)(Math.abs(movement)/cursorStep);
+                        if(steps>0){
                             InputConnection ic=getCurrentInputConnection();
-                            if(ic!=null){int keyCode=steps<0?android.view.KeyEvent.KEYCODE_DPAD_LEFT:android.view.KeyEvent.KEYCODE_DPAD_RIGHT;
-                                for(int i=0;i<Math.abs(steps);i++)sendDpadKeyEvents(ic,keyCode);}
-                            lastCursorX[0]+=steps*cursorStep;
+                            if(ic!=null){
+                                int keyCode=movement<0?KeyEvent.KEYCODE_DPAD_LEFT:KeyEvent.KEYCODE_DPAD_RIGHT;
+                                for(int i=0;i<steps;i++){
+                                    sendDpadKeyEvents(ic,keyCode);
+                                    if(vibrationEnabled)view.performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK);
+                                }
+                            }
+                            lastCursorX[0]+=Math.signum(movement)*steps*cursorStep;
                         }
                     }
                     return true;
                 case MotionEvent.ACTION_UP:
-                    float delta=event.getX()-downX[0];
-                    long held=android.os.SystemClock.uptimeMillis()-downAt[0];
                     view.setPressed(false);view.setScaleX(1f);view.setScaleY(1f);view.setTranslationY(0f);
-                    if(trackpad[0])return true;
-                    if(held<150&&Math.abs(delta)>=swipeThreshold){switchInputMode(delta>0?1:-1);}
-                    else if(held>=150&&Math.abs(delta)>=swipeThreshold){
-                        InputConnection ic=getCurrentInputConnection();
-                        if(ic!=null){int keyCode=delta<0?android.view.KeyEvent.KEYCODE_DPAD_LEFT:android.view.KeyEvent.KEYCODE_DPAD_RIGHT;
-                            int steps=Math.max(1,(int)(Math.abs(delta)/cursorStep));for(int i=0;i<steps;i++)sendDpadKeyEvents(ic,keyCode);}
-                    }else{
-                        if(english)typeText(" ");else tapAction.run();
-                    }
+                    if(!trackpad[0])tapAction.run();
                     return true;
                 case MotionEvent.ACTION_CANCEL:
                     view.setPressed(false);view.setScaleX(1f);view.setScaleY(1f);view.setTranslationY(0f);return true;
@@ -1156,24 +1158,35 @@ public class MayMiImeService extends InputMethodService {
             handwritingLanguage=english?"en-US":"my";rebuild();});
     }
     private void addSettingsShortcut(LinearLayout row){
-        // Keep Settings as a quiet corner affordance so the two main tools
-        // remain the visual focus of the toolbar.
+        // Compact top-right tools: borderless clipboard first, Settings gear second.
+        LinearLayout tools=new LinearLayout(this);
+        tools.setGravity(Gravity.CENTER);
+        tools.setOrientation(LinearLayout.HORIZONTAL);
+        ImageView clipboard=new ImageView(this);
+        clipboard.setImageResource(R.drawable.ic_clipboard_24);
+        clipboard.setColorFilter(ink);
+        clipboard.setScaleType(ImageView.ScaleType.CENTER_INSIDE);
+        clipboard.setContentDescription(isEnUi?"Clipboard history":"ကူးထားသောစာများ");
+        clipboard.setPadding(0,0,0,0);
+        LinearLayout.LayoutParams clipboardParams=new LinearLayout.LayoutParams(dp(20),dp(20));
+        clipboardParams.setMargins(0,0,dp(8),0);
+        tools.addView(clipboard,clipboardParams);
+        bindActionKey(clipboard,this::showClipboardHistory);
+
         FrameLayout button=new FrameLayout(this);
         button.setBackgroundColor(Color.TRANSPARENT);
         button.setContentDescription(isEnUi?"Open keyboard settings":"ကီးဘုတ် ဆက်တင်များ ဖွင့်ရန်");
-
         ImageView gear=new ImageView(this);
         gear.setImageResource(R.drawable.ic_settings_24);
         gear.setColorFilter(ink);
         gear.setScaleType(ImageView.ScaleType.FIT_CENTER);
-        FrameLayout.LayoutParams iconParams=new FrameLayout.LayoutParams(
-                dp(20),dp(20),Gravity.CENTER);
+        FrameLayout.LayoutParams iconParams=new FrameLayout.LayoutParams(dp(20),dp(20),Gravity.CENTER);
         button.addView(gear,iconParams);
+        tools.addView(button,new LinearLayout.LayoutParams(dp(30),dp(36)));
 
-        LinearLayout.LayoutParams params=new LinearLayout.LayoutParams(
-                dp(34),dp(38),0f);
-        params.setMarginStart(dp(4));
-        row.addView(button,params);
+        LinearLayout.LayoutParams params=new LinearLayout.LayoutParams(dp(62),dp(38),0f);
+        params.setMarginStart(dp(2));
+        row.addView(tools,params);
         bindActionKey(button,()->{
             try{
                 Intent intent=new Intent(this,MainActivity.class);
@@ -1182,6 +1195,90 @@ public class MayMiImeService extends InputMethodService {
             }catch(Exception ignored){}
         });
     }
+    private void captureClipboardText(){
+        if(serviceDestroyed||clipboardManager==null)return;
+        try{
+            if(!clipboardManager.hasPrimaryClip())return;
+            ClipData clip=clipboardManager.getPrimaryClip();
+            if(clip==null||clip.getItemCount()==0)return;
+            CharSequence text=clip.getItemAt(0).coerceToText(this);
+            if(text==null)return;
+            String snippet=text.toString();
+            if(snippet.trim().isEmpty())return;
+            synchronized(clipboardHistory){
+                clipboardHistory.remove(snippet);
+                clipboardHistory.add(0,snippet);
+                while(clipboardHistory.size()>10)clipboardHistory.remove(clipboardHistory.size()-1);
+            }
+        }catch(Throwable t){logImeFailure("capture clipboard text",t);}
+    }
+
+    private void showClipboardHistory(){
+        if(keyboardRoot==null)return;
+        if(clipboardPopup!=null&&clipboardPopup.isShowing()){clipboardPopup.dismiss();return;}
+        LinearLayout card=new LinearLayout(this);
+        card.setOrientation(LinearLayout.VERTICAL);
+        card.setPadding(dp(14),dp(12),dp(14),dp(12));
+        GradientDrawable cardBackground=new GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM,
+                new int[]{liquidGlassTheme?0xEE485A78:0xF02E3440,liquidGlassTheme?0xE91B2435:0xF0181C24});
+        cardBackground.setCornerRadius(dp(18));
+        cardBackground.setStroke(Math.max(1,dp(1)),0x55FFFFFF);
+        card.setBackground(cardBackground);
+        card.setElevation(dp(16));
+
+        LinearLayout heading=new LinearLayout(this);
+        heading.setGravity(Gravity.CENTER_VERTICAL);
+        TextView title=new TextView(this);
+        title.setText(isEnUi?"Clipboard History":"ကူးထားသောစာများ");
+        title.setTextColor(Color.WHITE);title.setTextSize(15);title.setTypeface(Typeface.DEFAULT,Typeface.BOLD);
+        title.setPadding(dp(2),0,0,dp(8));
+        heading.addView(title,new LinearLayout.LayoutParams(0,dp(34),1f));
+        TextView close=new TextView(this);
+        close.setText("×");close.setTextColor(0xFFDAE1EF);close.setTextSize(24);
+        close.setGravity(Gravity.CENTER);close.setBackground(createKeyBackground(true));
+        heading.addView(close,new LinearLayout.LayoutParams(dp(32),dp(30)));
+        card.addView(heading);
+        ScrollView scroll=new ScrollView(this);
+        LinearLayout items=new LinearLayout(this);items.setOrientation(LinearLayout.VERTICAL);
+        List<String> snapshot;
+        synchronized(clipboardHistory){snapshot=new ArrayList<>(clipboardHistory);}
+        if(snapshot.isEmpty()){
+            TextView empty=new TextView(this);
+            empty.setText(isEnUi?"No copied text yet":"ကူးထားသောစာ မရှိသေးပါ");
+            empty.setTextColor(0xFFCBD2DF);empty.setTextSize(13);empty.setGravity(Gravity.CENTER);
+            empty.setPadding(dp(8),dp(22),dp(8),dp(22));items.addView(empty);
+        }else{
+            for(String snippet:snapshot){
+                TextView item=new TextView(this);
+                item.setText(snippet);item.setTextColor(Color.WHITE);item.setTextSize(13);
+                item.setMaxLines(3);item.setEllipsize(android.text.TextUtils.TruncateAt.END);
+                item.setPadding(dp(11),dp(10),dp(11),dp(10));
+                GradientDrawable itemBackground=new GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM,
+                        new int[]{0x553F4B60,0x33242C3A});
+                itemBackground.setCornerRadius(dp(11));
+                itemBackground.setStroke(Math.max(1,dp(0.6f)),0x35FFFFFF);
+                item.setBackground(itemBackground);item.setElevation(dp(3));
+                LinearLayout.LayoutParams itemParams=new LinearLayout.LayoutParams(-1,-2);
+                itemParams.setMargins(0,dp(3),0,dp(3));items.addView(item,itemParams);
+                item.setOnClickListener(v->{
+                    InputConnection ic=getCurrentInputConnection();
+                    if(ic!=null)safeCommitText(ic,snippet,1);
+                    if(clipboardPopup!=null)clipboardPopup.dismiss();
+                });
+            }
+        }
+        scroll.addView(items);
+        card.addView(scroll,new LinearLayout.LayoutParams(-1,dp(Math.min(260,Math.max(80,snapshot.size()*58)))));
+        int width=Math.min(getResources().getDisplayMetrics().widthPixels-dp(24),dp(360));
+        clipboardPopup=new PopupWindow(card,width,-2,true);
+        clipboardPopup.setBackgroundDrawable(new ColorDrawable(Color.TRANSPARENT));
+        clipboardPopup.setOutsideTouchable(true);
+        clipboardPopup.setElevation(dp(18));
+        close.setOnClickListener(v->{if(clipboardPopup!=null)clipboardPopup.dismiss();});
+        clipboardPopup.setOnDismissListener(()->clipboardPopup=null);
+        clipboardPopup.showAtLocation(keyboardRoot,Gravity.TOP|Gravity.CENTER_HORIZONTAL,0,dp(8));
+    }
+
     private void addIconFunction(LinearLayout row,int iconResource,String description,Runnable action,float weight){
         ImageView icon=new ImageView(this);
         icon.setImageResource(iconResource);
@@ -2330,6 +2427,9 @@ public class MayMiImeService extends InputMethodService {
         if(activeInstance!=null&&activeInstance.get()==this)activeInstance.clear();
         activeInstance=null;
         if(keyboardPrefs!=null&&preferenceListener!=null)keyboardPrefs.unregisterOnSharedPreferenceChangeListener(preferenceListener);
+        if(clipboardManager!=null&&clipboardListener!=null)clipboardManager.removePrimaryClipChangedListener(clipboardListener);
+        if(clipboardPopup!=null){clipboardPopup.dismiss();clipboardPopup=null;}
+        clipboardHistory.clear();
         handwritingRequestGate.invalidate();
         stopDeleteRepeat();
         emojiPicker=false;emojiRecyclerView=null;emojiGridAdapter=null;
