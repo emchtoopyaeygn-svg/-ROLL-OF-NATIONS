@@ -125,7 +125,7 @@ public class MainActivity extends Activity {
         notificationAccessSwitch=new Switch(this);
         notificationAccessSwitch.setButtonTintList(android.content.res.ColorStateList.valueOf(Color.rgb(171,181,255)));
         notificationAccessRow.addView(notificationAccessSwitch);
-        LinearLayout notificationAccessParams=match();notificationAccessParams.topMargin=dp(8);
+        LinearLayout.LayoutParams notificationAccessParams=match();notificationAccessParams.topMargin=dp(8);
         setup.addView(notificationAccessRow,notificationAccessParams);
         notificationAccessRow.setOnClickListener(v->openNotificationAccessSettings());
         notificationAccessSwitch.setOnCheckedChangeListener((button,checked)->openNotificationAccessSettings());
