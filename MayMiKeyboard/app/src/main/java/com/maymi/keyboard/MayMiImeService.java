@@ -2023,32 +2023,43 @@ public class MayMiImeService extends InputMethodService {
         });
     }
     private void downloadAndInsertMedia(String mediaUrl,String title){
+        final InputConnection target=getCurrentInputConnection();
+        if(Build.VERSION.SDK_INT<25||target==null){
+            setSmartQuickStatus("Rich media insertion is unavailable in this editor");
+            insertSmartText(mediaUrl);return;
+        }
         setSmartQuickStatus("Downloading media…");
         smartQuickExecutor.execute(()->{
-            HttpURLConnection connection=null;File saved=null;
+            HttpURLConnection connection=null;
             try{
                 connection=(HttpURLConnection)new URL(mediaUrl).openConnection();
                 connection.setConnectTimeout(10000);connection.setReadTimeout(20000);
                 if(connection.getResponseCode()!=200)throw new Exception("Media download failed");
-                String type=connection.getContentType();String ext=type!=null&&type.contains("webp")?".webp":
+                String type=connection.getContentType();
+                String ext=type!=null&&type.contains("webp")?".webp":
                         (mediaUrl.toLowerCase(Locale.ROOT).contains(".png")?".png":".gif");
-                File dir=new File(getCacheDir(),"maymi_media");if(!dir.exists()&&!dir.mkdirs())throw new Exception("Cache unavailable");
-                saved=new File(dir,UUID.randomUUID().toString()+ext);
+                File dir=new File(getCacheDir(),"maymi_media");
+                if(!dir.exists()&&!dir.mkdirs())throw new Exception("Cache unavailable");
+                File saved=new File(dir,UUID.randomUUID().toString()+ext);
                 try(InputStream in=connection.getInputStream();FileOutputStream out=new FileOutputStream(saved)){
                     byte[] buffer=new byte[8192];int count;while((count=in.read(buffer))!=-1)out.write(buffer,0,count);
                 }
-                if(Build.VERSION.SDK_INT<25)throw new Exception("This Android version cannot insert rich media directly");
-                Uri uri=Uri.parse("content://com.htookeyboard.media/items/"+saved.getName());
-                String mime=ext.equals(".webp")?"image/webp":(ext.equals(".png")?"image/png":"image/gif");
-                InputContentInfo content=new InputContentInfo(uri,new ClipDescription(title,new String[]{mime}),null);
-                InputConnection ic=getCurrentInputConnection();
-                if(ic==null||!ic.commitContent(content,InputConnection.INPUT_CONTENT_GRANT_READ_URI_PERMISSION,Bundle.EMPTY))
-                    throw new Exception("The target app does not accept image/GIF insertion");
-                handler.post(()->setSmartQuickStatus("Media inserted • "+title));
+                final Uri uri=Uri.parse("content://com.htookeyboard.media/items/"+saved.getName());
+                final String mime=ext.equals(".webp")?"image/webp":(ext.equals(".png")?"image/png":"image/gif");
+                handler.post(()->{
+                    try{
+                        InputContentInfo content=new InputContentInfo(uri,new ClipDescription(title,new String[]{mime}),null);
+                        if(!target.commitContent(content,InputConnection.INPUT_CONTENT_GRANT_READ_URI_PERMISSION,Bundle.EMPTY)){
+                            setSmartQuickStatus("Target app rejected rich media; inserting its link");
+                            insertSmartText(mediaUrl);
+                        }else setSmartQuickStatus("Media inserted • "+title);
+                    }catch(Exception e){
+                        setSmartQuickStatus("Media insertion failed; inserting its link");
+                        insertSmartText(mediaUrl);
+                    }
+                });
             }catch(Exception e){
-                final String fallback=mediaUrl;
-                handler.post(()->{setSmartQuickStatus("Media could not be inserted; adding its link instead");
-                    insertSmartText(fallback);});
+                handler.post(()->{setSmartQuickStatus("Media download failed; inserting its link");insertSmartText(mediaUrl);});
             }finally{if(connection!=null)connection.disconnect();}
         });
     }
