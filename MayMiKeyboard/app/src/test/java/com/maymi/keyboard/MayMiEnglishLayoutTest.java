@@ -45,27 +45,33 @@ public class MayMiEnglishLayoutTest {
             LinearLayout panel = (LinearLayout) getField(service, "panel");
             assertEquals("Panel must wrap its content", ViewGroup.LayoutParams.WRAP_CONTENT,
                     panel.getLayoutParams().height);
-            assertEquals("Toolbar + collapsed suggestions + 3 rows/gaps + bottom row",
-                    10, panel.getChildCount());
+            assertEquals("Toolbar, separator, fixed suggestions, and body",4,panel.getChildCount());
+            LinearLayout body=(LinearLayout)getField(service,"keyboardBodyContainer");
+            assertEquals("English rows live inside the fixed body",4,body.getChildCount());
+            assertEquals("English mode reserves the same body height as Myanmar",dp(root,284),
+                    ((LinearLayout.LayoutParams)body.getLayoutParams()).height);
 
             View toolbar = panel.getChildAt(0);
             assertEquals(View.VISIBLE, toolbar.getVisibility());
             assertEquals(dp(root, 50), toolbar.getMeasuredHeight());
 
             View suggestions = panel.getChildAt(2);
-            assertEquals("Idle English suggestions must be fully collapsed", View.GONE,
-                    suggestions.getVisibility());
-            assertEquals(0, suggestions.getMeasuredHeight());
+            assertEquals("Suggestion strip remains in the layout",View.VISIBLE,suggestions.getVisibility());
+            assertEquals("Portrait suggestion strip remains fixed at 40dp",dp(root,40),suggestions.getMeasuredHeight());
+            assertEquals("Idle suggestion content is transparent",0f,suggestions.getAlpha(),0.001f);
 
-            LinearLayout row1 = (LinearLayout) panel.getChildAt(3);
-            LinearLayout row2 = (LinearLayout) panel.getChildAt(5);
-            LinearLayout row3 = (LinearLayout) panel.getChildAt(7);
-            LinearLayout bottom = (LinearLayout) panel.getChildAt(9);
+            LinearLayout row1 = (LinearLayout) body.getChildAt(0);
+            LinearLayout row2 = (LinearLayout) body.getChildAt(1);
+            LinearLayout row3 = (LinearLayout) body.getChildAt(2);
+            LinearLayout bottom = (LinearLayout) body.getChildAt(3);
 
             assertEnglishRow(row1, "qwertyuiop", root);
             assertEnglishRow(row2, "asdfghjkl", root);
             assertEquals(View.VISIBLE, row3.getVisibility());
-            assertEquals(dp(root, 54), row3.getMeasuredHeight());
+            assertTrue("Weighted English action row must fill its share of the fixed body",row3.getMeasuredHeight()>0);
+            assertEquals("All three English rows share equal available height",
+                    row1.getMeasuredHeight(),row2.getMeasuredHeight());
+            assertEquals(row2.getMeasuredHeight(),row3.getMeasuredHeight());
             assertEquals("Third row contains Shift, seven letters, and Backspace",
                     9, row3.getChildCount());
             assertEquals(View.VISIBLE, row3.getChildAt(0).getVisibility());
@@ -75,11 +81,11 @@ public class MayMiEnglishLayoutTest {
                 assertEquals(View.VISIBLE, key.getVisibility());
                 assertTrue(key instanceof TextView);
                 assertEquals(String.valueOf("zxcvbnm".charAt(i)), ((TextView) key).getText().toString());
-                assertEquals(dp(root, 54), key.getMeasuredHeight());
+                assertEquals(row3.getMeasuredHeight(), key.getMeasuredHeight());
             }
             assertEquals(View.VISIBLE, row3.getChildAt(8).getVisibility());
             assertEquals("Backspace", row3.getChildAt(8).getContentDescription());
-            assertEquals(dp(root, 54), row3.getChildAt(8).getMeasuredHeight());
+            assertEquals(row3.getMeasuredHeight(), row3.getChildAt(8).getMeasuredHeight());
 
             assertEquals(View.VISIBLE, bottom.getVisibility());
             assertTrue("Bottom row must have a measured height", bottom.getMeasuredHeight() > 0);
@@ -87,26 +93,17 @@ public class MayMiEnglishLayoutTest {
             assertTrue("English spacebar label must be visible", containsText(bottom, "English"));
             assertEquals("Bottom row must include six controls", 6, bottom.getChildCount());
 
-            // The only direct children between keyboard rows are the intentional
-            // 4dp row gaps. There must be no 18dp/20dp reserved fourth-row spacer.
-            int[] gapIndices = {4, 6, 8};
-            for (int index : gapIndices) {
-                View gap = panel.getChildAt(index);
-                assertEquals(View.VISIBLE, gap.getVisibility());
-                assertEquals(dp(root, 4), gap.getMeasuredHeight());
-            }
-            for (int index : new int[]{3, 5, 7}) {
-                View row = panel.getChildAt(index);
+            for (int index = 0; index < 3; index++) {
+                View row = body.getChildAt(index);
                 assertEquals(View.VISIBLE, row.getVisibility());
                 assertTrue("English row " + index + " must be measured", row.getMeasuredHeight() > 0);
-                assertEquals(dp(root, 54), row.getMeasuredHeight());
             }
-            assertEquals("Panel height must equal only its visible children",
-                    dp(root, 50 + 54 + 4 + 54 + 4 + 54 + 4 + 48) + Math.max(1, dp(root, 0.8f)),
-                    panel.getMeasuredHeight());
+            assertEquals("English bottom navigation remains fixed at 48dp",dp(root,48),bottom.getMeasuredHeight());
+            assertEquals("Weighted English rows plus bottom navigation fill the reserved body",
+                    body.getMeasuredHeight(),
+                    row1.getMeasuredHeight()+row2.getMeasuredHeight()+row3.getMeasuredHeight()+bottom.getMeasuredHeight());
 
-            // Active suggestion content may occupy exactly 38dp, never the old
-            // 42dp spacer. The idle state above remains fully collapsed.
+            // Activating suggestions changes only alpha, never the fixed strip height.
             Method showSuggestions = MayMiImeService.class.getDeclaredMethod(
                     "setCandidatesStripVisible", boolean.class);
             showSuggestions.setAccessible(true);
@@ -115,7 +112,7 @@ public class MayMiEnglishLayoutTest {
                     View.MeasureSpec.makeMeasureSpec(height, View.MeasureSpec.AT_MOST));
             root.layout(0, 0, root.getMeasuredWidth(), root.getMeasuredHeight());
             assertEquals(View.VISIBLE, suggestions.getVisibility());
-            assertEquals(dp(root, 38), suggestions.getMeasuredHeight());
+            assertEquals(dp(root, 40), suggestions.getMeasuredHeight());
         } finally {
             controller.destroy();
         }
@@ -124,13 +121,13 @@ public class MayMiEnglishLayoutTest {
     private static void assertEnglishRow(LinearLayout row, String letters, View root) {
         assertEquals(View.VISIBLE, row.getVisibility());
         assertTrue("English row has no height", row.getMeasuredHeight() > 0);
-        assertEquals(dp(root, 54), row.getMeasuredHeight());
+        assertTrue("English row must have a measured height",row.getMeasuredHeight()>0);
         assertEquals(letters.length(), row.getChildCount());
         for (int i = 0; i < letters.length(); i++) {
             View key = row.getChildAt(i);
             assertEquals(View.VISIBLE, key.getVisibility());
             assertTrue("Key " + letters.charAt(i) + " has no measured height", key.getMeasuredHeight() > 0);
-            assertEquals(dp(root, 54), key.getMeasuredHeight());
+            assertEquals(row.getMeasuredHeight(), key.getMeasuredHeight());
             assertTrue("Missing key label " + letters.charAt(i),
                     key instanceof TextView && ((TextView) key).getText().toString()
                             .equals(String.valueOf(letters.charAt(i))));
