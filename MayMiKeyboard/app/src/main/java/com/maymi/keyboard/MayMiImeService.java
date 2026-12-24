@@ -3,7 +3,6 @@ package com.maymi.keyboard;
 // CI compile verification trigger.
 
 import android.inputmethodservice.InputMethodService;
-import android.inputmethodservice.ExtractEditText;
 import android.view.Gravity;
 import android.view.View;
 import android.view.HapticFeedbackConstants;
@@ -150,6 +149,11 @@ public class MayMiImeService extends InputMethodService {
     private RecyclerView emojiRecyclerView;
     private EmojiGridAdapter emojiGridAdapter;
     private FrameLayout keyboardRoot;
+    // Cached keyboard layers survive every ordinary mode switch.
+    private FrameLayout keyboardBodyContainer,myanmarBodyView,englishBodyView,symbolsBodyView;
+    private FrameLayout myanmarNormalLayer,myanmarShiftLayer,symbolsMyanmarLayer,symbolsEnglishLayer;
+    private String cachedKeyboardSignature="";
+    private TextView cachedModeLabelMyanmar,cachedModeLabelEnglish,cachedModeLabelSymbolsMyanmar,cachedModeLabelSymbolsEnglish;
     private String typedBuffer="";
     private final MyanmarPreposedInputState preposedInputState=new MyanmarPreposedInputState();
     private final StringBuilder activeSyllableBuilder=new StringBuilder(48);
@@ -291,56 +295,7 @@ public class MayMiImeService extends InputMethodService {
     }
 
     @Override public boolean onEvaluateFullscreenMode(){
-        return getResources().getConfiguration().orientation==android.content.res.Configuration.ORIENTATION_LANDSCAPE;
-    }
-
-    @Override public View onCreateExtractTextView(){
-        LinearLayout bar=new LinearLayout(this);
-        bar.setOrientation(LinearLayout.HORIZONTAL);
-        bar.setGravity(Gravity.CENTER_VERTICAL);
-        int sideInset=dp(isLandscape()?18:8);
-        bar.setPadding(sideInset,dp(2),sideInset,dp(2));
-        bar.setBackground(new ColorDrawable(bg));
-        bar.setClipToPadding(false);
-        bar.setClipChildren(false);
-        bar.setLayoutParams(new ViewGroup.LayoutParams(
-                ViewGroup.LayoutParams.MATCH_PARENT,dp(46)));
-
-        ExtractEditText editor=new ExtractEditText(this);
-        editor.setId(android.R.id.inputExtractEditText);
-        editor.setSingleLine(true);
-        editor.setMaxLines(1);
-        editor.setHorizontallyScrolling(true);
-        editor.setTextSize(15);
-        editor.setTextColor(ink);
-        editor.setHintTextColor(muted);
-        editor.setPadding(dp(8),0,dp(8),0);
-        editor.setBackground(round(keyBg,dp(8)));
-        LinearLayout.LayoutParams editorParams=new LinearLayout.LayoutParams(0,dp(38),1f);
-        editorParams.setMargins(0,0,dp(8),0);
-        bar.addView(editor,editorParams);
-
-        Button action=new Button(this);
-        action.setId(android.R.id.inputExtractAction);
-        android.view.inputmethod.EditorInfo info=getCurrentInputEditorInfo();
-        int imeAction=info==null?android.view.inputmethod.EditorInfo.IME_ACTION_DONE
-                :(info.imeOptions&android.view.inputmethod.EditorInfo.IME_MASK_ACTION);
-        action.setText(imeAction==android.view.inputmethod.EditorInfo.IME_ACTION_SEND?"SEND":"OK");
-        action.setTextColor(ink);
-        action.setTextSize(13);
-        action.setMinWidth(dp(58));
-        action.setMinimumHeight(dp(36));
-        action.setPadding(dp(10),0,dp(10),0);
-        action.setBackground(round(functionBg,dp(8)));
-        action.setOnClickListener(v->{
-            InputConnection connection=getCurrentInputConnection();
-            if(connection==null)return;
-            int requested=imeAction==android.view.inputmethod.EditorInfo.IME_ACTION_NONE
-                    ?android.view.inputmethod.EditorInfo.IME_ACTION_DONE:imeAction;
-            connection.performEditorAction(requested);
-        });
-        bar.addView(action,new LinearLayout.LayoutParams(-2,dp(36)));
-        return bar;
+        return false;
     }
 
     @Override public void onCreate(){
@@ -510,21 +465,52 @@ public class MayMiImeService extends InputMethodService {
         catch(Throwable t){logImeFailure("onCreateInputView",t);FrameLayout fallback=new FrameLayout(this);fallback.setBackgroundColor(Color.rgb(22,22,24));return fallback;}
     }
     private View onCreateInputViewInternal(){
+        // A new IME root owns a new panel; cached layers from a previous root
+        // must be reattached by rebuilding once for this recreated view tree.
+        cachedKeyboardSignature="";
         panel=new LinearLayout(this); panel.setOrientation(LinearLayout.VERTICAL);
         panel.setPadding(dp(isLandscape()?18:4),0,dp(isLandscape()?18:4),0); applyPanelFrame();
         rebuild();
         initializePreviewPopup();
         keyboardRoot=new FrameLayout(this);
-        keyboardRoot.setBackground(liquidGlassTheme?liquidPanelBackground():new ColorDrawable(bg));
+        keyboardRoot.setBackground(new ColorDrawable(Color.TRANSPARENT));
+        keyboardRoot.setLayoutParams(new ViewGroup.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT,ViewGroup.LayoutParams.WRAP_CONTENT));
         keyboardRoot.setPadding(0,0,0,dp(isLandscape()?2:14));
         int screenWidthDp=getResources().getConfiguration().screenWidthDp;
         if(screenWidthDp<=0)screenWidthDp=Math.round(getResources().getDisplayMetrics().widthPixels/getResources().getDisplayMetrics().density);
-        int contentWidth=dp(isLandscape()?screenWidthDp:Math.min(screenWidthDp,520));
+        final int panelWidthLimitDp=screenWidthDp;
+        boolean landscape=isLandscape();
+        int contentWidth=landscape?ViewGroup.LayoutParams.MATCH_PARENT
+                :dp(Math.min(screenWidthDp,520));
         FrameLayout.LayoutParams contentParams=new FrameLayout.LayoutParams(
-                contentWidth,FrameLayout.LayoutParams.WRAP_CONTENT,Gravity.CENTER);
+                contentWidth,FrameLayout.LayoutParams.WRAP_CONTENT,
+                landscape?Gravity.CENTER_HORIZONTAL:Gravity.CENTER);
         keyboardRoot.addView(panel,contentParams);
         ViewCompat.setOnApplyWindowInsetsListener(keyboardRoot,(view,insets)->{
             int navigationBottom=insets.getInsets(WindowInsetsCompat.Type.navigationBars()).bottom;
+            if(isLandscape()){
+                androidx.core.graphics.Insets safeInsets=insets.getInsets(
+                        WindowInsetsCompat.Type.systemBars() | WindowInsetsCompat.Type.displayCutout());
+                int symmetricSideMargin=dp(20)+Math.max(safeInsets.left,safeInsets.right);
+                FrameLayout.LayoutParams panelParams=(FrameLayout.LayoutParams)panel.getLayoutParams();
+                if(panelParams!=null){
+                    panelParams.width=ViewGroup.LayoutParams.MATCH_PARENT;
+                    panelParams.gravity=Gravity.CENTER_HORIZONTAL;
+                    panelParams.leftMargin=symmetricSideMargin;
+                    panelParams.rightMargin=symmetricSideMargin;
+                    panel.setLayoutParams(panelParams);
+                }
+            }else{
+                FrameLayout.LayoutParams panelParams=(FrameLayout.LayoutParams)panel.getLayoutParams();
+                if(panelParams!=null){
+                    panelParams.width=dp(Math.min(panelWidthLimitDp,520));
+                    panelParams.gravity=Gravity.CENTER;
+                    panelParams.leftMargin=0;
+                    panelParams.rightMargin=0;
+                    panel.setLayoutParams(panelParams);
+                }
+            }
             view.setPadding(0,0,0,isLandscape()?dp(2):Math.max(dp(14),navigationBottom));
             return insets;
         });
@@ -838,78 +824,161 @@ public class MayMiImeService extends InputMethodService {
         }
     }
     private void rebuildInternal(){
-        if(panel==null)return; panel.removeAllViews(); englishLetterViews.clear(); applyPanelFrame();
+        if(panel==null)return;
+        applyPanelFrame();
         if(keyboardRoot!=null)keyboardRoot.setBackground(liquidGlassTheme?liquidPanelBackground():new ColorDrawable(bg));
-        if(handwriting){buildHandwritingPanel();return;}
-        if(paliMode){buildPaliPanel();return;}
-        if(emojiPicker){buildEmojiPanel();return;}
+        if(handwriting||paliMode||emojiPicker){
+            cachedKeyboardSignature="";
+            panel.removeAllViews();
+            englishLetterViews.clear();
+            if(handwriting){buildHandwritingPanel();return;}
+            if(paliMode){buildPaliPanel();return;}
+            buildEmojiPanel();return;
+        }
+        String signature=buildKeyboardCacheSignature();
+        if(!signature.equals(cachedKeyboardSignature)||keyboardBodyContainer==null
+                ||myanmarBodyView==null||englishBodyView==null||symbolsBodyView==null){
+            buildCachedKeyboardLayers(signature);
+        }
+        updateEnglishLetterCase();
+        updateCachedBodyVisibility();
+        if(candidates!=null)refreshCandidates();
+    }
 
-        rebuildStage="building top toolbar";
-        // Premium liquid-glass toolbar. The keyboard key rows below remain untouched.
+    private String buildKeyboardCacheSignature(){
+        android.content.res.Configuration c=getResources().getConfiguration();
+        int width=c.screenWidthDp,height=c.screenHeightDp;
+        return (isLandscape()?"L":"P")+":"+width+":"+height+":"+getResources().getDisplayMetrics().densityDpi
+                +":"+bg+":"+keyBg+":"+functionBg+":"+ink+":"+muted+":"+accent+":"+liquidGlassTheme+":"+isEnUi;
+    }
+
+    private int cachedKeyboardBodyHeight(){
+        return dp(isLandscape()?(40+36*3+9+33):(56*4+12+48));
+    }
+
+    private void buildCachedKeyboardLayers(String signature){
+        rebuildStage="building persistent toolbar";
+        panel.removeAllViews();
+        englishLetterViews.clear();
         LinearLayout top=new LinearLayout(this);
         top.setOrientation(LinearLayout.HORIZONTAL);
         top.setGravity(Gravity.CENTER_VERTICAL);
         top.setPadding(dp(6),dp(4),dp(6),dp(4));
-        top.setClipToPadding(false);
-        top.setClipChildren(false);
-        addPaliFunction(top);
-        addHandwritingFunction(top);
-        addSettingsShortcut(top);
+        top.setClipToPadding(false);top.setClipChildren(false);
+        addPaliFunction(top);addHandwritingFunction(top);addSettingsShortcut(top);
         panel.addView(top,new LinearLayout.LayoutParams(-1,dp(50)));
-
         View toolbarSeparator=new View(this);
         toolbarSeparator.setBackgroundColor(isDarkToolbarTheme()?0x22FFFFFF:0xFFCBD5E1);
         panel.addView(toolbarSeparator,new LinearLayout.LayoutParams(-1,Math.max(1,dp(0.8f))));
 
-        rebuildStage="building candidate strip";
+        rebuildStage="building persistent suggestion strip";
         candidates=new LinearLayout(this);
         candidates.setGravity(Gravity.CENTER_VERTICAL);
         candidates.setPadding(0,dp(2),0,dp(2));
-        candidates.setClipToPadding(false);
-        candidates.setClipChildren(false);
+        candidates.setClipToPadding(false);candidates.setClipChildren(false);
         createCandidateSlots();
-        // Keep a stable strip height; unused slots are INVISIBLE, never removed.
         panel.addView(candidates,new LinearLayout.LayoutParams(-1,0));
         setCandidatesStripVisible(false);
-        refreshCandidates();
 
-        rebuildStage="building character rows";
-        if(symbols){
-            addSymbolNumberRow();addMainRowGap();
-            addKeyRow(SYM[1],1,SYM.length);addMainRowGap();
-            addSymbolsActionRow(SYM[2]);addMainRowGap();
-        }else if(english){
-            buildEnglishKeyboard();
-        }else if(shift){
-            addMyanmarShiftNumberRow();addMainRowGap();
-            addMyanmarFullRow(MM_SHIFT[1]);addMainRowGap();
-            addCenteredMyanmarRow(MM_SHIFT[2],2);addMainRowGap();
-            addMyanmarShiftActionRow();
-        }else{
-            addMyanmarNumberRow();addMainRowGap();
-            addMyanmarFullRow(MM[1]);addMainRowGap();
-            addCenteredMyanmarRow(MM[2],2);addMainRowGap();
-            addMyanmarActionRow();
-        }
+        rebuildStage="creating fixed-height cached body container";
+        keyboardBodyContainer=new FrameLayout(this);
+        keyboardBodyContainer.setClipChildren(false);
+        keyboardBodyContainer.setClipToPadding(false);
+        panel.addView(keyboardBodyContainer,new LinearLayout.LayoutParams(-1,cachedKeyboardBodyHeight()));
 
-        // Bottom navigation: Myanmar modes expose both Burmese punctuation marks.
-        LinearLayout bottom=new LinearLayout(this); bottom.setGravity(Gravity.CENTER);
-        String symbolLabel=symbols?(english?"ABC":"ကခဂ"):(english?"123":"၁၂၃");
-        String spaceLabel=english?"English":"မြန်မာ";
-        addBottom(bottom,symbolLabel,1.4f,()->{symbols=!symbols;shift=false;rebuild();});
-        addBottomIcon(bottom,R.drawable.ic_keyboard_emoji,isEnUi?"Emoji":"အီမိုဂျီ",1.0f,this::showEmojiPicker);
-        addBottomIcon(bottom,R.drawable.ic_keyboard_globe,isEnUi?"Switch language":"ဘာသာစကားပြောင်းရန်",1.0f,this::cycleInputMode);
-        addSpacebarKey(bottom,spaceLabel,3.2f,()->{
-            finishWith(" ");
-        });
-        if(!english){
-            addPunctuationBottom(bottom,"၊",1.0f);
-            addBottom(bottom,"။",1.0f,()->finishWith("။"));
-        }else{
-            addBottom(bottom,".",1.0f,()->finishWith("."));
+        myanmarBodyView=new FrameLayout(this);
+        englishBodyView=new FrameLayout(this);
+        symbolsBodyView=new FrameLayout(this);
+        FrameLayout.LayoutParams full=new FrameLayout.LayoutParams(-1,-1);
+        keyboardBodyContainer.addView(myanmarBodyView,new FrameLayout.LayoutParams(-1,-1));
+        keyboardBodyContainer.addView(englishBodyView,new FrameLayout.LayoutParams(-1,-1));
+        keyboardBodyContainer.addView(symbolsBodyView,new FrameLayout.LayoutParams(-1,-1));
+
+        myanmarNormalLayer=new FrameLayout(this);
+        myanmarShiftLayer=new FrameLayout(this);
+        symbolsMyanmarLayer=new FrameLayout(this);
+        symbolsEnglishLayer=new FrameLayout(this);
+        myanmarBodyView.addView(myanmarNormalLayer,new FrameLayout.LayoutParams(-1,-1));
+        myanmarBodyView.addView(myanmarShiftLayer,new FrameLayout.LayoutParams(-1,-1));
+        symbolsBodyView.addView(symbolsMyanmarLayer,new FrameLayout.LayoutParams(-1,-1));
+        symbolsBodyView.addView(symbolsEnglishLayer,new FrameLayout.LayoutParams(-1,-1));
+
+        buildCachedBodyContent(myanmarNormalLayer,false,false,false);
+        buildCachedBodyContent(myanmarShiftLayer,false,false,true);
+        buildCachedBodyContent(englishBodyView,true,false,false);
+        buildCachedBodyContent(symbolsMyanmarLayer,false,true,false);
+        buildCachedBodyContent(symbolsEnglishLayer,true,true,false);
+
+        cachedKeyboardSignature=signature;
+        rebuildStage="cached keyboard layers ready";
+    }
+
+    private void buildCachedBodyContent(FrameLayout host,boolean englishMode,boolean symbolsMode,boolean shiftMode){
+        LinearLayout content=new LinearLayout(this);
+        content.setOrientation(LinearLayout.VERTICAL);
+        content.setGravity(Gravity.CENTER);
+        content.setClipChildren(false);content.setClipToPadding(false);
+        host.addView(content,new FrameLayout.LayoutParams(-1,-1));
+        LinearLayout previousPanel=panel;
+        boolean previousEnglish=english,previousSymbols=symbols,previousShift=shift;
+        panel=content;english=englishMode;symbols=symbolsMode;shift=shiftMode;
+        try{
+            if(symbolsMode){
+                addSymbolNumberRow();addMainRowGap();
+                addKeyRow(SYM[1],1,SYM.length);addMainRowGap();
+                addSymbolsActionRow(SYM[2]);addMainRowGap();
+            }else if(englishMode){
+                buildEnglishKeyboard();
+            }else if(shiftMode){
+                addMyanmarShiftNumberRow();addMainRowGap();
+                addMyanmarFullRow(MM_SHIFT[1]);addMainRowGap();
+                addCenteredMyanmarRow(MM_SHIFT[2],2);addMainRowGap();
+                addMyanmarShiftActionRow();
+            }else{
+                addMyanmarNumberRow();addMainRowGap();
+                addMyanmarFullRow(MM[1]);addMainRowGap();
+                addCenteredMyanmarRow(MM[2],2);addMainRowGap();
+                addMyanmarActionRow();
+            }
+            LinearLayout bottom=new LinearLayout(this);bottom.setGravity(Gravity.CENTER);
+            String symbolLabel=symbolsMode?(englishMode?"ABC":"ကခဂ"):(englishMode?"123":"၁၂၃");
+            String spaceLabel=englishMode?"English":"မြန်မာ";
+            addBottom(bottom,symbolLabel,1.4f,()->{
+                symbols=!symbols;shift=false;refreshCachedMode();
+            });
+            addBottomIcon(bottom,R.drawable.ic_keyboard_emoji,isEnUi?"Emoji":"အီမိုဂျီ",1.0f,this::showEmojiPicker);
+            addBottomIcon(bottom,R.drawable.ic_keyboard_globe,isEnUi?"Switch language":"ဘာသာစကားပြောင်းရန်",1.0f,this::cycleInputMode);
+            addSpacebarKey(bottom,spaceLabel,3.2f,()->finishWith(" "));
+            if(!englishMode){
+                addPunctuationBottom(bottom,"၊",1.0f);
+                addBottom(bottom,"။",1.0f,()->finishWith("။"));
+            }else addBottom(bottom,".",1.0f,()->finishWith("."));
+            addBottomIcon(bottom,R.drawable.ic_keyboard_enter,isEnUi?"Enter":"ရိုက်သွင်းရန်",1.5f,this::enterAction);
+            content.addView(bottom,new LinearLayout.LayoutParams(-1,dp(isLandscape()?33:48)));
+        }finally{
+            panel=previousPanel;english=previousEnglish;symbols=previousSymbols;shift=previousShift;
         }
-        addBottomIcon(bottom,R.drawable.ic_keyboard_enter,isEnUi?"Enter":"ရိုက်သွင်းရန်",1.5f,this::enterAction);
-        panel.addView(bottom,new LinearLayout.LayoutParams(-1,dp(isLandscape()?33:48)));
+    }
+
+    private void refreshCachedMode(){
+        if(keyboardBodyContainer!=null&&cachedKeyboardSignature.equals(buildKeyboardCacheSignature())){
+            updateEnglishLetterCase();
+            updateCachedBodyVisibility();
+        }else rebuild();
+    }
+
+    private void updateCachedBodyVisibility(){
+        if(keyboardBodyContainer==null)return;
+        boolean showMyanmar=!english&&!symbols;
+        boolean showEnglish=english&&!symbols;
+        boolean showSymbols=symbols;
+        myanmarBodyView.setVisibility(showMyanmar?View.VISIBLE:View.GONE);
+        englishBodyView.setVisibility(showEnglish?View.VISIBLE:View.GONE);
+        symbolsBodyView.setVisibility(showSymbols?View.VISIBLE:View.GONE);
+        if(myanmarNormalLayer!=null)myanmarNormalLayer.setVisibility(shift?View.GONE:View.VISIBLE);
+        if(myanmarShiftLayer!=null)myanmarShiftLayer.setVisibility(shift?View.VISIBLE:View.GONE);
+        if(symbolsMyanmarLayer!=null)symbolsMyanmarLayer.setVisibility(english?View.GONE:View.VISIBLE);
+        if(symbolsEnglishLayer!=null)symbolsEnglishLayer.setVisibility(english?View.VISIBLE:View.GONE);
     }
     private void addMainRowGap(){
         View gap=new View(this);
@@ -1263,7 +1332,7 @@ public class MayMiImeService extends InputMethodService {
             else if(lastEnglishShiftTap>0&&now-lastEnglishShiftTap<=350){englishCapsLock=true;shift=true;}
             else{shift=!shift;}
             lastEnglishShiftTap=now;
-            rebuild();
+            updateEnglishLetterCase();
         });
     }
     private void addSymbolNumberRow(){
@@ -1300,7 +1369,7 @@ public class MayMiImeService extends InputMethodService {
     }
     private void addMyanmarActionRow(){
         LinearLayout row=new LinearLayout(this);row.setGravity(Gravity.CENTER);
-        addActionIconKey(row,R.drawable.ic_keyboard_shift,"Shift",1.4f,()->{shift=true;rebuild();});
+        addActionIconKey(row,R.drawable.ic_keyboard_shift,"Shift",1.4f,()->{shift=true;refreshCachedMode();});
         for(String value:MM[3]){
             TextView v=key(value,false,19);
             LinearLayout.LayoutParams p=new LinearLayout.LayoutParams(0,dp(isLandscape()?36:52),1f);
@@ -1313,7 +1382,7 @@ public class MayMiImeService extends InputMethodService {
     }
     private void addMyanmarShiftActionRow(){
         LinearLayout row=new LinearLayout(this);row.setGravity(Gravity.CENTER);
-        addActionIconKey(row,R.drawable.ic_keyboard_shift,"Shift Active",1.4f,()->{shift=false;rebuild();});
+        addActionIconKey(row,R.drawable.ic_keyboard_shift,"Shift Active",1.4f,()->{shift=false;refreshCachedMode();});
         for(String value:MM_SHIFT[3]){
             TextView v=key(value,false,19);
             LinearLayout.LayoutParams p=new LinearLayout.LayoutParams(0,dp(isLandscape()?36:52),1f);
@@ -1420,7 +1489,7 @@ public class MayMiImeService extends InputMethodService {
         english=!english;
         paliMode=false;
         symbols=false;shift=false;englishCapsLock=false;lastEnglishShiftTap=0;typedBuffer="";
-        rebuild();
+        refreshCachedMode();
     }
 
 

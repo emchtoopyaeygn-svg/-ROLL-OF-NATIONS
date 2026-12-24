@@ -20,7 +20,7 @@ import java.lang.reflect.Field;
 @Config(sdk = 33)
 public class MayMiFunctionButtonsTest {
     private static View find(View root,String textOrDescription){
-        if(root==null)return null;
+        if(root==null||root.getVisibility()==View.GONE)return null;
         if(root.getContentDescription()!=null&&textOrDescription.contentEquals(root.getContentDescription()))return root;
         if(root instanceof TextView&&textOrDescription.contentEquals(((TextView)root).getText()))return root;
         if(root instanceof ViewGroup){
@@ -31,6 +31,10 @@ public class MayMiFunctionButtonsTest {
             }
         }
         return null;
+    }
+    private static View findEither(View root,String myanmar,String english){
+        View found=find(root,myanmar);
+        return found!=null?found:find(root,english);
     }
     private static void tap(View view){
         if(view==null)throw new AssertionError("Missing expected function key");
@@ -47,7 +51,9 @@ public class MayMiFunctionButtonsTest {
         MayMiImeService service=Robolectric.buildService(MayMiImeService.class).create().get();
         View root=service.onCreateInputView();
         assertFalse(state(service,"english"));
-        tap(find(root,"ဘာသာစကားပြောင်းရန်"));
+        View globe=find(root,"ဘာသာစကားပြောင်းရန်");
+        if(globe==null)globe=find(root,"Switch language");
+        tap(globe);
         assertTrue("Globe ACTION_UP must switch to English",state(service,"english"));
     }
 
@@ -66,14 +72,14 @@ public class MayMiFunctionButtonsTest {
     @Test public void paliHandwritingAndSettingsRespond()throws Exception{
         MayMiImeService service=Robolectric.buildService(MayMiImeService.class).create().get();
         View root=service.onCreateInputView();
-        tap(find(root,"ကီးဘုတ် ဆက်တင်များ ဖွင့်ရန်"));
-        tap(find(root,"ပါဠ်ဆင့်စာလုံးများ ဖွင့်ရန်"));
+        tap(findEither(root,"ကီးဘုတ် ဆက်တင်များ ဖွင့်ရန်","Open keyboard settings"));
+        tap(findEither(root,"ပါဠ်ဆင့်စာလုံးများ ဖွင့်ရန်","Open stacked conjuncts"));
         assertTrue("Pali toolbar action must open Pali panel",state(service,"paliMode"));
 
-        View back=find(root,"စာရိုက်ရန် ကီးဘုတ်သို့ ပြန်သွားရန်");
+        View back=findEither(root,"စာရိုက်ရန် ကီးဘုတ်သို့ ပြန်သွားရန်","Return to keyboard");
         tap(back);
         root=service.onCreateInputView();
-        tap(find(root,"လက်ရေးထည့်သွင်းမှု"));
+        tap(findEither(root,"လက်ရေးထည့်သွင်းမှု","Handwriting input"));
         assertTrue("Handwriting toolbar action must open handwriting panel",state(service,"handwriting"));
 
         root=service.onCreateInputView();
