@@ -29,6 +29,9 @@ public class MayMiKeyboardErgonomicsTest {
     private static int dp(View view,float value){
         return Math.round(value*view.getResources().getDisplayMetrics().density);
     }
+    private static int dp(android.content.Context context,float value){
+        return Math.round(value*context.getResources().getDisplayMetrics().density);
+    }
     private static View find(View root,String description){
         if(root==null)return null;
         if(description.equals(root.getContentDescription()))return root;
@@ -89,13 +92,13 @@ public class MayMiKeyboardErgonomicsTest {
         View settings=toolbar.getChildAt(2);
         LinearLayout.LayoutParams toolsParams=(LinearLayout.LayoutParams)settings.getLayoutParams();
         assertEquals("Clipboard and settings tools stay compact and unweighted",0f,toolsParams.weight,0.001f);
-        assertEquals(dp(root,62),toolsParams.width);
-        assertEquals(dp(root,38),toolsParams.height);
+        assertEquals("Top-right tools width is 62dp",dp(service,62),toolsParams.width);
+        assertEquals("Top-right tools height is 38dp",dp(service,38),toolsParams.height);
         assertEquals("Top-right tools must contain clipboard and settings",2,((ViewGroup)settings).getChildCount());
         View settingsButton=((ViewGroup)settings).getChildAt(1);
         LinearLayout.LayoutParams settingsParams=(LinearLayout.LayoutParams)settingsButton.getLayoutParams();
-        assertEquals(dp(root,30),settingsParams.width);
-        assertEquals(dp(root,36),settingsParams.height);
+        assertEquals("Settings button width is 30dp",dp(service,30),settingsParams.width);
+        assertEquals("Settings button height is 36dp",dp(service,36),settingsParams.height);
         assertEquals("ကီးဘုတ် ဆက်တင်များ ဖွင့်ရန်",String.valueOf(settingsButton.getContentDescription()));
         int[] rowIndices={2,4,6,8};
         for(int i=0;i<rowIndices.length;i++){
