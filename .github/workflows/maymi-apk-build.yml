@@ -74,13 +74,15 @@ jobs:
             SIGNING_ALIAS="maymi-release"
             keytool -genkeypair -v -keystore "$STORE" -storetype JKS \
               -storepass "$STORE_PASSWORD" -keypass "$SIGNING_KEY_PASSWORD" \
-              -alias "$SIGNING_ALIAS" -keyalg RSA -keysize 3072 -validity 10000 \
+              -alias "$SIGNING_ALIAS" -keyalg RSA -keysize 2048 -validity 10000 \
               -dname "CN=MayMi Keyboard Release, OU=Android, O=MayMi, L=Pyin Oo Lwin, ST=Mandalay, C=MM"
             MODE="ephemeral-runner-key"
           else
             echo "Signing secrets are only partially configured; provide all four secrets or none." >&2
             exit 1
           fi
+          echo "::add-mask::$STORE_PASSWORD"
+          echo "::add-mask::$SIGNING_KEY_PASSWORD"
           {
             echo "RELEASE_STORE_FILE=$STORE"
             echo "RELEASE_STORE_PASSWORD=$STORE_PASSWORD"
