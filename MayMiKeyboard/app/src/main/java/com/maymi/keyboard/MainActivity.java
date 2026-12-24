@@ -152,8 +152,15 @@ public class MainActivity extends Activity {
             if(current.equals(choice[1])&&(!"liquid_glass".equals(choice[1])||prefs.getBoolean("isPremiumUnlocked",false)))selectedId=radio.getId();
         }
         themes.check(selectedId);
+        final boolean[] revertingThemeSelection={false};
         themes.setOnCheckedChangeListener((group,id)->{
-            RadioButton selected=findViewById(id);if(selected==null)return;
+            if(revertingThemeSelection[0])return;
+            RadioButton selected=null;
+            for(int i=0;i<themes.getChildCount();i++){
+                RadioButton item=(RadioButton)themes.getChildAt(i);
+                if(item.getId()==id){selected=item;break;}
+            }
+            if(selected==null)return;
             String theme=String.valueOf(selected.getTag());
             if("liquid_glass".equals(theme)&&!prefs.getBoolean("isPremiumUnlocked",false)){
                 int previous=0;
@@ -161,13 +168,20 @@ public class MainActivity extends Activity {
                     RadioButton item=(RadioButton)themes.getChildAt(i);
                     if(prefs.getString("keyboard_theme","dark").equals(item.getTag()))previous=item.getId();
                 }
+                revertingThemeSelection[0]=true;
                 if(previous!=0)themes.check(previous);
+                revertingThemeSelection[0]=false;
                 unlockCodeInput.requestFocus();
                 settingsScroll.smoothScrollTo(0,premiumCard.getTop());
                 Toast.makeText(this,ui(R.string.premium_code_prompt),Toast.LENGTH_LONG).show();
                 return;
             }
-            prefs.edit().putString("keyboard_theme",theme).apply();
+            // Commit before recreating Settings so the IME preference listener
+            // and the next keyboard session both read the selected theme.
+            if(!prefs.edit().putString("keyboard_theme",theme).commit()){
+                Toast.makeText(this,isEnglishUi()?"Could not save keyboard theme":"ကီးဘုတ်အပြင်အဆင် သိမ်းမရပါ",Toast.LENGTH_SHORT).show();
+                return;
+            }
             recreate();
         });
         themeCard.addView(themes);
