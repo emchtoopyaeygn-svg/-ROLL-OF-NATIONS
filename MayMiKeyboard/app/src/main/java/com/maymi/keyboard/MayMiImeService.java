@@ -693,7 +693,7 @@ public class MayMiImeService extends InputMethodService {
     @Override public void onFinishInputView(boolean finishingInput){
         latestQueryId.incrementAndGet();dictionaryRequestSequence.incrementAndGet();
         suggestionHandler.removeCallbacksAndMessages(null);
-        clearClipboardOtp();
+        clearClipboardOtp();otpEligibleField=false;
         pendingInlineSuggestions.clear();inlineSuggestionsInflated=false;inlineSuggestionsGeneration++;
         pendingSuggestionRunnable=null;candidateRefreshRunnable=null;
         handwritingHandler.removeCallbacksAndMessages(null);
