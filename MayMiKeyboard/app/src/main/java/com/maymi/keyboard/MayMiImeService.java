@@ -3772,7 +3772,7 @@ public class MayMiImeService extends InputMethodService {
             return;
         }
         if(!value.contentEquals(slot.getText()))slot.setText(value);
-        slot.setTextColor(kind==SLOT_OTP?Color.WHITE:(liquidGlassTheme?Color.WHITE:ink));
+        slot.setTextColor((kind==SLOT_OTP_CLIPBOARD||kind==SLOT_OTP_SMS)?Color.WHITE:(liquidGlassTheme?Color.WHITE:ink));
         slot.setVisibility(View.VISIBLE);
         
     }
