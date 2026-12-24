@@ -60,7 +60,7 @@ public class MayMiFunctionButtonsTest {
         assertTrue("GIF action is visible in the panel",find(root,"🎬 GIF")!=null);
         assertTrue("Sticker action is visible in the panel",find(root,"🎭 Sticker")!=null);
         assertTrue("Text shortcuts action is visible in the panel",find(root,"🔤 Shortcuts")!=null);
-        tap(find(root,"Clipboard history"));
+        tap(find(root,"ကူးထားသောစာများ"));
         assertTrue("Clipboard toolbar button still opens clipboard history",state(service,"clipboardOpen"));
         assertFalse("Clipboard remains independent of the always-visible panel",state(service,"smartQuickOpen"));
     }
