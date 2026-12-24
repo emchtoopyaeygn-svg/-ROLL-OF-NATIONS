@@ -64,8 +64,8 @@ final class CursorEditUtils {
                 start -= Character.charCount(previous);
                 continue;
             }
-            int current = before.codePointAt(start);
-            if (isRegionalIndicator(current) && isRegionalIndicator(previous)) {
+            int clusterFirst = before.codePointAt(start);
+            if (isRegionalIndicator(clusterFirst) && isRegionalIndicator(previous)) {
                 start -= Character.charCount(previous);
             }
             break;
