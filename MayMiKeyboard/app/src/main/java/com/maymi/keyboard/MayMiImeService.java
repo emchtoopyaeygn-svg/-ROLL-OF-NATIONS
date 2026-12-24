@@ -20,6 +20,7 @@ import android.graphics.drawable.GradientDrawable;
 import android.graphics.drawable.ColorDrawable;
 import android.os.Handler;
 import android.os.Looper;
+import android.os.SystemClock;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
@@ -35,10 +36,17 @@ public class MayMiImeService extends InputMethodService {
     private String typedBuffer="";
     private int currentSelStart=-1, currentSelEnd=-1;
     private boolean backspaceHoldConsumed=false;
+    private long backspaceDownAt=0L;
+    private final Runnable heldBackspaceWord=()->{
+        if(backspaceDownAt>0L && SystemClock.uptimeMillis()-backspaceDownAt<1200L){
+            deleteWordBeforeCursor();
+            handler.postDelayed(heldBackspaceWord,250L);
+        }
+    };
     private boolean hasPendingThawetho=false;
     private final Runnable heldBackspaceClear=()->{
         backspaceHoldConsumed=true;
-        if(selectAllText()) backspace();
+        selectAllAndDelete();
     };
     private PopupWindow previewPopup, alternatePopup;
     private final Handler handler=new Handler(Looper.getMainLooper());
@@ -174,13 +182,20 @@ public class MayMiImeService extends InputMethodService {
             if(event.getAction()==MotionEvent.ACTION_DOWN){
                 if("⌫".equals(label)){
                     backspaceHoldConsumed=false;
+                    backspaceDownAt=SystemClock.uptimeMillis();
+                    handler.removeCallbacks(heldBackspaceWord);
                     handler.removeCallbacks(heldBackspaceClear);
-                    handler.postDelayed(heldBackspaceClear,1200);
+                    handler.postDelayed(heldBackspaceWord,600L);
+                    handler.postDelayed(heldBackspaceClear,1200L);
                 }
                 view.performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP);
                 view.setScaleX(.96f);view.setScaleY(.96f);showPreview(view,label);
             }else if(event.getAction()==MotionEvent.ACTION_UP||event.getAction()==MotionEvent.ACTION_CANCEL){
-                if("⌫".equals(label)) handler.removeCallbacks(heldBackspaceClear);
+                if("⌫".equals(label)){
+                    backspaceDownAt=0L;
+                    handler.removeCallbacks(heldBackspaceWord);
+                    handler.removeCallbacks(heldBackspaceClear);
+                }
                 view.setScaleX(1f);view.setScaleY(1f);
                 handler.postDelayed(this::hidePreview,80);
                 if("⌫".equals(label) && backspaceHoldConsumed){ backspaceHoldConsumed=false; return true; }
@@ -348,6 +363,20 @@ public class MayMiImeService extends InputMethodService {
             }
         }catch(Exception ignored){}
         return false;
+    }
+
+    private boolean selectAllAndDelete(){
+        if(!selectAllText())return false;
+        InputConnection ic=getCurrentInputConnection();
+        return ic!=null && deleteSelectionAfterSelectAll(ic);
+    }
+
+    private boolean deleteSelectionAfterSelectAll(InputConnection ic){
+        ic.beginBatchEdit();
+        try{ic.commitText("",1);}
+        finally{ic.endBatchEdit();}
+        typedBuffer=""; hasPendingThawetho=false; refreshCandidates();
+        return true;
     }
 
     private void backspace(){
