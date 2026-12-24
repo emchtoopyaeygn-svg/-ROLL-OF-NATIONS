@@ -4,14 +4,19 @@ import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
 final class OtpCodeParser {
-    private static final Pattern CODE=Pattern.compile("(?<!\\\\d)(\\\\d{4,6})(?!\\\\d)");
+    private static final Pattern CODE=Pattern.compile("(?<!\\d)(\\d{4,6})(?!\\d)");
     private static final Pattern CONTEXT=Pattern.compile(
-            "(otp|verification\\\\s+code|security\\\\s+code|login\\\\s+code|one[- ]time|verify|ကုဒ်|လျှို့ဝှက်နံပါတ်)",
+            "(otp|verification\\s+code|security\\s+code|login\\s+code|one[- ]time|verify|ကုဒ်|လျှို့ဝှက်နံပါတ်)",
             Pattern.CASE_INSENSITIVE|Pattern.UNICODE_CASE);
-    private static final Pattern PHONE=Pattern.compile("(?<!\\\\d)09[0-9\\\\s-]{6,12}(?!\\\\d)");
+    private static final Pattern PHONE=Pattern.compile("(?<!\\d)09[0-9\\s-]{6,12}(?!\\d)");
     private static final Pattern CURRENCY=Pattern.compile(
-            "(?i)(?:ks|mmk|ကျပ်)\\\\s*\\\\d{1,}(?:[,.]\\\\d+)?|\\\\d{1,}(?:[,.]\\\\d+)?\\\\s*(?:ks|mmk|ကျပ်)");
+            "(?i)(?:ks|mmk|ကျပ်)\\s*\\d{1,}(?:[,.]\\d+)?|\\d{1,}(?:[,.]\\d+)?\\s*(?:ks|mmk|ကျပ်)");
     private OtpCodeParser(){}
+    static boolean isRecentClipboardCode(String value,long copiedAt,long now){
+        if(value==null||copiedAt<=0L)return false;
+        long age=now-copiedAt;
+        return age>=0L&&age<45_000L&&value.trim().matches("\\d{4,6}");
+    }
     static String extract(String title,String body){
         String text=((title==null?"":title)+" "+(body==null?"":body)).trim();
         if(text.isEmpty()||!CONTEXT.matcher(text).find()||PHONE.matcher(text).find())return null;
