@@ -128,7 +128,7 @@ public class MainActivity extends Activity {
         themeCard.addView(themes);
 
         LinearLayout testKeyboardCard=card(root);
-        TextView testKeyboardTitle=label("စာစမ်းရိုက်ကြည့်ရန် (Test Keyboard)",15,Color.rgb(171,181,255),true);
+        TextView testKeyboardTitle=label(ui(R.string.test_keyboard_title),15,Color.rgb(171,181,255),true);
         testKeyboardTitle.setPadding(0,0,0,dp(9));
         testKeyboardCard.addView(testKeyboardTitle);
         LinearLayout testInputRow=new LinearLayout(this);
@@ -137,8 +137,7 @@ public class MainActivity extends Activity {
         EditText testKeyboardInput=new EditText(this);
         testKeyboardInput.setTextColor(Color.WHITE);
         testKeyboardInput.setHintTextColor(Color.rgb(145,148,158));
-        testKeyboardInput.setHint("en".equals(prefs.getString("ui_language","my"))
-                ?"Tap here to test MayMi Keyboard...":"ဒီနေရာတွင် ကီးဘုတ်ကို စမ်းရိုက်ကြည့်ပါ...");
+        testKeyboardInput.setHint(ui(R.string.test_keyboard_hint));
         testKeyboardInput.setGravity(android.view.Gravity.TOP|android.view.Gravity.START);
         testKeyboardInput.setTextSize(15);
         testKeyboardInput.setMinLines(3);
@@ -149,7 +148,7 @@ public class MainActivity extends Activity {
         testKeyboardInput.setPadding(dp(12),dp(10),dp(12),dp(10));
         testKeyboardInput.setBackground(surface(Color.rgb(20,20,24),dp(12),Color.rgb(65,65,74)));
         testInputRow.addView(testKeyboardInput,new LinearLayout.LayoutParams(0,dp(112),1f));
-        Button clearTestInput=makeButton("Clear");
+        Button clearTestInput=makeButton(ui(R.string.clear));
         LinearLayout.LayoutParams clearParams=new LinearLayout.LayoutParams(dp(76),dp(46));
         clearParams.leftMargin=dp(8);
         testInputRow.addView(clearTestInput,clearParams);
@@ -170,12 +169,12 @@ public class MainActivity extends Activity {
         note.setPadding(0,dp(18),0,0);root.addView(note);
         setContentView(settingsScroll);
         final int baseLeft=root.getPaddingLeft(),baseTop=root.getPaddingTop(),baseRight=root.getPaddingRight(),baseBottom=root.getPaddingBottom();
-        ViewCompat.setOnApplyWindowInsetsListener(settingsScroll,(view,insets)->{
+        ViewCompat.setOnApplyWindowInsetsListener(root,(view,insets)->{
             int topInset=insets.getInsets(WindowInsetsCompat.Type.systemBars()).top;
             root.setPadding(baseLeft,baseTop+topInset,baseRight,baseBottom);
             return insets;
         });
-        ViewCompat.requestApplyInsets(settingsScroll);
+        ViewCompat.requestApplyInsets(root);
     }
 
     private void addLanguageSelector(LinearLayout root, SharedPreferences prefs) {
@@ -185,7 +184,7 @@ public class MainActivity extends Activity {
         choices.setPadding(dp(3),dp(3),dp(3),dp(3));
         choices.setBackground(surface(Color.rgb(35,35,40),dp(13),Color.rgb(65,65,74)));
         String selected=prefs.getString("ui_language","my");
-        TextView burmese=label("မြန်မာ",14,Color.WHITE,true);
+        TextView burmese=label("en".equals(selected)?"Burmese":"မြန်မာ",14,Color.WHITE,true);
         TextView english=label("English",14,Color.WHITE,true);
         burmese.setGravity(android.view.Gravity.CENTER);
         english.setGravity(android.view.Gravity.CENTER);
