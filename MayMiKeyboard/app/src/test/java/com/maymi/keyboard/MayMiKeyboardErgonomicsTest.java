@@ -97,7 +97,7 @@ public class MayMiKeyboardErgonomicsTest {
         LinearLayout.LayoutParams toolsParams=(LinearLayout.LayoutParams)settings.getLayoutParams();
         assertEquals("Clipboard and settings tools stay compact and unweighted",0f,toolsParams.weight,0.001f);
         assertEquals("Top-right tools width is 81dp",dp(service,81),toolsParams.width);
-        assertEquals("Top-right tools height is 38dp",dp(service,38),toolsParams.height);
+        assertEquals("Top-right tools height is 40dp",dp(service,40),toolsParams.height);
         assertEquals("Top-right tools must contain clipboard, divider, and settings",3,((ViewGroup)settings).getChildCount());
         View clipboardButton=((ViewGroup)settings).getChildAt(0);
         LinearLayout.LayoutParams clipboardParams=(LinearLayout.LayoutParams)clipboardButton.getLayoutParams();
