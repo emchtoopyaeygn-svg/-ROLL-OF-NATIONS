@@ -1477,18 +1477,18 @@ public class MayMiImeService extends InputMethodService {
         boolean dark=isDarkToolbarTheme();
         final int top,bottom,stroke;
         if(selected){
-            // Active tab: cool sapphire glass with a brighter upper reflection.
-            top=dark?0x6654C7FF:0xFFDBF4FF;
-            bottom=dark?0x333B82F6:0xFFB9E7FF;
-            stroke=dark?0xCC93DFFF:0xFF38A9E8;
+            // Premium active tab: brighter sapphire body, crisp icy rim and visible top sheen.
+            top=dark?0x805ECFFF:0xFFDBF4FF;
+            bottom=dark?0x503B82F6:0xFFB9E7FF;
+            stroke=dark?0xE6B9E8FF:0xFF38A9E8;
         }else if(capsule){
-            top=dark?0x40FFFFFF:0xFFFFFFFF;
-            bottom=dark?0x18DCEBFF:0xFFE5EDF8;
-            stroke=dark?0x66FFFFFF:0xFFB8C7D9;
+            top=dark?0x55FFFFFF:0xFFFFFFFF;
+            bottom=dark?0x2ADCEBFF:0xFFE5EDF8;
+            stroke=dark?0x88FFFFFF:0xFFB8C7D9;
         }else{
-            top=dark?0x38FFFFFF:0xFFFFFFFF;
-            bottom=dark?0x16C9D8EE:0xFFEAF1FA;
-            stroke=dark?0x55FFFFFF:0xFFB9C8DA;
+            top=dark?0x48FFFFFF:0xFFFFFFFF;
+            bottom=dark?0x25C9D8EE:0xFFEAF1FA;
+            stroke=dark?0x70FFFFFF:0xFFB9C8DA;
         }
         GradientDrawable glass=new GradientDrawable(
                 GradientDrawable.Orientation.TOP_BOTTOM,new int[]{top,bottom});
@@ -2865,8 +2865,18 @@ public class MayMiImeService extends InputMethodService {
 
     private TextView handwritingModeButton(String label,boolean selected,Runnable action){
         TextView button=key(label,true,13);
-        button.setBackground(round(selected?Color.rgb(75,101,160):functionBg,dp(8)));
-        button.setTextColor(ink);
+        if(liquidGlassTheme){
+            // Match the handwriting language tabs to the Premium Liquid Glass toolbar.
+            button.setBackground(toolbarGlassBackground(selected,true));
+            button.setElevation(dp(selected?5:2));
+            button.setClipToOutline(true);
+            button.setPadding(dp(5),0,dp(5),0);
+            button.setTextColor(Color.WHITE);
+            button.setShadowLayer(dp(2),0,dp(1),0xAA000000);
+        }else{
+            button.setBackground(round(selected?Color.rgb(75,101,160):functionBg,dp(8)));
+            button.setTextColor(ink);
+        }
         bindActionKey(button,action);
         return button;
     }
