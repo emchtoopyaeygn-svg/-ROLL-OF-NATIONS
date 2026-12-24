@@ -35,6 +35,15 @@ public class MayMiOtpSuggestionTest {
         assertNull(OtpCodeParser.extract("Messages","Your login attempt at 12:34"));
     }
 
+    @Test public void clipboardRequiresOnlyDigitsAndARecentCopyTimestamp(){
+        long now=100_000L;
+        assertEquals(true,OtpCodeParser.isRecentClipboardCode("1234",now-44_999L,now));
+        assertEquals(false,OtpCodeParser.isRecentClipboardCode("1234",now-45_000L,now));
+        assertEquals(false,OtpCodeParser.isRecentClipboardCode("code 1234",now-1_000L,now));
+        assertEquals(false,OtpCodeParser.isRecentClipboardCode("1234567",now-1_000L,now));
+        assertEquals(false,OtpCodeParser.isRecentClipboardCode(" 1234 ",now-1_000L,now)==false);
+    }
+
     @Test public void otpStoreIsMemoryOnlyAndExpiresAfterSixtySeconds(){
         android.content.Context context=RuntimeEnvironment.getApplication();
         SmsOtpStore.clear(context);
