@@ -12,7 +12,6 @@ import org.robolectric.RobolectricTestRunner;
 import org.robolectric.annotation.Config;
 
 import java.lang.reflect.Field;
-import java.lang.reflect.Method;
 
 import static org.junit.Assert.*;
 
@@ -28,9 +27,7 @@ public class MayMiEnglishLayoutTest {
         Field symbols = MayMiImeService.class.getDeclaredField("symbols");
         symbols.setAccessible(true);
         symbols.setBoolean(service, false);
-        Method rebuild = MayMiImeService.class.getDeclaredMethod("rebuild");
-        rebuild.setAccessible(true);
-        rebuild.invoke(service);
+        service.onCreateInputView();
         return service;
     }
 
