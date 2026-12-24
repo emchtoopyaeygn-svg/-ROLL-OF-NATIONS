@@ -1392,22 +1392,26 @@ public class MayMiImeService extends InputMethodService {
 
     private GradientDrawable toolbarGlassBackground(boolean selected,boolean capsule){
         boolean dark=isDarkToolbarTheme();
-        int fill,stroke;
+        final int top,bottom,stroke;
         if(selected){
-            fill=0x3338BDF8;
-            stroke=0xFF60A5FA;
+            // Active tab: cool sapphire glass with a brighter upper reflection.
+            top=dark?0x6654C7FF:0xFFDBF4FF;
+            bottom=dark?0x333B82F6:0xFFB9E7FF;
+            stroke=dark?0xCC93DFFF:0xFF38A9E8;
         }else if(capsule){
-            fill=dark?0x1FFFFFFF:0xFFF1F5F9;
-            stroke=dark?0x38FFFFFF:0xFF94A3B8;
+            top=dark?0x40FFFFFF:0xFFFFFFFF;
+            bottom=dark?0x18DCEBFF:0xFFE5EDF8;
+            stroke=dark?0x66FFFFFF:0xFFB8C7D9;
         }else{
-            fill=dark?0x24FFFFFF:0xFFF8FAFC;
-            stroke=dark?0x4DFFFFFF:0xFF94A3B8;
+            top=dark?0x38FFFFFF:0xFFFFFFFF;
+            bottom=dark?0x16C9D8EE:0xFFEAF1FA;
+            stroke=dark?0x55FFFFFF:0xFFB9C8DA;
         }
-        GradientDrawable shape=new GradientDrawable();
-        shape.setColor(fill);
-        shape.setCornerRadius(dp(12));
-        shape.setStroke(Math.max(1,dp(selected?1.2f:1f)),stroke);
-        return shape;
+        GradientDrawable glass=new GradientDrawable(
+                GradientDrawable.Orientation.TOP_BOTTOM,new int[]{top,bottom});
+        glass.setCornerRadius(dp(capsule?19:17));
+        glass.setStroke(Math.max(1,dp(selected?1.25f:1f)),stroke);
+        return glass;
     }
 
     private Drawable toolbarGlyphDrawable(boolean handwritingIcon,int tint){
@@ -1467,9 +1471,9 @@ public class MayMiImeService extends InputMethodService {
         tab.setGravity(Gravity.CENTER);
         tab.setOrientation(LinearLayout.HORIZONTAL);
         tab.setBackground(toolbarGlassBackground(selected,false));
-        tab.setElevation(dp(selected?3:1.5f));
+        tab.setElevation(dp(selected?5:2.5f));
         tab.setClipToOutline(true);
-        tab.setPadding(dp(8),0,dp(8),0);
+        tab.setPadding(dp(11),0,dp(11),0);
         label.setGravity(Gravity.CENTER);
         label.setIncludeFontPadding(false);
         label.setTextSize(13.5f);
@@ -1511,8 +1515,9 @@ public class MayMiImeService extends InputMethodService {
         tools.setGravity(Gravity.CENTER);
         tools.setOrientation(LinearLayout.HORIZONTAL);
         tools.setBackground(toolbarGlassBackground(false,true));
-        tools.setElevation(dp(1.5f));
+        tools.setElevation(dp(3));
         tools.setClipToOutline(true);
+        tools.setPadding(dp(2),0,dp(2),0);
 
         int toolbarIconTint=ink==Color.WHITE?0xFFE2E8F0:0xFF475569;
         FrameLayout clipboardButton=new FrameLayout(this);
@@ -1523,7 +1528,7 @@ public class MayMiImeService extends InputMethodService {
         clipboard.setColorFilter(toolbarIconTint);
         clipboard.setScaleType(ImageView.ScaleType.CENTER_INSIDE);
         clipboardButton.addView(clipboard,new FrameLayout.LayoutParams(dp(20),dp(20),Gravity.CENTER));
-        tools.addView(clipboardButton,new LinearLayout.LayoutParams(dp(36),dp(38)));
+        tools.addView(clipboardButton,new LinearLayout.LayoutParams(dp(38),dp(40)));
         bindActionKey(clipboardButton,this::showClipboardHistory);
 
         View divider=new View(this);
@@ -1540,7 +1545,7 @@ public class MayMiImeService extends InputMethodService {
         button.addView(gear,new FrameLayout.LayoutParams(dp(20),dp(20),Gravity.CENTER));
         tools.addView(button,new LinearLayout.LayoutParams(dp(36),dp(38)));
 
-        LinearLayout.LayoutParams params=new LinearLayout.LayoutParams(dp(73),dp(38));
+        LinearLayout.LayoutParams params=new LinearLayout.LayoutParams(dp(81),dp(40));
         params.setMargins(0,0,0,0);
         row.addView(tools,params);
         bindActionKey(button,()->{
