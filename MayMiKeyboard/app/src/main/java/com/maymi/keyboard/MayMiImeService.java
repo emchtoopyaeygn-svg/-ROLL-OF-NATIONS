@@ -2955,6 +2955,7 @@ public class MayMiImeService extends InputMethodService {
                 return;
             }
         }
+        final DictionaryDatabaseHelper learningDatabase=database;
         InputConnection connection=getCurrentInputConnection();
         if(connection==null)return;
         final boolean englishMode=mode==LanguageMode.ENGLISH;
@@ -2982,7 +2983,7 @@ public class MayMiImeService extends InputMethodService {
             dictionaryExecutor.execute(()->{
                 for(String entry:learned){
                     try{
-                        if(database.learnWordOrPhrase(entry,englishMode))
+                        if(learningDatabase.learnWordOrPhrase(entry,englishMode))
                             handler.post(()->invalidatePersonalSuggestionCache(entry,englishMode));
                     }catch(Throwable error){
                         android.util.Log.w("MayMiImeService","Personal dictionary learning failed",error);
