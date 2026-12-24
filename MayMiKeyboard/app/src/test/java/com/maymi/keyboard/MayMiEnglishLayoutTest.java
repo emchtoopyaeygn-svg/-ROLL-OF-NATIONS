@@ -46,21 +46,21 @@ public class MayMiEnglishLayoutTest {
             assertEquals("Panel must wrap its content", ViewGroup.LayoutParams.WRAP_CONTENT,
                     panel.getLayoutParams().height);
             assertEquals("Toolbar + collapsed suggestions + 3 rows/gaps + bottom row",
-                    9, panel.getChildCount());
+                    10, panel.getChildCount());
 
             View toolbar = panel.getChildAt(0);
             assertEquals(View.VISIBLE, toolbar.getVisibility());
-            assertEquals(dp(root, 42), toolbar.getMeasuredHeight());
+            assertEquals(dp(root, 50), toolbar.getMeasuredHeight());
 
-            View suggestions = panel.getChildAt(1);
-            assertEquals("Idle English suggestions must be fully hidden", View.GONE,
+            View suggestions = panel.getChildAt(2);
+            assertEquals("Idle English suggestions must be fully collapsed", View.GONE,
                     suggestions.getVisibility());
             assertEquals(0, suggestions.getMeasuredHeight());
 
-            LinearLayout row1 = (LinearLayout) panel.getChildAt(2);
-            LinearLayout row2 = (LinearLayout) panel.getChildAt(4);
-            LinearLayout row3 = (LinearLayout) panel.getChildAt(6);
-            LinearLayout bottom = (LinearLayout) panel.getChildAt(8);
+            LinearLayout row1 = (LinearLayout) panel.getChildAt(3);
+            LinearLayout row2 = (LinearLayout) panel.getChildAt(5);
+            LinearLayout row3 = (LinearLayout) panel.getChildAt(7);
+            LinearLayout bottom = (LinearLayout) panel.getChildAt(9);
 
             assertEnglishRow(row1, "qwertyuiop", root);
             assertEnglishRow(row2, "asdfghjkl", root);
@@ -89,20 +89,20 @@ public class MayMiEnglishLayoutTest {
 
             // The only direct children between keyboard rows are the intentional
             // 4dp row gaps. There must be no 18dp/20dp reserved fourth-row spacer.
-            int[] gapIndices = {3, 5, 7};
+            int[] gapIndices = {4, 6, 8};
             for (int index : gapIndices) {
                 View gap = panel.getChildAt(index);
                 assertEquals(View.VISIBLE, gap.getVisibility());
                 assertEquals(dp(root, 4), gap.getMeasuredHeight());
             }
-            for (int index : new int[]{2, 4, 6}) {
+            for (int index : new int[]{3, 5, 7}) {
                 View row = panel.getChildAt(index);
                 assertEquals(View.VISIBLE, row.getVisibility());
                 assertTrue("English row " + index + " must be measured", row.getMeasuredHeight() > 0);
                 assertEquals(dp(root, 54), row.getMeasuredHeight());
             }
             assertEquals("Panel height must equal only its visible children",
-                    dp(root, 42 + 54 + 4 + 54 + 4 + 54 + 4 + 48),
+                    dp(root, 50 + 54 + 4 + 54 + 4 + 54 + 4 + 48) + Math.max(1, dp(root, 0.8f)),
                     panel.getMeasuredHeight());
 
             // Active suggestion content may occupy exactly 38dp, never the old
