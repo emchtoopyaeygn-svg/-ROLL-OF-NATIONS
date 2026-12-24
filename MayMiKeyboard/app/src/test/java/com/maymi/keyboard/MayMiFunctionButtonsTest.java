@@ -20,7 +20,7 @@ import java.lang.reflect.Field;
 @Config(sdk = 33)
 public class MayMiFunctionButtonsTest {
     private static View find(View root,String textOrDescription){
-        if(root==null)return null;
+        if(root==null||root.getVisibility()!=View.VISIBLE)return null;
         if(root.getContentDescription()!=null&&textOrDescription.contentEquals(root.getContentDescription()))return root;
         if(root instanceof TextView&&textOrDescription.contentEquals(((TextView)root).getText()))return root;
         if(root instanceof ViewGroup){
