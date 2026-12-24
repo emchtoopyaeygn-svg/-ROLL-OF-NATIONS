@@ -1536,8 +1536,8 @@ public class MayMiImeService extends InputMethodService {
         LinearLayout card=new LinearLayout(this);
         card.setOrientation(LinearLayout.VERTICAL);
         card.setPadding(dp(14),dp(12),dp(14),dp(12));
-        GradientDrawable cardBackground=new GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM,
-                new int[]{liquidGlassTheme?0xEE485A78:0xF02E3440,liquidGlassTheme?0xE91B2435:0xF0181C24});
+        GradientDrawable cardBackground=new GradientDrawable();
+        cardBackground.setColor(0xF2151B28);
         cardBackground.setCornerRadius(dp(18));
         cardBackground.setStroke(Math.max(1,dp(1)),0x55FFFFFF);
         card.setBackground(cardBackground);
@@ -1546,14 +1546,22 @@ public class MayMiImeService extends InputMethodService {
         LinearLayout heading=new LinearLayout(this);
         heading.setGravity(Gravity.CENTER_VERTICAL);
         TextView title=new TextView(this);
-        title.setText(isEnUi?"Clipboard History":"ကူးထားသောစာများ");
+        title.setText(isEnUi?"Clipboard History":"ကလစ်ဘုတ် မှတ်တမ်း");
         title.setTextColor(Color.WHITE);title.setTextSize(15);title.setTypeface(Typeface.DEFAULT,Typeface.BOLD);
         title.setPadding(dp(2),0,0,dp(8));
         heading.addView(title,new LinearLayout.LayoutParams(0,dp(34),1f));
         TextView close=new TextView(this);
-        close.setText("×");close.setTextColor(0xFFDAE1EF);close.setTextSize(24);
-        close.setGravity(Gravity.CENTER);close.setBackground(createKeyBackground(true));
-        heading.addView(close,new LinearLayout.LayoutParams(dp(32),dp(30)));
+        close.setText("\u2715");
+        close.setTextColor(0xFFDAE1EF);
+        close.setTextSize(18f);
+        close.setGravity(Gravity.CENTER);
+        close.setTextAlignment(View.TEXT_ALIGNMENT_CENTER);
+        close.setIncludeFontPadding(false);
+        close.setPadding(0,0,0,0);
+        close.setMinWidth(0);
+        close.setMinHeight(0);
+        close.setBackground(createKeyBackground(true));
+        heading.addView(close,new LinearLayout.LayoutParams(dp(32),dp(32)));
         card.addView(heading);
         ScrollView scroll=new ScrollView(this);
         LinearLayout items=new LinearLayout(this);items.setOrientation(LinearLayout.VERTICAL);
@@ -1561,7 +1569,7 @@ public class MayMiImeService extends InputMethodService {
         synchronized(clipboardHistory){snapshot=new ArrayList<>(clipboardHistory);}
         if(snapshot.isEmpty()){
             TextView empty=new TextView(this);
-            empty.setText(isEnUi?"No copied text yet":"ကူးထားသောစာ မရှိသေးပါ");
+            empty.setText(isEnUi?"No copied text yet":"Copy ကူးထားသော စာသား မရှိသေးပါ");
             empty.setTextColor(0xFFCBD2DF);empty.setTextSize(13);empty.setGravity(Gravity.CENTER);
             empty.setPadding(dp(8),dp(22),dp(8),dp(22));items.addView(empty);
         }else{
