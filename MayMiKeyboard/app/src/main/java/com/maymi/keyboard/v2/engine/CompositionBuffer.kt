@@ -3,9 +3,8 @@ package com.maymi.keyboard.v2.engine
 /**
  * Small, platform-independent composing buffer.
  *
- * This first layer intentionally performs Unicode code-point-safe editing.
- * Myanmar grapheme/stacking rules belong in the verified layout-specific
- * composition layer, not in guessed character-range heuristics.
+ * Editing is code-point-safe. Myanmar grapheme-aware deletion is a separate
+ * concern and will be added in the IME composition layer.
  */
 class CompositionBuffer(initialText: String = "") {
     private val value = StringBuilder(initialText)
@@ -14,6 +13,11 @@ class CompositionBuffer(initialText: String = "") {
         get() = value.toString()
 
     fun append(text: String) {
+        value.append(text)
+    }
+
+    fun replace(text: String) {
+        value.setLength(0)
         value.append(text)
     }
 
