@@ -75,7 +75,13 @@ public class MayMiImeService extends InputMethodService {
     private static volatile WeakReference<MayMiImeService> activeInstance;
 
     private static boolean safeCommitText(InputConnection connection,CharSequence text,int cursor){
-        try{return connection!=null&&connection.commitText(text,cursor);}catch(RuntimeException ignored){return false;}
+        if(connection==null)return false;
+        boolean began=false;
+        try{
+            began=connection.beginBatchEdit();
+            return connection.commitText(text,cursor);
+        }catch(RuntimeException ignored){return false;}
+        finally{if(began){try{connection.endBatchEdit();}catch(RuntimeException ignored){}}}
     }
     public static boolean insertTextIntoCurrentEditor(String text){
         MayMiImeService service=activeInstance==null?null:activeInstance.get();
@@ -2846,10 +2852,14 @@ public class MayMiImeService extends InputMethodService {
                 return;
             }
             if(mode==LanguageMode.ENGLISH||symbols){
-                setCandidatesStripVisible(false);
+                if(editorHasText(getCurrentInputConnection())){
+                    setCandidatesStripVisible(true);
+                    renderSelectAllChip();
+                }else setCandidatesStripVisible(false);
                 return;
             }
             setCandidatesStripVisible(true);
+            if(editorHasText(getCurrentInputConnection()))renderSelectAllChip();
             if(mode==LanguageMode.PALI){
                 InputConnection ic=getCurrentInputConnection();
                 CharSequence before=ic==null?null:ic.getTextBeforeCursor(24,0);
@@ -3092,6 +3102,20 @@ public class MayMiImeService extends InputMethodService {
         }
         candidates.setAlpha(visible?1f:0f);
         candidates.setVisibility(visible?View.VISIBLE:View.GONE);
+    }
+
+    private void renderSelectAllChip(){
+        if(candidates==null)return;
+        lastRenderedSuggestionKey="SELECT_ALL:"+currentLanguageMode().name();
+        candidates.removeAllViews();
+        TextView chip=new TextView(this);
+        chip.setText("အားလုံးရွေး");chip.setTextSize(12);chip.setTextColor(ink);
+        chip.setGravity(Gravity.CENTER);chip.setSingleLine(true);chip.setIncludeFontPadding(false);
+        chip.setBackground(createKeyBackground(true));
+        LinearLayout.LayoutParams params=new LinearLayout.LayoutParams(-1,dp(31));
+        params.setMargins(dp(2),dp(2),dp(2),dp(2));
+        candidates.addView(chip,params);
+        bindActionKey(chip,()->selectAllText());
     }
 
     private void renderQuickPhraseChips(){
