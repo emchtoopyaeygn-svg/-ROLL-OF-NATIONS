@@ -26,6 +26,7 @@ public class MayMiOtpSuggestionTest {
         assertNull(OtpCodeParser.extract("SMS","Your verification code is 123456. Call 09123456789"));
         assertNull(OtpCodeParser.extract("Bank","OTP payment amount Ks 123456"));
         assertNull(OtpCodeParser.extract("Bank","Your security code is MMK 12345"));
+        assertNull(OtpCodeParser.extract("SMS","OTP date: 2026-12-24"));
         assertNull(OtpCodeParser.extract("Bank","ကုဒ် 123456 ကျပ်"));
     }
 
