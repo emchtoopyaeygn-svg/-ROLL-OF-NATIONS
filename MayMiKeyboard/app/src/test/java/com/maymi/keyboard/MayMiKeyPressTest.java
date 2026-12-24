@@ -129,7 +129,9 @@ public class MayMiKeyPressTest {
                         || recording.calls.contains("deleteSurroundingTextInCodePoints"));
 
         recording.calls.clear();
-        tap(find(root, "Enter"));
+        View enter = find(root, "Enter");
+        if (enter == null) enter = find(root, "ရိုက်သွင်းရန်");
+        tap(enter);
         assertTrue("Enter must dispatch to InputConnection; calls were: "+recording.calls,
                 !recording.calls.isEmpty());
     } 
