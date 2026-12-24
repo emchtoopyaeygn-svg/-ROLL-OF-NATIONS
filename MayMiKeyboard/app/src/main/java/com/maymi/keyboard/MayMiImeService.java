@@ -471,6 +471,7 @@ public class MayMiImeService extends InputMethodService {
         keyboardRoot.setPadding(0,0,0,dp(isLandscape()?2:14));
         int screenWidthDp=getResources().getConfiguration().screenWidthDp;
         if(screenWidthDp<=0)screenWidthDp=Math.round(getResources().getDisplayMetrics().widthPixels/getResources().getDisplayMetrics().density);
+        final int panelWidthLimitDp=screenWidthDp;
         boolean landscape=isLandscape();
         int contentWidth=landscape?ViewGroup.LayoutParams.MATCH_PARENT
                 :dp(Math.min(screenWidthDp,520));
@@ -495,7 +496,7 @@ public class MayMiImeService extends InputMethodService {
             }else{
                 FrameLayout.LayoutParams panelParams=(FrameLayout.LayoutParams)panel.getLayoutParams();
                 if(panelParams!=null){
-                    panelParams.width=dp(Math.min(screenWidthDp,520));
+                    panelParams.width=dp(Math.min(panelWidthLimitDp,520));
                     panelParams.gravity=Gravity.CENTER;
                     panelParams.leftMargin=0;
                     panelParams.rightMargin=0;
