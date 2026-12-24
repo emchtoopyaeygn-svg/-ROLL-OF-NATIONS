@@ -1,0 +1,152 @@
+package com.maymi.keyboard;
+
+import static org.junit.Assert.*;
+
+import android.view.View;
+import android.view.ViewGroup;
+import android.widget.FrameLayout;
+import android.widget.LinearLayout;
+import android.widget.TextView;
+
+import org.junit.Test;
+import org.junit.runner.RunWith;
+import org.robolectric.Robolectric;
+import org.robolectric.RobolectricTestRunner;
+import org.robolectric.android.controller.ServiceController;
+import org.robolectric.annotation.Config;
+
+import java.lang.reflect.Field;
+import java.lang.reflect.Method;
+
+@RunWith(RobolectricTestRunner.class)
+@Config(sdk = 33)
+public class MayMiEnglishLayoutTest {
+
+    @Test public void englishModeRendersThreeRowsAndBottomWithoutReservedSpacer() throws Exception {
+        ServiceController<MayMiImeService> controller =
+                Robolectric.buildService(MayMiImeService.class).create();
+        try {
+            MayMiImeService service = controller.get();
+            FrameLayout root = (FrameLayout) service.onCreateInputView();
+            setBoolean(service, "english", true);
+            setBoolean(service, "symbols", false);
+            setBoolean(service, "shift", false);
+            setBoolean(service, "paliMode", false);
+            setString(service, "typedBuffer", "");
+            invokeRebuild(service);
+
+            float density = root.getResources().getDisplayMetrics().density;
+            int width = Math.round(360 * density);
+            int height = Math.round(720 * density);
+            root.measure(View.MeasureSpec.makeMeasureSpec(width, View.MeasureSpec.EXACTLY),
+                    View.MeasureSpec.makeMeasureSpec(height, View.MeasureSpec.AT_MOST));
+            root.layout(0, 0, root.getMeasuredWidth(), root.getMeasuredHeight());
+
+            LinearLayout panel = (LinearLayout) getField(service, "panel");
+            assertEquals("Panel must wrap its content", ViewGroup.LayoutParams.WRAP_CONTENT,
+                    panel.getLayoutParams().height);
+            assertEquals("Toolbar + collapsed suggestions + 3 rows/gaps + bottom row",
+                    9, panel.getChildCount());
+
+            View toolbar = panel.getChildAt(0);
+            assertEquals(View.VISIBLE, toolbar.getVisibility());
+            assertEquals(dp(root, 42), toolbar.getMeasuredHeight());
+
+            View suggestions = panel.getChildAt(1);
+            assertEquals("Idle English suggestions must be fully hidden", View.GONE,
+                    suggestions.getVisibility());
+            assertEquals(0, suggestions.getMeasuredHeight());
+
+            LinearLayout row1 = (LinearLayout) panel.getChildAt(2);
+            LinearLayout row2 = (LinearLayout) panel.getChildAt(4);
+            LinearLayout row3 = (LinearLayout) panel.getChildAt(6);
+            LinearLayout bottom = (LinearLayout) panel.getChildAt(8);
+
+            assertEnglishRow(row1, "qwertyuiop", root);
+            assertEnglishRow(row2, "asdfghjkl", root);
+            assertEnglishRow(row3, "zxcvbnm", root);
+            assertEquals("Third row contains Shift, seven letters, and Backspace",
+                    9, row3.getChildCount());
+
+            assertEquals(View.VISIBLE, bottom.getVisibility());
+            assertTrue("Bottom row must have a measured height", bottom.getMeasuredHeight() > 0);
+            assertEquals(dp(root, 48), bottom.getMeasuredHeight());
+            assertTrue("English spacebar label must be visible", containsText(bottom, "English"));
+            assertEquals("Bottom row must include six controls", 6, bottom.getChildCount());
+
+            // The only direct children between keyboard rows are the intentional
+            // 4dp row gaps. There must be no 18dp/20dp reserved fourth-row spacer.
+            int[] gapIndices = {3, 5, 7};
+            for (int index : gapIndices) {
+                View gap = panel.getChildAt(index);
+                assertEquals(View.VISIBLE, gap.getVisibility());
+                assertEquals(dp(root, 4), gap.getMeasuredHeight());
+            }
+            for (int index : new int[]{2, 4, 6}) {
+                View row = panel.getChildAt(index);
+                assertEquals(View.VISIBLE, row.getVisibility());
+                assertTrue("English row " + index + " must be measured", row.getMeasuredHeight() > 0);
+                assertEquals(dp(root, 54), row.getMeasuredHeight());
+            }
+            assertEquals("Panel height must equal only its visible children",
+                    dp(root, 42 + 54 + 4 + 54 + 4 + 54 + 4 + 48),
+                    panel.getMeasuredHeight());
+        } finally {
+            controller.destroy();
+        }
+    }
+
+    private static void assertEnglishRow(LinearLayout row, String letters, View root) {
+        assertEquals(View.VISIBLE, row.getVisibility());
+        assertTrue("English row has no height", row.getMeasuredHeight() > 0);
+        assertEquals(dp(root, 54), row.getMeasuredHeight());
+        assertEquals(letters.length(), row.getChildCount());
+        for (int i = 0; i < letters.length(); i++) {
+            View key = row.getChildAt(i);
+            assertEquals(View.VISIBLE, key.getVisibility());
+            assertTrue("Key " + letters.charAt(i) + " has no measured height", key.getMeasuredHeight() > 0);
+            assertEquals(dp(root, 54), key.getMeasuredHeight());
+            assertTrue("Missing key label " + letters.charAt(i),
+                    key instanceof TextView && ((TextView) key).getText().toString()
+                            .equals(String.valueOf(letters.charAt(i))));
+        }
+    }
+
+    private static boolean containsText(View view, String value) {
+        if (view instanceof TextView && value.contentEquals(((TextView) view).getText())) return true;
+        if (view instanceof ViewGroup) {
+            ViewGroup group = (ViewGroup) view;
+            for (int i = 0; i < group.getChildCount(); i++)
+                if (containsText(group.getChildAt(i), value)) return true;
+        }
+        return false;
+    }
+
+    private static int dp(View view, float value) {
+        return Math.round(value * view.getResources().getDisplayMetrics().density);
+    }
+
+    private static Object getField(Object target, String name) throws Exception {
+        Field field = target.getClass().getDeclaredField(name);
+        field.setAccessible(true);
+        return field.get(target);
+    }
+
+    private static void setBoolean(Object target, String name, boolean value) throws Exception {
+        Field field = target.getClass().getDeclaredField(name);
+        field.setAccessible(true);
+        field.setBoolean(target, value);
+    }
+
+    private static void setString(Object target, String name, String value) throws Exception {
+        Field field = target.getClass().getDeclaredField(name);
+        field.setAccessible(true);
+        field.set(target, value);
+    }
+
+    private static void invokeRebuild(Object target) throws Exception {
+        Method method = target.getClass().getDeclaredMethod("rebuild");
+        method.setAccessible(true);
+        method.invoke(target);
+    }
+}
