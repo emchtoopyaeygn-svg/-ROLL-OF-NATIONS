@@ -77,15 +77,21 @@ public class MayMiKeyboardErgonomicsTest {
                 ((LinearLayout.LayoutParams)suggestionStrip.getLayoutParams()).height);
         LinearLayout toolbar=(LinearLayout)panel.getChildAt(0);
         assertEquals("Toolbar must contain exactly three equal tabs",3,toolbar.getChildCount());
-        String[] toolbarLabels={"ပါဠ်ဆင့်","လက်ရေး","ဆက်တင်"};
+        String[] toolbarLabels={"ပါဠ်ဆင့်","လက်ရေး"};
         for(int i=0;i<toolbarLabels.length;i++){
             View tab=toolbar.getChildAt(i);
             LinearLayout.LayoutParams tabParams=(LinearLayout.LayoutParams)tab.getLayoutParams();
-            assertEquals("Toolbar tab "+i+" must share equal width",1f,tabParams.weight,0.001f);
+            assertEquals("Main toolbar tab "+i+" must share equal width",1f,tabParams.weight,0.001f);
             assertEquals(dp(root,42),tabParams.height);
             assertTrue("Toolbar tab label missing: "+toolbarLabels[i],
                     containsText(tab,toolbarLabels[i]));
         }
+        View settings=toolbar.getChildAt(2);
+        LinearLayout.LayoutParams settingsParams=(LinearLayout.LayoutParams)settings.getLayoutParams();
+        assertEquals("Settings gear stays compact and unweighted",0f,settingsParams.weight,0.001f);
+        assertEquals(dp(root,34),settingsParams.width);
+        assertEquals(dp(root,38),settingsParams.height);
+        assertEquals("ကီးဘုတ် ဆက်တင်များ ဖွင့်ရန်",String.valueOf(settings.getContentDescription()));
         int[] rowIndices={2,4,6,8};
         for(int i=0;i<rowIndices.length;i++){
             int rowIndex=rowIndices[i];
@@ -99,6 +105,28 @@ public class MayMiKeyboardErgonomicsTest {
         }
         int last=panel.getChildCount()-1;
         assertEquals(dp(root,48),((LinearLayout.LayoutParams)panel.getChildAt(last).getLayoutParams()).height);
+    }
+
+    @Test public void landscapeUsesFullscreenOkBarAndCompactWideKeyboard()throws Exception{
+        MayMiImeService service=Robolectric.buildService(MayMiImeService.class).create().get();
+        android.content.res.Configuration config=service.getResources().getConfiguration();
+        config.orientation=android.content.res.Configuration.ORIENTATION_LANDSCAPE;
+        service.getResources().updateConfiguration(config,service.getResources().getDisplayMetrics());
+        assertTrue("Landscape must enable Android extracted-text OK bar",service.onEvaluateFullscreenMode());
+        FrameLayout root=(FrameLayout)service.onCreateInputView();
+        LinearLayout panel=(LinearLayout)field(service,"panel");
+        assertEquals(dp(root,42),panel.getPaddingLeft());
+        assertEquals(dp(root,42),panel.getPaddingRight());
+        LinearLayout toolbar=(LinearLayout)panel.getChildAt(0);
+        assertEquals(dp(root,32),((LinearLayout.LayoutParams)toolbar.getLayoutParams()).height);
+        assertEquals(3,toolbar.getChildCount());
+        int[] rowIndices={2,4,6,8};
+        for(int rowIndex:rowIndices){
+            LinearLayout row=(LinearLayout)panel.getChildAt(rowIndex);
+            assertEquals(dp(root,33),((LinearLayout.LayoutParams)row.getLayoutParams()).height);
+            assertEquals(dp(root,33),((LinearLayout.LayoutParams)row.getChildAt(0).getLayoutParams()).height);
+        }
+        assertEquals(dp(root,34),((LinearLayout.LayoutParams)panel.getChildAt(panel.getChildCount()-1).getLayoutParams()).height);
     }
 
     @Test public void handwritingAndEmojiPanelsKeepSameHeight()throws Exception{
