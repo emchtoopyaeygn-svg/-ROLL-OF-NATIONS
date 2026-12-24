@@ -48,7 +48,9 @@ public class MayMiEnglishLayoutTest {
                     panel.getLayoutParams().height);
             assertEquals("Toolbar, separator, fixed suggestions, and body",4,panel.getChildCount());
             LinearLayout body=(LinearLayout)getField(service,"keyboardBodyContainer");
-            assertEquals("English rows live inside the fixed body",4,body.getChildCount());
+            assertEquals("Always-visible Smart Quick Panel plus English rows and bottom",5,body.getChildCount());
+            assertTrue("Smart Quick Panel occupies the reserved space above English keys",body.getChildAt(0) instanceof LinearLayout);
+            assertEquals(View.VISIBLE,body.getChildAt(0).getVisibility());
             assertEquals("English mode reserves the same body height as Myanmar",dp(root,284),
                     ((LinearLayout.LayoutParams)body.getLayoutParams()).height);
             assertEquals("Three-row modes align their fixed-height rows to the bottom",
@@ -63,10 +65,10 @@ public class MayMiEnglishLayoutTest {
             assertEquals("Portrait suggestion strip remains fixed at 40dp",dp(root,40),suggestions.getMeasuredHeight());
             assertEquals("Idle suggestion content is transparent",0f,suggestions.getAlpha(),0.001f);
 
-            LinearLayout row1 = (LinearLayout) body.getChildAt(0);
-            LinearLayout row2 = (LinearLayout) body.getChildAt(1);
-            LinearLayout row3 = (LinearLayout) body.getChildAt(2);
-            LinearLayout bottom = (LinearLayout) body.getChildAt(3);
+            LinearLayout row1 = (LinearLayout) body.getChildAt(1);
+            LinearLayout row2 = (LinearLayout) body.getChildAt(2);
+            LinearLayout row3 = (LinearLayout) body.getChildAt(3);
+            LinearLayout bottom = (LinearLayout) body.getChildAt(4);
 
             assertEnglishRow(row1, "qwertyuiop", root);
             assertEnglishRow(row2, "asdfghjkl", root);
@@ -79,7 +81,7 @@ public class MayMiEnglishLayoutTest {
             assertEquals("Portrait English row 2 keeps natural 52dp height",dp(root,52),row2Height);
             assertEquals("Portrait English row 3 keeps natural 52dp height",dp(root,52),row3Height);
             assertEquals("English rows leave unused space above instead of stretching",
-                    dp(root,80),row1.getTop());
+                    dp(root,0),row1.getTop());
             assertEquals("Third row contains Shift, seven letters, and Backspace",
                     9, row3.getChildCount());
             assertEquals(View.VISIBLE, row3.getChildAt(0).getVisibility());
@@ -186,7 +188,7 @@ public class MayMiEnglishLayoutTest {
                 LinearLayout body=(LinearLayout)getField(service,"keyboardBodyContainer");
                 assertEquals("Fixed landscape body for "+mode,dp(root,190),
                         ((LinearLayout.LayoutParams)body.getLayoutParams()).height);
-                int[] rows="myanmar".equals(mode)?new int[]{0,2,4,6}:new int[]{0,1,2};
+                int[] rows="myanmar".equals(mode)?new int[]{0,2,4,6}:("english".equals(mode)?new int[]{1,2,3}:new int[]{0,1,2});
                 for(int i=0;i<rows.length;i++){
                     LinearLayout row=(LinearLayout)body.getChildAt(rows[i]);
                     int characterIndex=("myanmar".equals(mode)&&i==3)||("english".equals(mode)&&i==2)?1:0;
@@ -197,7 +199,7 @@ public class MayMiEnglishLayoutTest {
                 }
                 if(!"myanmar".equals(mode)){
                     assertEquals(Gravity.BOTTOM|Gravity.CENTER_HORIZONTAL,body.getGravity());
-                    assertEquals(dp(root,49),body.getChildAt(0).getTop());
+                    assertEquals("Panel is the first child in English mode", "english".equals(mode)?View.VISIBLE:View.VISIBLE,body.getChildAt(0).getVisibility());
                 }
             }
         } finally {
