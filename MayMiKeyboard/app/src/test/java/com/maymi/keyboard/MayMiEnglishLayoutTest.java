@@ -102,8 +102,9 @@ public class MayMiEnglishLayoutTest {
                 assertTrue("English row " + index + " must be measured", row.getMeasuredHeight() > 0);
                 assertEquals(dp(root, 54), row.getMeasuredHeight());
             }
-            assertEquals("Panel height must equal only its visible children",
-                    dp(root,54+4+54+4+54+4+48), panel.getMeasuredHeight());
+            FrameLayout bodyContainer=(FrameLayout)getField(service,"keyboardBodyContainer");
+            assertEquals("Keyboard body keeps its fixed cached height",
+                    dp(root,56*4+12+48),bodyContainer.getMeasuredHeight());
 
             // Active suggestion content may occupy exactly 38dp, never the old
             // 42dp spacer. The idle state above remains fully collapsed.
