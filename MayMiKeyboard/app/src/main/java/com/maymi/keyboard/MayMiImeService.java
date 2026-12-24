@@ -494,6 +494,7 @@ public class MayMiImeService extends InputMethodService {
 
     @android.annotation.TargetApi(30)
     private void renderInlineSuggestions(){
+        if(enforceOtpSuggestionLock())return;
         if(android.os.Build.VERSION.SDK_INT<30||candidates==null
                 ||pendingInlineSuggestions.isEmpty()||inlineSuggestionsInflated)return;
         inlineSuggestionsInflated=true;
@@ -540,10 +541,28 @@ public class MayMiImeService extends InputMethodService {
         });
     }
 
-    private boolean isSmsOtpActive(){
+    private String getActiveOtpCode(){
         SmsOtpStore.Otp otp=SmsOtpStore.getValid(this);
-        if(otp==null){smsOtpCode=null;smsOtpTimestamp=0L;return false;}
+        if(otp==null){
+            smsOtpCode=null;smsOtpTimestamp=0L;
+            if(smsOtpExpiryRunnable!=null)handler.removeCallbacks(smsOtpExpiryRunnable);
+            smsOtpExpiryRunnable=null;
+            return null;
+        }
+        if(System.currentTimeMillis()-otp.timestamp>=90_000L){
+            clearSmsOtp();
+            return null;
+        }
         smsOtpCode=otp.code;smsOtpTimestamp=otp.timestamp;
+        return smsOtpCode;
+    }
+
+    private boolean isSmsOtpActive(){return getActiveOtpCode()!=null;}
+
+    private boolean enforceOtpSuggestionLock(){
+        String otp=getActiveOtpCode();
+        if(otp==null)return false;
+        renderSmsOtpChip(otp);
         return true;
     }
 
@@ -553,9 +572,11 @@ public class MayMiImeService extends InputMethodService {
         SmsOtpStore.clear(this);
     }
 
-    private void renderSmsOtpChip(){
-        if(candidates==null||!isSmsOtpActive())return;
-        final String code=smsOtpCode;
+    private void renderSmsOtpChip(){renderSmsOtpChip(getActiveOtpCode());}
+
+    private void renderSmsOtpChip(String activeCode){
+        if(candidates==null||activeCode==null)return;
+        final String code=activeCode;
         String key="SMS_OTP:"+code;
         if(key.equals(lastRenderedSuggestionKey)&&candidates.getChildCount()>0)return;
         lastRenderedSuggestionKey=key;candidates.removeAllViews();
@@ -575,7 +596,7 @@ public class MayMiImeService extends InputMethodService {
             InputConnection ic=getCurrentInputConnection();
             if(ic!=null){try{ic.commitText(code,1);}catch(RuntimeException ignored){return;}}
             typedBuffer="";activeWordBuffer.setLength(0);activeSyllableBuilder.setLength(0);
-            clearSmsOtp();lastRenderedSuggestionKey="";refreshCandidates();
+            clearSmsOtp();lastRenderedSuggestionKey="";updateSuggestions();
         });
     }
 
@@ -625,6 +646,7 @@ public class MayMiImeService extends InputMethodService {
     }
 
     private void renderClipboardOtpChip(){
+        if(enforceOtpSuggestionLock())return;
         if(candidates==null||!isClipboardOtpActive())return;
         String key="CLIPBOARD_OTP:"+clipboardOtpCode;
         if(key.equals(lastRenderedSuggestionKey)&&candidates.getChildCount()==1)return;
@@ -3182,8 +3204,10 @@ public class MayMiImeService extends InputMethodService {
     }
 
     private Runnable candidateRefreshRunnable;
+    private void updateSuggestions(){refreshCandidates();}
     private void refreshCandidates(){
         if(candidates==null)return;
+        if(enforceOtpSuggestionLock())return;
         final int requestId=latestQueryId.incrementAndGet();
         dictionaryRequestSequence.incrementAndGet();
         activeWordBuffer.setLength(0);activeWordBuffer.append(typedBuffer);
@@ -3198,8 +3222,8 @@ public class MayMiImeService extends InputMethodService {
     }
     private void refreshCandidatesNow(int requestId){
         if(candidates==null||requestId!=latestQueryId.get())return;
+        if(enforceOtpSuggestionLock())return;
         dictionaryRequestSequence.set(requestId);
-        if(isSmsOtpActive()){renderSmsOtpChip();return;}
         if(!pendingInlineSuggestions.isEmpty()){renderInlineSuggestions();return;}
         if(isClipboardOtpActive()){renderClipboardOtpChip();return;}
         final LanguageMode mode=currentLanguageMode();
@@ -3476,6 +3500,7 @@ public class MayMiImeService extends InputMethodService {
     }
 
     private void renderSelectAllChip(){
+        if(enforceOtpSuggestionLock())return;
         if(candidates==null)return;
         lastRenderedSuggestionKey="SELECT_ALL:"+currentLanguageMode().name()+":"+isEnUi;
         candidates.removeAllViews();
@@ -3490,6 +3515,7 @@ public class MayMiImeService extends InputMethodService {
     }
 
     private void renderQuickPhraseChips(){
+        if(enforceOtpSuggestionLock())return;
         if(candidates==null)return;
         boolean showSelectAll=editorHasText(getCurrentInputConnection());
         final String selectAllLabel=isEnUi?"Select All":"အားလုံးရွေး";
@@ -3531,6 +3557,7 @@ public class MayMiImeService extends InputMethodService {
     }
 
     private void renderCandidateWords(List<String> words){
+        if(enforceOtpSuggestionLock())return;
         if(candidates==null)return;
         List<String> display=words;
         StringBuilder renderKeyBuilder=new StringBuilder(currentLanguageMode().name()).append("|ui:").append(isEnUi);
