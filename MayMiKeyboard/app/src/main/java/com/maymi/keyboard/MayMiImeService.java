@@ -167,10 +167,16 @@ public class MayMiImeService extends InputMethodService {
     private final Handler handler=new Handler(Looper.getMainLooper());
     private final Handler suggestionHandler=new Handler(Looper.getMainLooper());
     private Runnable pendingSuggestionRunnable;
+    private int pendingCandidateRefreshId;
+    private final Runnable candidateRefreshTask=()->{
+        int requestId=pendingCandidateRefreshId;
+        pendingSuggestionRunnable=null;candidateRefreshRunnable=null;
+        if(requestId==latestQueryId.get())refreshCandidatesNow(requestId);
+    };
     private final AtomicInteger latestQueryId=new AtomicInteger();
     private final StringBuilder activeWordBuffer=new StringBuilder(64);
     private String lastRenderedSuggestionKey="";
-    private static final int SLOT_HIDDEN=0,SLOT_WORD=1,SLOT_SELECT_ALL=2,SLOT_QUICK=3,SLOT_OTP=4;
+    private static final int SLOT_HIDDEN=0,SLOT_WORD=1,SLOT_SELECT_ALL=2,SLOT_QUICK=3,SLOT_OTP_CLIPBOARD=4,SLOT_OTP_SMS=5;
     private static final String[] EN_QUICK_PHRASES={"Hello","Thank you","Okay"};
     private static final String[] MY_QUICK_PHRASES={"မင်္ဂလာပါ","ကျေးဇူးပါ","ဟုတ်ကဲ့"};
     private AudioManager cachedAudioManager;
@@ -566,6 +572,7 @@ public class MayMiImeService extends InputMethodService {
         final int generation=inlineSuggestionsGeneration;
         setSuggestionSlotsVisible(false);
         if(inlineSuggestionHost==null)return;
+        for(TextView slot:suggestionSlots)if(slot!=null)slot.setVisibility(View.GONE);
         inlineSuggestionHost.removeAllViews();
         inlineSuggestionHost.setVisibility(View.VISIBLE);
         setCandidatesStripVisible(true);
@@ -648,7 +655,7 @@ public class MayMiImeService extends InputMethodService {
     private void renderSmsOtpChip(){renderSmsOtpChip(getActiveOtpCode());}
     private void renderSmsOtpChip(String activeCode){
         if(candidates==null||activeCode==null)return;
-        setSuggestionSlot(0,"🔑 "+activeCode,SLOT_OTP);
+        setSuggestionSlot(0,"🔑 "+activeCode,SLOT_OTP_SMS);
         setSuggestionSlot(1,null,SLOT_HIDDEN);
         setSuggestionSlot(2,null,SLOT_HIDDEN);
         if(inlineSuggestionHost!=null)inlineSuggestionHost.setVisibility(View.GONE);
@@ -704,7 +711,7 @@ public class MayMiImeService extends InputMethodService {
     private void renderClipboardOtpChip(){
         if(enforceOtpSuggestionLock())return;
         if(candidates==null||!isClipboardOtpActive())return;
-        setSuggestionSlot(0,"🔑 "+clipboardOtpCode,SLOT_OTP);
+        setSuggestionSlot(0,"🔑 "+clipboardOtpCode,SLOT_OTP_CLIPBOARD);
         setSuggestionSlot(1,null,SLOT_HIDDEN);
         setSuggestionSlot(2,null,SLOT_HIDDEN);
         if(inlineSuggestionHost!=null)inlineSuggestionHost.setVisibility(View.GONE);
@@ -749,7 +756,7 @@ public class MayMiImeService extends InputMethodService {
         // rebuild() has its own guarded fallback. Keep candidate refresh separate:
         // some third-party game chat editors do not implement all cursor APIs.
         rebuild();
-        if(privateInputField&&candidates!=null)candidates.removeAllViews();
+        if(privateInputField&&candidates!=null)hideReusableSuggestionSlots();
         try{refreshCandidates();}
         catch(Throwable t){logImeFailure("refresh candidates on input start",t);}
         if(!pendingInlineSuggestions.isEmpty())renderInlineSuggestions();
@@ -1762,7 +1769,7 @@ public class MayMiImeService extends InputMethodService {
                 String out=value;
                 if(latin&&(shift||englishCapsLock)&&out.length()==1)out=out.toUpperCase(java.util.Locale.ROOT);
                 typeText(out);
-                if(latin&&shift&&!englishCapsLock){shift=false;lastEnglishShiftTap=0;rebuild();}
+                if(latin&&shift&&!englishCapsLock){shift=false;lastEnglishShiftTap=0;updateEnglishLetterCase();}
             },display);
             v.setOnLongClickListener(w->{showAlternates(v,value);return true;});
         }
@@ -3424,14 +3431,11 @@ public class MayMiImeService extends InputMethodService {
         final int requestId=latestQueryId.incrementAndGet();
         dictionaryRequestSequence.incrementAndGet();
         activeWordBuffer.setLength(0);activeWordBuffer.append(typedBuffer);
-        if(candidateRefreshRunnable!=null)suggestionHandler.removeCallbacks(candidateRefreshRunnable);
-        if(pendingSuggestionRunnable!=null)suggestionHandler.removeCallbacks(pendingSuggestionRunnable);
-        pendingSuggestionRunnable=()->{
-            pendingSuggestionRunnable=null;candidateRefreshRunnable=null;
-            if(requestId==latestQueryId.get())refreshCandidatesNow(requestId);
-        };
-        candidateRefreshRunnable=pendingSuggestionRunnable;
-        suggestionHandler.postDelayed(pendingSuggestionRunnable,60);
+        pendingCandidateRefreshId=requestId;
+        suggestionHandler.removeCallbacks(candidateRefreshTask);
+        pendingSuggestionRunnable=candidateRefreshTask;
+        candidateRefreshRunnable=candidateRefreshTask;
+        suggestionHandler.postDelayed(candidateRefreshTask,60);
     }
     private void refreshCandidatesNow(int requestId){
         if(candidates==null||requestId!=latestQueryId.get())return;
@@ -3442,11 +3446,10 @@ public class MayMiImeService extends InputMethodService {
         final LanguageMode mode=currentLanguageMode();
         final String prefix=typedBuffer;
         if(!suggestionsEnabled||privateInputField){
-            if(candidates.getChildCount()>0){candidates.removeAllViews();lastRenderedSuggestionKey="";}
+            hideReusableSuggestionSlots();
             return;
         }
         if(prefix.isEmpty()){
-            if(candidates.getChildCount()>0){candidates.removeAllViews();lastRenderedSuggestionKey="";}
             if(isLandscape()){
                 setCandidatesStripVisible(false);
                 return;
@@ -3706,12 +3709,14 @@ public class MayMiImeService extends InputMethodService {
         if(candidates==null)return;
         int targetHeight=visible?dp(isLandscape()?32:38):0;
         ViewGroup.LayoutParams params=candidates.getLayoutParams();
+        int targetVisibility=visible?View.VISIBLE:View.GONE;
+        if(params!=null&&params.height==targetHeight&&candidates.getVisibility()==targetVisibility)return;
         if(params!=null&&params.height!=targetHeight){
             params.height=targetHeight;
             candidates.setLayoutParams(params);
         }
         candidates.setAlpha(visible?1f:0f);
-        candidates.setVisibility(visible?View.VISIBLE:View.GONE);
+        candidates.setVisibility(targetVisibility);
     }
 
     private void initializeCandidateSlots(){
@@ -3726,6 +3731,7 @@ public class MayMiImeService extends InputMethodService {
             slot.setEllipsize(android.text.TextUtils.TruncateAt.END);
             slot.setPadding(dp(6),0,dp(6),0);
             slot.setBackgroundResource(R.drawable.bg_suggestion_key);
+            if(liquidGlassTheme)applyKeyboardFont(slot);
             slot.setVisibility(View.INVISIBLE);
             LinearLayout.LayoutParams params=new LinearLayout.LayoutParams(0,dp(31),1f);
             params.setMargins(dp(2),dp(2),dp(2),dp(2));
@@ -3749,6 +3755,12 @@ public class MayMiImeService extends InputMethodService {
         for(TextView slot:suggestionSlots)if(slot!=null)slot.setVisibility(visible?View.VISIBLE:View.INVISIBLE);
     }
 
+    private void hideReusableSuggestionSlots(){
+        for(int i=0;i<3;i++)setSuggestionSlot(i,null,SLOT_HIDDEN);
+        if(inlineSuggestionHost!=null)inlineSuggestionHost.setVisibility(View.GONE);
+        lastRenderedSuggestionKey="";
+    }
+
     private void setSuggestionSlot(int index,String value,int kind){
         TextView slot=suggestionSlots[index];
         if(slot==null)return;
@@ -3761,7 +3773,7 @@ public class MayMiImeService extends InputMethodService {
         if(!value.contentEquals(slot.getText()))slot.setText(value);
         slot.setTextColor(kind==SLOT_OTP?Color.WHITE:(liquidGlassTheme?Color.WHITE:ink));
         slot.setVisibility(View.VISIBLE);
-        if(kind==SLOT_WORD&&liquidGlassTheme)applyKeyboardFont(slot);
+        
     }
 
     private void handleSuggestionSlotClick(int index){
@@ -3774,21 +3786,25 @@ public class MayMiImeService extends InputMethodService {
                 selectAllText();
                 break;
             case SLOT_QUICK:
-                if(value!=null)chooseCandidate(value);
+                if(value!=null){
+                    if("၊".equals(value)||"။".equals(value))finishWith(value);
+                    else chooseCandidate(value);
+                }
                 break;
-            case SLOT_OTP:
-                String code=clipboardOtpCode;
-                if(code!=null&&code.equals(value!=null?value.replace("🔑 ",""):null)){
-                    InputConnection ic=getCurrentInputConnection();
-                    if(ic!=null)safeCommitText(ic,code,1);
+            case SLOT_OTP_CLIPBOARD:
+                String clipboardCode=clipboardOtpCode;
+                if(clipboardCode!=null&&value!=null&&value.equals("🔑 "+clipboardCode)){
+                    InputConnection clipboardIc=getCurrentInputConnection();
+                    if(clipboardIc!=null)safeCommitText(clipboardIc,clipboardCode,1);
                     typedBuffer="";activeWordBuffer.setLength(0);activeSyllableBuilder.setLength(0);
                     clearClipboardOtp();lastRenderedSuggestionKey="";refreshCandidates();
-                    break;
                 }
-                code=smsOtpCode;
-                if(code!=null&&value!=null&&value.equals("🔑 "+code)&&isSmsOtpActive()){
+                break;
+            case SLOT_OTP_SMS:
+                String smsCode=smsOtpCode;
+                if(smsCode!=null&&value!=null&&value.equals("🔑 "+smsCode)&&isSmsOtpActive()){
                     InputConnection smsIc=getCurrentInputConnection();
-                    if(smsIc!=null){try{smsIc.commitText(code,1);}catch(RuntimeException ignored){return;}}
+                    if(smsIc!=null){try{smsIc.commitText(smsCode,1);}catch(RuntimeException ignored){return;}}
                     typedBuffer="";activeWordBuffer.setLength(0);activeSyllableBuilder.setLength(0);
                     clearSmsOtp();lastRenderedSuggestionKey="";updateSuggestions();
                 }
@@ -3820,6 +3836,7 @@ public class MayMiImeService extends InputMethodService {
     private void renderCandidateWords(List<String> words){
         if(enforceOtpSuggestionLock()||candidates==null)return;
         if(inlineSuggestionHost!=null)inlineSuggestionHost.setVisibility(View.GONE);
+        for(TextView slot:suggestionSlots)if(slot!=null&&slot.getVisibility()==View.GONE)slot.setVisibility(View.INVISIBLE);
         boolean showSelectAll=editorHasText(getCurrentInputConnection());
         int slot=0;
         if(showSelectAll)setSuggestionSlot(slot++,isEnUi?"Select All":"အားလုံးရွေး",SLOT_SELECT_ALL);
