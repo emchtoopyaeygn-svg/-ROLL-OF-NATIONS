@@ -136,6 +136,8 @@ public class MayMiImeService extends InputMethodService {
     private final List<InlineSuggestion> pendingInlineSuggestions=new ArrayList<>();
     private boolean inlineSuggestionsInflated=false;
     private int inlineSuggestionsGeneration=0;
+    private FrameLayout inlineAutofillOverlay,inlineAutofillStrip;
+    private LinearLayout inlineAutofillRow;
     private boolean soundEnabled=true, vibrationEnabled=true, popupEnabled=true, suggestionsEnabled=true, liquidGlassTheme=false;
     private volatile boolean isEnUi=false;
     private LinearLayout panel, candidates, keyboardBodyContainer;
@@ -464,6 +466,11 @@ public class MayMiImeService extends InputMethodService {
                 FrameLayout.LayoutParams.WRAP_CONTENT,
                 Gravity.CENTER_HORIZONTAL|Gravity.CENTER_VERTICAL);
         keyboardRoot.addView(panel,contentParams);
+        inlineAutofillOverlay=new FrameLayout(this);
+        inlineAutofillOverlay.setClipChildren(false);
+        inlineAutofillOverlay.setClipToPadding(false);
+        inlineAutofillOverlay.setClickable(false);
+        keyboardRoot.addView(inlineAutofillOverlay,new FrameLayout.LayoutParams(-1,-1));
         ViewCompat.setOnApplyWindowInsetsListener(keyboardRoot,(view,insets)->{
             int navigationBottom=insets.getInsets(WindowInsetsCompat.Type.navigationBars()).bottom;
             if(isLandscape()){
@@ -511,8 +518,7 @@ public class MayMiImeService extends InputMethodService {
         if(android.os.Build.VERSION.SDK_INT<30||response==null)return false;
         List<InlineSuggestion> received=response.getInlineSuggestions();
         if(received==null||received.isEmpty()){
-            pendingInlineSuggestions.clear();inlineSuggestionsInflated=false;
-            handler.post(this::refreshCandidates);
+            handler.post(()->{clearInlineAutofillOverlay();refreshCandidates();});
             return false;
         }
         pendingInlineSuggestions.clear();
@@ -527,16 +533,70 @@ public class MayMiImeService extends InputMethodService {
     private void renderInlineSuggestions(){
         if(enforceOtpSuggestionLock())return;
         if(android.os.Build.VERSION.SDK_INT<30||candidates==null
-                ||pendingInlineSuggestions.isEmpty()||inlineSuggestionsInflated)return;
-
-        // Keep the three weighted suggestion TextViews attached for the entire
-        // typing session. Replacing them with platform InlineSuggestion views
-        // forces a removeAllViews()/addView() layout pass and visibly jitters
-        // the suggestion row on keypresses. Fall back to the regular in-place
-        // text suggestions instead of rebuilding this fixed-height row.
-        pendingInlineSuggestions.clear();
+                ||pendingInlineSuggestions.isEmpty()||inlineSuggestionsInflated
+                ||inlineAutofillOverlay==null)return;
         inlineSuggestionsInflated=true;
-        refreshCandidates();
+        final int generation=inlineSuggestionsGeneration;
+        setCandidatesStripVisible(true);
+        if(inlineAutofillStrip==null){
+            inlineAutofillStrip=new FrameLayout(this);
+            inlineAutofillStrip.setClipChildren(false);
+            inlineAutofillStrip.setClipToPadding(false);
+            inlineAutofillRow=new LinearLayout(this);
+            inlineAutofillRow.setGravity(Gravity.CENTER_VERTICAL);
+            inlineAutofillRow.setOrientation(LinearLayout.HORIZONTAL);
+            inlineAutofillRow.setClipChildren(false);
+            inlineAutofillRow.setClipToPadding(false);
+            inlineAutofillStrip.addView(inlineAutofillRow,new FrameLayout.LayoutParams(-1,-1));
+            inlineAutofillOverlay.addView(inlineAutofillStrip);
+        }
+        inlineAutofillRow.removeAllViews();
+        inlineAutofillStrip.setVisibility(View.VISIBLE);
+        int count=Math.min(3,pendingInlineSuggestions.size());
+        for(int i=0;i<count;i++){
+            InlineSuggestion suggestion=pendingInlineSuggestions.get(i);
+            FrameLayout cell=new FrameLayout(this);
+            GradientDrawable pill=new GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM,
+                    new int[]{0xFF526A91,0xFF293A58});
+            pill.setCornerRadius(dp(12));
+            pill.setStroke(Math.max(1,dp(1)),0x66FFFFFF);
+            cell.setBackground(pill);
+            cell.setElevation(dp(4));
+            LinearLayout.LayoutParams cellParams=new LinearLayout.LayoutParams(0,dp(34),1f);
+            cellParams.setMargins(dp(2),dp(1),dp(2),dp(1));
+            inlineAutofillRow.addView(cell,cellParams);
+            try{
+                suggestion.inflate(this,new Size(ViewGroup.LayoutParams.WRAP_CONTENT,
+                        ViewGroup.LayoutParams.WRAP_CONTENT),getMainExecutor(),contentView->{
+                    if(serviceDestroyed||generation!=inlineSuggestionsGeneration
+                            ||inlineAutofillRow==null||cell.getParent()!=inlineAutofillRow
+                            ||inlineAutofillStrip==null)return;
+                    cell.addView(contentView,new FrameLayout.LayoutParams(-1,-1,Gravity.CENTER));
+                });
+            }catch(Throwable t){logImeFailure("inflate inline autofill suggestion",t);}
+        }
+        // Position the independent autofill layer over the fixed suggestion row.
+        // The three regular TextViews remain attached and keep their equal weights.
+        candidates.post(()->{
+            if(serviceDestroyed||generation!=inlineSuggestionsGeneration
+                    ||candidates==null||keyboardRoot==null||inlineAutofillStrip==null)return;
+            int[] rowLocation=new int[2],rootLocation=new int[2];
+            candidates.getLocationOnScreen(rowLocation);
+            keyboardRoot.getLocationOnScreen(rootLocation);
+            FrameLayout.LayoutParams lp=new FrameLayout.LayoutParams(
+                    candidates.getWidth(),candidates.getHeight(),Gravity.TOP|Gravity.LEFT);
+            lp.leftMargin=rowLocation[0]-rootLocation[0];
+            lp.topMargin=rowLocation[1]-rootLocation[1];
+            inlineAutofillStrip.setLayoutParams(lp);
+        });
+        lastRenderedSuggestionKey="INLINE_AUTOFILL:"+generation;
+    }
+
+    private void clearInlineAutofillOverlay(){
+        pendingInlineSuggestions.clear();
+        inlineSuggestionsInflated=false;
+        if(inlineAutofillRow!=null)inlineAutofillRow.removeAllViews();
+        if(inlineAutofillStrip!=null)inlineAutofillStrip.setVisibility(View.GONE);
     }
 
     public static void notifyOtpUpdated(String code){
