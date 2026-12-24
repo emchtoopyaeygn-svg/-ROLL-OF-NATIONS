@@ -801,7 +801,7 @@ public class MayMiImeService extends InputMethodService {
     private void updateEnglishAutoCaps(){
         if(!english||privateInputField)return;
         boolean shouldShift=isEnglishSentenceStart();
-        if(shouldShift!=shift&&!englishCapsLock){shift=shouldShift;rebuild();}
+        if(shouldShift!=shift&&!englishCapsLock){shift=shouldShift;updateEnglishLetterCase();}
     }
     @Override public void onFinishInputView(boolean finishingInput){
         latestQueryId.incrementAndGet();dictionaryRequestSequence.incrementAndGet();
@@ -1192,16 +1192,22 @@ public class MayMiImeService extends InputMethodService {
         if(rowIndex==1)row.setPadding(dp(7),0,dp(7),0);
         for(String value:values){
             boolean upper=shift||englishCapsLock;
-            String display=upper?value.toUpperCase(java.util.Locale.ROOT):value.toLowerCase(java.util.Locale.ROOT);
+            String lower=value.toLowerCase(java.util.Locale.ROOT);
+            String upperLabel=value.toUpperCase(java.util.Locale.ROOT);
+            String display=upper?upperLabel:lower;
             TextView v=key(display,false,19);
+            if(englishLetterViews.size()<26){
+                int index=englishLetterViews.size();
+                englishLetterViews.add(v);englishLowerLabels[index]=lower;englishUpperLabels[index]=upperLabel;
+            }
             LinearLayout.LayoutParams p=new LinearLayout.LayoutParams(0,dp(54),1f);
             float sideMargin=rowIndex==1?0.5f:1.5f;
             p.setMargins(dp(sideMargin),0,dp(sideMargin),0);
             row.addView(v,p);
             bindCharacterKey(v,()->{
-                String out=(shift||englishCapsLock)?value.toUpperCase(java.util.Locale.ROOT):value.toLowerCase(java.util.Locale.ROOT);
+                String out=(shift||englishCapsLock)?upperLabel:lower;
                 typeText(out);
-                if(shift&&!englishCapsLock){shift=false;lastEnglishShiftTap=0;rebuild();}
+                if(shift&&!englishCapsLock){shift=false;lastEnglishShiftTap=0;updateEnglishLetterCase();}
             },display);
             v.setOnLongClickListener(w->{showAlternates(v,value);return true;});
         }
@@ -1213,15 +1219,21 @@ public class MayMiImeService extends InputMethodService {
         addEnglishShiftKey(row);
         for(String value:values){
             boolean upper=shift||englishCapsLock;
-            String display=upper?value.toUpperCase(java.util.Locale.ROOT):value.toLowerCase(java.util.Locale.ROOT);
+            String lower=value.toLowerCase(java.util.Locale.ROOT);
+            String upperLabel=value.toUpperCase(java.util.Locale.ROOT);
+            String display=upper?upperLabel:lower;
             TextView v=key(display,false,19);
+            if(englishLetterViews.size()<26){
+                int index=englishLetterViews.size();
+                englishLetterViews.add(v);englishLowerLabels[index]=lower;englishUpperLabels[index]=upperLabel;
+            }
             LinearLayout.LayoutParams p=new LinearLayout.LayoutParams(0,dp(54),1f);
             p.setMargins(dp(isLandscape()?2:1.5f),0,dp(isLandscape()?2:1.5f),0);
             row.addView(v,p);
             bindCharacterKey(v,()->{
-                String out=(shift||englishCapsLock)?value.toUpperCase(java.util.Locale.ROOT):value.toLowerCase(java.util.Locale.ROOT);
+                String out=(shift||englishCapsLock)?upperLabel:lower;
                 typeText(out);
-                if(shift&&!englishCapsLock){shift=false;lastEnglishShiftTap=0;rebuild();}
+                if(shift&&!englishCapsLock){shift=false;lastEnglishShiftTap=0;updateEnglishLetterCase();}
             },display);
             v.setOnLongClickListener(w->{showAlternates(v,value);return true;});
         }
