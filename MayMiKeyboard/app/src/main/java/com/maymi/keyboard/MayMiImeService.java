@@ -3003,8 +3003,8 @@ public class MayMiImeService extends InputMethodService {
                 catch(Throwable error){android.util.Log.w("MayMiImeService","Could not forget personal word",error);return;}
                 handler.post(()->{
                     invalidatePersonalSuggestionCache(word,englishMode);
-                    Toast.makeText(this,removed>0?(isEnUi?"Removed":"ဖျက်ပြီးပါပြီ")
-                            :(isEnUi?"Not a personal entry":"ကိုယ်ပိုင်စကားစု မဟုတ်ပါ"),Toast.LENGTH_SHORT).show();
+                    android.widget.Toast.makeText(this,removed>0?(isEnUi?"Removed":"ဖျက်ပြီးပါပြီ")
+                            :(isEnUi?"Not a personal entry":"ကိုယ်ပိုင်စကားစု မဟုတ်ပါ"),android.widget.Toast.LENGTH_SHORT).show();
                     lastRenderedSuggestionKey="";
                     refreshCandidates();
                 });
