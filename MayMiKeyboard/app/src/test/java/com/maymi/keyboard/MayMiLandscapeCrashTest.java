@@ -37,19 +37,8 @@ public class MayMiLandscapeCrashTest {
             landscape.orientation = Configuration.ORIENTATION_LANDSCAPE;
             service.onConfigurationChanged(landscape);
 
-            assertTrue("landscape must enable compact extracted-text bar",
+            assertFalse("landscape must suppress Android extracted-text UI",
                     service.onEvaluateFullscreenMode());
-            View extractView=service.onCreateExtractTextView();
-            assertTrue("extract view must be a compact horizontal bar",extractView instanceof LinearLayout);
-            assertEquals("extract bar must be exactly 46dp high",
-                    dp(service,46),extractView.getLayoutParams().height);
-            android.inputmethodservice.ExtractEditText extractEditor=
-                    extractView.findViewById(android.R.id.inputExtractEditText);
-            assertNotNull("extract editor must use the platform extract editor ID",extractEditor);
-            assertTrue("extract editor must remain single-line",extractEditor.isSingleLine());
-            android.widget.Button extractAction=
-                    extractView.findViewById(android.R.id.inputExtractAction);
-            assertNotNull("compact extract bar must include its OK/SEND action",extractAction);
 
             assertEquals("test must exercise landscape resource configuration",
                     Configuration.ORIENTATION_LANDSCAPE,
@@ -64,10 +53,10 @@ public class MayMiLandscapeCrashTest {
 
             View panel = getField(service, "panel");
             assertNotNull("keyboard panel must remain attached", panel);
-            assertEquals("landscape keyboard must use 18dp side margins",
-                    dp(service,18),panel.getPaddingLeft());
-            assertEquals("landscape keyboard must use 18dp side margins on right",
-                    dp(service,18),panel.getPaddingRight());
+            assertEquals("landscape panel keeps a balanced 4dp inner inset",
+                    dp(service,4),panel.getPaddingLeft());
+            assertEquals("landscape panel keeps a balanced 4dp inner inset on right",
+                    dp(service,4),panel.getPaddingRight());
             assertEquals("landscape keyboard must keep only 2dp bottom padding",
                     dp(service,2),root.getPaddingBottom());
             assertTrue("keyboard panel must contain its normal controls",
