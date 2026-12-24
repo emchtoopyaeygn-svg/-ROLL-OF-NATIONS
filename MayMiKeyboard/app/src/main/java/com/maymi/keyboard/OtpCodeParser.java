@@ -11,6 +11,8 @@ final class OtpCodeParser {
     private static final Pattern PHONE=Pattern.compile("(?<!\\d)09[0-9\\s-]{6,12}(?!\\d)");
     private static final Pattern CURRENCY=Pattern.compile(
             "(?i)(?:ks|mmk|ကျပ်)\\s*\\d{1,}(?:[,.]\\d+)?|\\d{1,}(?:[,.]\\d+)?\\s*(?:ks|mmk|ကျပ်)");
+    private static final Pattern DATE=Pattern.compile(
+            "\\b(?:19|20)\\d{2}[-/.]\\d{1,2}[-/.]\\d{1,2}\\b|\\b\\d{1,2}[-/.]\\d{1,2}[-/.](?:19|20)\\d{2}\\b");
     private OtpCodeParser(){}
     static boolean isRecentClipboardCode(String value,long copiedAt,long now){
         if(value==null||copiedAt<=0L)return false;
@@ -23,6 +25,8 @@ final class OtpCodeParser {
         java.util.ArrayList<int[]> blocked=new java.util.ArrayList<>();
         Matcher currency=CURRENCY.matcher(text);
         while(currency.find())blocked.add(new int[]{currency.start(),currency.end()});
+        Matcher date=DATE.matcher(text);
+        while(date.find())blocked.add(new int[]{date.start(),date.end()});
         Matcher matcher=CODE.matcher(text);
         while(matcher.find()){
             boolean amount=false;
