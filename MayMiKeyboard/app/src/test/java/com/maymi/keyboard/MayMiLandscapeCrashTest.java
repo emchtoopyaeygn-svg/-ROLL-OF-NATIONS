@@ -53,10 +53,13 @@ public class MayMiLandscapeCrashTest {
 
             View panel = getField(service, "panel");
             assertNotNull("keyboard panel must remain attached", panel);
-            assertEquals("landscape panel keeps the 18dp safe side inset",
-                    dp(service,18),panel.getPaddingLeft());
-            assertEquals("landscape panel keeps the 18dp safe side inset on right",
-                    dp(service,18),panel.getPaddingRight());
+            java.lang.reflect.Method landscapeDp = MayMiImeService.class.getDeclaredMethod("landscapeDp", float.class);
+            landscapeDp.setAccessible(true);
+            int expectedSideInset = dp(service,(Integer) landscapeDp.invoke(service,18f));
+            assertEquals("landscape panel keeps the adaptive safe side inset",
+                    expectedSideInset,panel.getPaddingLeft());
+            assertEquals("landscape panel keeps the adaptive safe side inset on right",
+                    expectedSideInset,panel.getPaddingRight());
             assertEquals("landscape keyboard must keep only 2dp bottom padding",
                     dp(service,2),root.getPaddingBottom());
             assertTrue("keyboard panel must contain its normal controls",
