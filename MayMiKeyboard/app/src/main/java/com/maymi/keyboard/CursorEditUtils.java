@@ -36,10 +36,21 @@ final class CursorEditUtils {
         int start = it.preceding(end);
         if (start == BreakIterator.DONE) start = lastStart;
 
+        // Myanmar vowel/medial/sign characters are deleted one code point at a
+        // time (e.g. မေတ္တာ -> မေတ္တ), while conjunct virama pairs above stay atomic.
+        int lastCp = before.codePointBefore(end);
+        if (isMyanmarMark(lastCp)) return lastStart;
+
         // Android/JDK BreakIterator versions differ in their handling of
-        // emoji ZWJ sequences. Extend the boundary over ZWJ-linked emoji and
-        // regional-indicator flag pairs explicitly.
+        // emoji ZWJ sequences. Extend the boundary over combining tails,
+        // ZWJ-linked emoji and regional-indicator flag pairs explicitly.
         while (start > 0) {
+            int current = before.codePointAt(start);
+            if (isEmojiModifier(current) || isVariationSelector(current) ||
+                    isCombiningMark(current)) {
+                start -= Character.charCount(before.codePointBefore(start));
+                continue;
+            }
             int previous = before.codePointBefore(start);
             if (previous == 0x200D) {
                 int zwjStart = start - Character.charCount(previous);
@@ -72,6 +83,11 @@ final class CursorEditUtils {
         return s.codePointBefore(i) == a;
     }
 
+    private static boolean isMyanmarMark(int cp) {
+        return (cp >= 0x102B && cp <= 0x103E) ||
+                (cp >= 0x1056 && cp <= 0x1059) ||
+                (cp >= 0x1060 && cp <= 0x109D);
+    }
     private static boolean isEmojiModifier(int cp) {
         return cp >= 0x1F3FB && cp <= 0x1F3FF;
     }
