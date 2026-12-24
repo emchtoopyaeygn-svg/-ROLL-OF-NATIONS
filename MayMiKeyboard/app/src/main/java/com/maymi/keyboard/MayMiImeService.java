@@ -9,6 +9,14 @@ import android.view.HapticFeedbackConstants;
 import android.view.MotionEvent;
 import android.view.KeyEvent;
 import android.view.inputmethod.InputConnection;
+import android.view.inputmethod.InlineSuggestion;
+import android.view.inputmethod.InlineSuggestionsResponse;
+import android.view.inputmethod.InlineSuggestionsRequest;
+import android.view.inputmethod.InlineContentView;
+import android.widget.inline.InlinePresentationSpec;
+import android.util.Size;
+import androidx.autofill.inline.UiVersions;
+import androidx.autofill.inline.v1.InlineSuggestionUi;
 import android.widget.LinearLayout;
 import android.widget.TextView;
 import android.widget.ImageView;
@@ -111,6 +119,12 @@ public class MayMiImeService extends InputMethodService {
     private ClipboardManager.OnPrimaryClipChangedListener clipboardListener;
     private final List<String> clipboardHistory=new ArrayList<>();
     private PopupWindow clipboardPopup;
+    private String clipboardOtpCode=null;
+    private boolean otpEligibleField=false;
+    private Runnable clipboardOtpExpiryRunnable;
+    private final List<InlineSuggestion> pendingInlineSuggestions=new ArrayList<>();
+    private boolean inlineSuggestionsInflated=false;
+    private int inlineSuggestionsGeneration=0;
     private boolean soundEnabled=true, vibrationEnabled=true, popupEnabled=true, suggestionsEnabled=true, liquidGlassTheme=false;
     private volatile boolean isEnUi=false;
     private LinearLayout panel, candidates;
@@ -441,6 +455,141 @@ public class MayMiImeService extends InputMethodService {
         ViewCompat.requestApplyInsets(keyboardRoot);
         return keyboardRoot;
     }
+    @android.annotation.TargetApi(30)
+    @Override public InlineSuggestionsRequest onCreateInlineSuggestionsRequest(Bundle uiExtras){
+        if(android.os.Build.VERSION.SDK_INT<30||uiExtras==null)return null;
+        try{
+            if(!UiVersions.getVersions(uiExtras).contains(UiVersions.INLINE_UI_VERSION_1))return null;
+            Bundle style=UiVersions.newStylesBuilder()
+                    .addStyle(InlineSuggestionUi.newStyleBuilder().build()).build();
+            InlinePresentationSpec spec=new InlinePresentationSpec.Builder(
+                    new Size(dp(96),dp(30)),new Size(dp(320),dp(64)))
+                    .setStyle(style).build();
+            return new InlineSuggestionsRequest.Builder(Collections.singletonList(spec))
+                    .setMaxSuggestionCount(3).build();
+        }catch(Throwable t){
+            logImeFailure("create inline autofill request",t);
+            return null;
+        }
+    }
+
+    @android.annotation.TargetApi(30)
+    @Override public boolean onInlineSuggestionsResponse(InlineSuggestionsResponse response){
+        if(android.os.Build.VERSION.SDK_INT<30||response==null)return false;
+        List<InlineSuggestion> received=response.getInlineSuggestions();
+        if(received==null||received.isEmpty()){
+            pendingInlineSuggestions.clear();inlineSuggestionsInflated=false;
+            handler.post(this::refreshCandidates);
+            return false;
+        }
+        pendingInlineSuggestions.clear();
+        pendingInlineSuggestions.addAll(received);
+        inlineSuggestionsInflated=false;
+        inlineSuggestionsGeneration++;
+        handler.post(this::renderInlineSuggestions);
+        return true;
+    }
+
+    @android.annotation.TargetApi(30)
+    private void renderInlineSuggestions(){
+        if(android.os.Build.VERSION.SDK_INT<30||candidates==null
+                ||pendingInlineSuggestions.isEmpty()||inlineSuggestionsInflated)return;
+        inlineSuggestionsInflated=true;
+        final int generation=inlineSuggestionsGeneration;
+        candidates.removeAllViews();
+        setCandidatesStripVisible(true);
+        for(InlineSuggestion suggestion:new ArrayList<>(pendingInlineSuggestions)){
+            FrameLayout slot=new FrameLayout(this);
+            LinearLayout.LayoutParams slotParams=new LinearLayout.LayoutParams(-2,dp(34));
+            slotParams.setMargins(dp(2),dp(1),dp(2),dp(1));
+            candidates.addView(slot,slotParams);
+            try{
+                suggestion.inflate(this,new Size(ViewGroup.LayoutParams.WRAP_CONTENT,
+                        ViewGroup.LayoutParams.WRAP_CONTENT),getMainExecutor(),contentView->{
+                    if(serviceDestroyed||generation!=inlineSuggestionsGeneration||candidates==null)return;
+                    slot.addView(contentView,new FrameLayout.LayoutParams(-2,-1,Gravity.CENTER));
+                });
+            }catch(Throwable t){logImeFailure("inflate inline autofill suggestion",t);}
+        }
+        lastRenderedSuggestionKey="INLINE_AUTOFILL:"+generation;
+    }
+
+    private boolean isOtpEligibleInput(android.view.inputmethod.EditorInfo info){
+        if(info==null)return false;
+        int inputClass=info.inputType&android.text.InputType.TYPE_MASK_CLASS;
+        int variation=info.inputType&android.text.InputType.TYPE_MASK_VARIATION;
+        return inputClass==android.text.InputType.TYPE_CLASS_NUMBER
+                ||(inputClass==android.text.InputType.TYPE_CLASS_TEXT
+                &&(variation==android.text.InputType.TYPE_TEXT_VARIATION_VISIBLE_PASSWORD
+                ||variation==android.text.InputType.TYPE_TEXT_VARIATION_PASSWORD
+                ||variation==android.text.InputType.TYPE_TEXT_VARIATION_WEB_PASSWORD));
+    }
+
+    private void detectClipboardOtpForCurrentField(){
+        clearClipboardOtp();
+        if(!otpEligibleField||clipboardManager==null)return;
+        try{
+            if(!clipboardManager.hasPrimaryClip())return;
+            ClipData clip=clipboardManager.getPrimaryClip();
+            if(clip==null||clip.getItemCount()==0)return;
+            CharSequence copied=clip.getItemAt(0).coerceToText(this);
+            if(copied==null)return;
+            java.util.regex.Matcher matcher=java.util.regex.Pattern
+                    .compile("(?<!\\\\d)(\\\\d{4,8})(?!\\\\d)")
+                    .matcher(copied.toString());
+            if(!matcher.find())return;
+            clipboardOtpCode=matcher.group(1);
+            final String expected=clipboardOtpCode;
+            clipboardOtpExpiryRunnable=()->{
+                if(expected.equals(clipboardOtpCode)){
+                    clipboardOtpCode=null;clipboardOtpExpiryRunnable=null;
+                    refreshCandidates();
+                }
+            };
+            handler.postDelayed(clipboardOtpExpiryRunnable,60_000L);
+        }catch(Throwable t){logImeFailure("detect clipboard OTP",t);}
+    }
+
+    private boolean isClipboardOtpActive(){
+        return otpEligibleField&&clipboardOtpCode!=null&&!clipboardOtpCode.isEmpty();
+    }
+
+    private void clearClipboardOtp(){
+        if(clipboardOtpExpiryRunnable!=null)handler.removeCallbacks(clipboardOtpExpiryRunnable);
+        clipboardOtpExpiryRunnable=null;clipboardOtpCode=null;
+    }
+
+    private void renderClipboardOtpChip(){
+        if(candidates==null||!isClipboardOtpActive())return;
+        String key="CLIPBOARD_OTP:"+clipboardOtpCode;
+        if(key.equals(lastRenderedSuggestionKey)&&candidates.getChildCount()==1)return;
+        lastRenderedSuggestionKey=key;
+        candidates.removeAllViews();
+        TextView chip=new TextView(this);
+        chip.setText("🔑 "+clipboardOtpCode);
+        chip.setTextSize(13);chip.setTextColor(Color.WHITE);
+        chip.setGravity(Gravity.CENTER);chip.setSingleLine(true);
+        chip.setIncludeFontPadding(false);chip.setPadding(dp(16),0,dp(16),0);
+        GradientDrawable pill=new GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM,
+                new int[]{0xFF526A91,0xFF293A58});
+        pill.setCornerRadius(dp(12));pill.setStroke(Math.max(1,dp(1)),0x66FFFFFF);
+        chip.setBackground(pill);chip.setElevation(dp(5));
+        chip.setShadowLayer(dp(1.5f),0,dp(1),0x99000000);
+        LinearLayout.LayoutParams params=new LinearLayout.LayoutParams(-2,dp(32));
+        params.setMargins(dp(3),dp(2),dp(3),dp(2));
+        candidates.addView(chip,params);
+        setCandidatesStripVisible(true);
+        final String code=clipboardOtpCode;
+        bindActionKey(chip,()->{
+            if(!code.equals(clipboardOtpCode))return;
+            InputConnection ic=getCurrentInputConnection();
+            if(ic!=null)safeCommitText(ic,code,1);
+            typedBuffer="";activeWordBuffer.setLength(0);activeSyllableBuilder.setLength(0);
+            clearClipboardOtp();lastRenderedSuggestionKey="";
+            refreshCandidates();
+        });
+    }
+
     @Override public void onStartInputView(android.view.inputmethod.EditorInfo info,boolean restarting){
         try{onStartInputViewInternal(info,restarting);}catch(Throwable t){logImeFailure("onStartInputView",t);safeRebuildAfterFailure();}
     }
@@ -469,6 +618,8 @@ public class MayMiImeService extends InputMethodService {
         lastAutoCorrectOriginal="";lastAutoCorrectCorrected="";lastAutoCorrectTerminator="";
         lastTextKeyProcessAt=0;
         privateInputField=isPasswordInput(info);
+        otpEligibleField=isOtpEligibleInput(info);
+        detectClipboardOtpForCurrentField();
         browserOrAutocompleteField=isBrowserOrAutocompleteField(info);
         shift=english&&!privateInputField&&isEnglishSentenceStart();
         englishCapsLock=false;lastEnglishShiftTap=0;
@@ -479,6 +630,7 @@ public class MayMiImeService extends InputMethodService {
         if(privateInputField&&candidates!=null)candidates.removeAllViews();
         try{refreshCandidates();}
         catch(Throwable t){logImeFailure("refresh candidates on input start",t);}
+        if(!pendingInlineSuggestions.isEmpty())renderInlineSuggestions();
         if(panel!=null){panel.setVisibility(View.VISIBLE);panel.setEnabled(true);}
     }
     @Override public void onUpdateSelection(int oldSelStart,int oldSelEnd,int newSelStart,int newSelEnd,
@@ -536,6 +688,8 @@ public class MayMiImeService extends InputMethodService {
     @Override public void onFinishInputView(boolean finishingInput){
         latestQueryId.incrementAndGet();dictionaryRequestSequence.incrementAndGet();
         suggestionHandler.removeCallbacksAndMessages(null);
+        clearClipboardOtp();
+        pendingInlineSuggestions.clear();inlineSuggestionsInflated=false;inlineSuggestionsGeneration++;
         pendingSuggestionRunnable=null;candidateRefreshRunnable=null;
         handwritingHandler.removeCallbacksAndMessages(null);
         autoCommitRunnable=null;
@@ -2430,6 +2584,7 @@ public class MayMiImeService extends InputMethodService {
         if(activeInstance!=null&&activeInstance.get()==this)activeInstance.clear();
         activeInstance=null;
         if(keyboardPrefs!=null&&preferenceListener!=null)keyboardPrefs.unregisterOnSharedPreferenceChangeListener(preferenceListener);
+        clearClipboardOtp();pendingInlineSuggestions.clear();inlineSuggestionsGeneration++;
         if(clipboardManager!=null&&clipboardListener!=null)clipboardManager.removePrimaryClipChangedListener(clipboardListener);
         if(clipboardPopup!=null){clipboardPopup.dismiss();clipboardPopup=null;}
         clipboardHistory.clear();
@@ -2971,6 +3126,8 @@ public class MayMiImeService extends InputMethodService {
     private void refreshCandidatesNow(int requestId){
         if(candidates==null||requestId!=latestQueryId.get())return;
         dictionaryRequestSequence.set(requestId);
+        if(!pendingInlineSuggestions.isEmpty()){renderInlineSuggestions();return;}
+        if(isClipboardOtpActive()){renderClipboardOtpChip();return;}
         final LanguageMode mode=currentLanguageMode();
         final String prefix=typedBuffer;
         if(!suggestionsEnabled||privateInputField){
