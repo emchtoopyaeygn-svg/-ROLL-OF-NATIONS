@@ -24,4 +24,8 @@ final class SmsOtpStore {
         return new Otp(current,received);
     }
     static synchronized void clear(android.content.Context context){code=null;timestamp=0L;}
+    static void clearLegacyDiskCache(android.content.Context context){
+        context.getApplicationContext().getSharedPreferences("maymi_sms_otp",android.content.Context.MODE_PRIVATE)
+                .edit().clear().apply();
+    }
 }
