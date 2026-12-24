@@ -42,6 +42,13 @@ public class MayMiFunctionButtonsTest {
         view.dispatchTouchEvent(MotionEvent.obtain(now,now,MotionEvent.ACTION_DOWN,110,50,0));
         view.dispatchTouchEvent(MotionEvent.obtain(now,now+35,MotionEvent.ACTION_UP,110,50,0));
     }
+    private static View firstChild(View view){
+        if(!(view instanceof ViewGroup)||((ViewGroup)view).getChildCount()==0)return view;
+        return ((ViewGroup)view).getChildAt(0);
+    }
+    private static String stringState(MayMiImeService service,String name)throws Exception{
+        Field field=MayMiImeService.class.getDeclaredField(name);field.setAccessible(true);return (String)field.get(service);
+    }
     private static void setBoolean(MayMiImeService service,String name,boolean value)throws Exception{
         Field field=MayMiImeService.class.getDeclaredField(name);field.setAccessible(true);field.setBoolean(service,value);
     }
@@ -63,7 +70,7 @@ public class MayMiFunctionButtonsTest {
         assertTrue("GIF action is visible in the panel",find(root,"🎬 GIF")!=null);
         assertTrue("Sticker action is visible in the panel",find(root,"🎭 Sticker")!=null);
         assertTrue("Text shortcuts action is visible in the panel",find(root,"🔤 Shortcuts")!=null);
-        tap(find(root,"ကူးထားသောစာများ"));
+        tap(firstChild(find(root,"ကူးထားသောစာများ")));
         assertTrue("Clipboard toolbar button still opens clipboard history",state(service,"clipboardOpen"));
         assertFalse("Clipboard remains independent of the always-visible panel",state(service,"smartQuickOpen"));
     }
@@ -91,20 +98,30 @@ public class MayMiFunctionButtonsTest {
     @Test public void paliHandwritingAndSettingsRespond()throws Exception{
         MayMiImeService service=Robolectric.buildService(MayMiImeService.class).create().get();
         View root=service.onCreateInputView();
-        tap(find(root,"ကီးဘုတ် ဆက်တင်များ ဖွင့်ရန်"));
+        tap(firstChild(find(root,"ကီးဘုတ် ဆက်တင်များ ဖွင့်ရန်")));
         Intent settingsIntent=Shadows.shadowOf(RuntimeEnvironment.getApplication()).getNextStartedActivity();
         assertTrue("Settings toolbar button must launch MainActivity",
                 settingsIntent!=null&&settingsIntent.getComponent()!=null
                         &&MainActivity.class.getName().equals(settingsIntent.getComponent().getClassName()));
-        tap(find(root,"ပါဠ်ဆင့်စာလုံးများ ဖွင့်ရန်"));
+        tap(find(root,"ပါဠ်ဆင့်"));
         assertTrue("Pali toolbar action must open Pali panel",state(service,"paliMode"));
 
         View back=find(root,"စာရိုက်ရန် ကီးဘုတ်သို့ ပြန်သွားရန်");
         tap(back);
         root=service.onCreateInputView();
-        tap(find(root,"လက်ရေးထည့်သွင်းမှု"));
+        tap(find(root,"လက်ရေး"));
         assertTrue("Handwriting toolbar action must open handwriting panel",state(service,"handwriting"));
-
         root=service.onCreateInputView();
+        tap(find(root,"English"));
+        assertTrue("English handwriting tab updates its selected recognition language",
+                "en-US".equals(stringState(service,"handwritingLanguage")));
+        root=service.onCreateInputView();
+        tap(find(root,"ပါဠိ"));
+        assertTrue("Pali handwriting tab updates its selected language",
+                "pali".equals(stringState(service,"handwritingLanguage")));
+        root=service.onCreateInputView();
+        tap(find(root,"မြန်မာ"));
+        assertTrue("Myanmar handwriting tab restores Myanmar recognition",
+                "my".equals(stringState(service,"handwritingLanguage")));
     }
 }
