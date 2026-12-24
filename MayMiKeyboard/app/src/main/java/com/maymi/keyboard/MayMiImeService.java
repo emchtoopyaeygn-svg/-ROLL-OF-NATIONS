@@ -1234,9 +1234,90 @@ public class MayMiImeService extends InputMethodService {
      * every English key row participate in normal WRAP_CONTENT measurement.
      */
     private void buildEnglishKeyboard(){
+        // Keep the English key rows in their original position and use only
+        // the reserved empty space above them for the always-visible quick panel.
+        addInlineSmartQuickPanel();
         addEnglishLetterRow(EN[0],0);
         addEnglishLetterRow(EN[1],1);
         addEnglishActionRow(EN[2]);
+    }
+    private void addInlineSmartQuickPanel(){
+        int keyRowsHeight=dp((isLandscape()?landscapeCharacterHeightDp():52)*3+
+                (isLandscape()?landscapeBottomHeightDp():48));
+        int available=Math.max(dp(68),fixedBodyHeightPx-keyRowsHeight);
+        LinearLayout card=new LinearLayout(this);
+        card.setOrientation(LinearLayout.VERTICAL);
+        card.setGravity(Gravity.CENTER_VERTICAL);
+        card.setPadding(dp(5),dp(2),dp(5),dp(2));
+        GradientDrawable glass=liquidGlassTheme
+                ?new GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM,
+                    new int[]{0xD96A7D9C,0xD92B3C57,0xE619263B})
+                :new GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM,
+                    new int[]{0xD94B5870,0xD91C293D});
+        glass.setCornerRadius(dp(12));
+        glass.setStroke(Math.max(1,dp(1)),0x66DCEBFF);
+        card.setBackground(glass);
+        if(liquidGlassTheme)card.setElevation(dp(3));
+
+        smartQuickInput=new EditText(this);
+        smartQuickInput.setSingleLine(true);
+        smartQuickInput.setTextColor(Color.WHITE);
+        smartQuickInput.setHintTextColor(0xFFCFD8E8);
+        smartQuickInput.setTextSize(11);
+        smartQuickInput.setHint(isEnUi?"Type text for AI / GIF search…":"AI / GIF အတွက် စာသားရိုက်ပါ…");
+        smartQuickInput.setInputType(InputType.TYPE_CLASS_TEXT|InputType.TYPE_TEXT_FLAG_CAP_SENTENCES);
+        smartQuickInput.setPadding(dp(9),0,dp(9),0);
+        GradientDrawable inputBg=new GradientDrawable();
+        inputBg.setColor(0x553D4B63);inputBg.setCornerRadius(dp(8));
+        inputBg.setStroke(Math.max(1,dp(1)),0x55FFFFFF);
+        smartQuickInput.setBackground(inputBg);
+        card.addView(smartQuickInput,new LinearLayout.LayoutParams(-1,dp(27)));
+
+        LinearLayout first=new LinearLayout(this);
+        first.setGravity(Gravity.CENTER_VERTICAL);
+        first.addView(compactSmartQuickAction("🌐 Translate",()->runSmartAi("translate")));
+        first.addView(compactSmartQuickAction("✨ Rewrite",()->runSmartAi("rewrite")));
+        first.addView(compactSmartQuickAction("😀 Emoji",()->showEmojiPicker()));
+        card.addView(first,new LinearLayout.LayoutParams(-1,0,1f));
+
+        LinearLayout second=new LinearLayout(this);
+        second.setGravity(Gravity.CENTER_VERTICAL);
+        second.addView(compactSmartQuickAction("🎬 GIF",()->searchGiphy(false)));
+        second.addView(compactSmartQuickAction("🎭 Sticker",()->searchGiphy(true)));
+        second.addView(compactSmartQuickAction("🔤 Shortcuts",this::showSmartShortcutsDialog));
+        card.addView(second,new LinearLayout.LayoutParams(-1,0,1f));
+        keyboardBodyContainer.addView(card,new LinearLayout.LayoutParams(-1,available));
+    }
+    private TextView compactSmartQuickAction(String label,Runnable action){
+        TextView button=new TextView(this);
+        button.setText(label);button.setTextColor(Color.WHITE);button.setTextSize(10);
+        button.setGravity(Gravity.CENTER);button.setSingleLine(true);
+        button.setPadding(dp(1),0,dp(1),0);
+        button.setBackground(createKeyBackground(true));
+        button.setContentDescription(label);
+        LinearLayout.LayoutParams params=new LinearLayout.LayoutParams(0,-1,1f);
+        params.setMargins(dp(2),dp(1),dp(2),dp(1));
+        button.setLayoutParams(params);
+        bindActionKey(button,action);
+        return button;
+    }
+    private void showSmartShortcutsDialog(){
+        JSONArray list=readSmartShortcuts();
+        ArrayList<String> labels=new ArrayList<>();
+        ArrayList<String> phrases=new ArrayList<>();
+        for(int i=0;i<list.length();i++){
+            JSONObject item=list.optJSONObject(i);if(item==null)continue;
+            String phrase=item.optString("phrase","");if(phrase.isEmpty())continue;
+            String trigger=item.optString("trigger","");
+            labels.add(trigger.isEmpty()?phrase:trigger+"  →  "+phrase);phrases.add(phrase);
+        }
+        String[] choices=labels.toArray(new String[0]);
+        AlertDialog dialog=new AlertDialog.Builder(this)
+                .setTitle(isEnUi?"Text Shortcuts":"စာသားအတိုကောက်များ")
+                .setItems(choices,(d,which)->insertSmartText(phrases.get(which)))
+                .setPositiveButton(isEnUi?"Add":"အသစ်ထည့်ရန်",(d,w)->showSmartShortcutEditor())
+                .setNegativeButton(isEnUi?"Close":"ပိတ်ရန်",null).create();
+        dialog.show();
     }
     private void addEnglishLetterRow(String[] values,int rowIndex){
         LinearLayout row=new LinearLayout(this);
@@ -1613,7 +1694,7 @@ public class MayMiImeService extends InputMethodService {
         clipboardButton.addView(clipboard,new FrameLayout.LayoutParams(dp(20),dp(20),Gravity.CENTER));
         tools.addView(clipboardButton,new LinearLayout.LayoutParams(dp(38),dp(40)));
         clipboardButton.setContentDescription(isEnUi?"Smart Quick Panel":"Smart Quick Panel ဖွင့်ရန်");
-        bindActionKey(clipboardButton,this::showSmartQuickPanel);
+        bindActionKey(clipboardButton,this::showClipboardHistory);
 
         View divider=new View(this);
         divider.setBackgroundColor(isDarkToolbarTheme()?0x38FFFFFF:0xFF94A3B8);
