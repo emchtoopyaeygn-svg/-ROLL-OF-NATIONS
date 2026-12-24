@@ -450,7 +450,7 @@ public class MayMiImeService extends InputMethodService {
     }
     private View onCreateInputViewInternal(){
         panel=new LinearLayout(this); panel.setOrientation(LinearLayout.VERTICAL);
-        panel.setPadding(dp(isLandscape()?18:4),0,dp(isLandscape()?18:4),0); applyPanelFrame();
+        panel.setPadding(dp(isLandscape()?landscapeDp(18):4),0,dp(isLandscape()?landscapeDp(18):4),0); applyPanelFrame();
         rebuild();
         initializePreviewPopup();
         keyboardRoot=new FrameLayout(this);
@@ -812,7 +812,7 @@ public class MayMiImeService extends InputMethodService {
         addPaliFunction(top);
         addHandwritingFunction(top);
         addSettingsShortcut(top);
-        panel.addView(top,new LinearLayout.LayoutParams(-1,dp(50)));
+        panel.addView(top,new LinearLayout.LayoutParams(-1,dp(isLandscape()?landscapeDp(50):50)));
 
         View toolbarSeparator=new View(this);
         toolbarSeparator.setBackgroundColor(isDarkToolbarTheme()?0x22FFFFFF:0xFFCBD5E1);
@@ -873,12 +873,12 @@ public class MayMiImeService extends InputMethodService {
             addBottom(bottom,".",1.0f,()->finishWith("."));
         }
         addBottomIcon(bottom,R.drawable.ic_keyboard_enter,isEnUi?"Enter":"ရိုက်သွင်းရန်",1.5f,this::enterAction);
-        keyboardBodyContainer.addView(bottom,new LinearLayout.LayoutParams(-1,dp(isLandscape()?33:48)));
+        keyboardBodyContainer.addView(bottom,new LinearLayout.LayoutParams(-1,dp(isLandscape()?landscapeBottomHeightDp():48)));
         if(clipboardOpen)renderClipboardInlinePanel();
     }
     private void addMainRowGap(){
         View gap=new View(this);
-        keyboardBodyContainer.addView(gap,new LinearLayout.LayoutParams(-1,dp(isLandscape()?3:4)));
+        keyboardBodyContainer.addView(gap,new LinearLayout.LayoutParams(-1,dp(isLandscape()?landscapeGapDp():4)));
     }
 
     private void showEmojiPicker(){
@@ -1090,33 +1090,33 @@ public class MayMiImeService extends InputMethodService {
         LinearLayout row=new LinearLayout(this);row.setGravity(Gravity.CENTER);
         for(String value:MM[0]){
             TextView v=key(value,false,19);
-            LinearLayout.LayoutParams p=new LinearLayout.LayoutParams(0,dp(isLandscape()?36:52),1f);
+            LinearLayout.LayoutParams p=new LinearLayout.LayoutParams(0,dp(isLandscape()?landscapeCharacterHeightDp():52),1f);
             p.setMargins(dp(isLandscape()?2:1.5f),0,dp(isLandscape()?2:1.5f),0);row.addView(v,p);
             bindCharacterKey(v,()->typeText(value),value);
         }
-        keyboardBodyContainer.addView(row,new LinearLayout.LayoutParams(-1,dp(isLandscape()?40:56)));
+        keyboardBodyContainer.addView(row,new LinearLayout.LayoutParams(-1,dp(isLandscape()?landscapeNumberHeightDp():56)));
     }
     private void addMyanmarShiftNumberRow(){
         LinearLayout row=new LinearLayout(this);row.setGravity(Gravity.CENTER);
         for(String value:MM_SHIFT[0]){
             TextView v=key(value,false,18);
-            LinearLayout.LayoutParams p=new LinearLayout.LayoutParams(0,dp(isLandscape()?36:52),1f);
+            LinearLayout.LayoutParams p=new LinearLayout.LayoutParams(0,dp(isLandscape()?landscapeCharacterHeightDp():52),1f);
             p.setMargins(dp(isLandscape()?2:1.5f),0,dp(isLandscape()?2:1.5f),0);row.addView(v,p);
             bindCharacterKey(v,()->typeText(value),value);
             v.setOnLongClickListener(w->{showAlternates(v,value);return true;});
         }
-        keyboardBodyContainer.addView(row,new LinearLayout.LayoutParams(-1,dp(isLandscape()?40:56)));
+        keyboardBodyContainer.addView(row,new LinearLayout.LayoutParams(-1,dp(isLandscape()?landscapeNumberHeightDp():56)));
     }
     private void addMyanmarFullRow(String[] values){
         LinearLayout row=new LinearLayout(this);row.setGravity(Gravity.CENTER);
         for(String value:values){
             TextView v=key(value,false,19);
-            LinearLayout.LayoutParams p=new LinearLayout.LayoutParams(0,dp(isLandscape()?36:52),1f);
+            LinearLayout.LayoutParams p=new LinearLayout.LayoutParams(0,dp(isLandscape()?landscapeCharacterHeightDp():52),1f);
             p.setMargins(dp(isLandscape()?2:1.5f),0,dp(isLandscape()?2:1.5f),0);row.addView(v,p);
             bindCharacterKey(v,()->typeText(value),value);
             v.setOnLongClickListener(w->{showAlternates(v,value);return true;});
         }
-        keyboardBodyContainer.addView(row,new LinearLayout.LayoutParams(-1,dp(isLandscape()?36:56)));
+        keyboardBodyContainer.addView(row,new LinearLayout.LayoutParams(-1,dp(isLandscape()?landscapeCharacterHeightDp():56)));
     }
     private void addCenteredMyanmarRow(String[] values,int rowIndex){
         LinearLayout row=new LinearLayout(this);row.setGravity(Gravity.CENTER);
@@ -1138,12 +1138,12 @@ public class MayMiImeService extends InputMethodService {
                 v.setPadding(0,0,0,0);
             }
             float weight=shiftedThirdRow&&i<shiftedWeights.length?shiftedWeights[i]:1.0f;
-            LinearLayout.LayoutParams p=new LinearLayout.LayoutParams(0,dp(isLandscape()?36:52),weight);
+            LinearLayout.LayoutParams p=new LinearLayout.LayoutParams(0,dp(isLandscape()?landscapeCharacterHeightDp():52),weight);
             p.setMargins(dp(isLandscape()?2:1.5f),0,dp(isLandscape()?2:1.5f),0);row.addView(v,p);
             bindCharacterKey(v,()->typeText(value),value);
             v.setOnLongClickListener(w->{showAlternates(v,value);return true;});
         }
-        keyboardBodyContainer.addView(row,new LinearLayout.LayoutParams(-1,dp(isLandscape()?36:56)));
+        keyboardBodyContainer.addView(row,new LinearLayout.LayoutParams(-1,dp(isLandscape()?landscapeCharacterHeightDp():56)));
     }
     /**
      * Builds the complete three-row English QWERTY body. Keeping this separate
@@ -1169,7 +1169,7 @@ public class MayMiImeService extends InputMethodService {
                 int index=englishLetterViews.size();
                 englishLetterViews.add(v);englishLowerLabels[index]=lower;englishUpperLabels[index]=upperLabel;
             }
-            LinearLayout.LayoutParams p=new LinearLayout.LayoutParams(0,dp(isLandscape()?36:52),1f);
+            LinearLayout.LayoutParams p=new LinearLayout.LayoutParams(0,dp(isLandscape()?landscapeCharacterHeightDp():52),1f);
             float sideMargin=rowIndex==1?0.5f:1.5f;
             p.setMargins(dp(sideMargin),0,dp(sideMargin),0);
             row.addView(v,p);
@@ -1180,7 +1180,7 @@ public class MayMiImeService extends InputMethodService {
             },display);
             v.setOnLongClickListener(w->{showAlternates(v,value);return true;});
         }
-        keyboardBodyContainer.addView(row,new LinearLayout.LayoutParams(-1,dp(isLandscape()?36:52)));
+        keyboardBodyContainer.addView(row,new LinearLayout.LayoutParams(-1,dp(isLandscape()?landscapeCharacterHeightDp():52)));
     }
     private void addEnglishActionRow(String[] values){
         LinearLayout row=new LinearLayout(this);
@@ -1196,7 +1196,7 @@ public class MayMiImeService extends InputMethodService {
                 int index=englishLetterViews.size();
                 englishLetterViews.add(v);englishLowerLabels[index]=lower;englishUpperLabels[index]=upperLabel;
             }
-            LinearLayout.LayoutParams p=new LinearLayout.LayoutParams(0,dp(isLandscape()?36:52),1f);
+            LinearLayout.LayoutParams p=new LinearLayout.LayoutParams(0,dp(isLandscape()?landscapeCharacterHeightDp():52),1f);
             p.setMargins(dp(isLandscape()?2:1.5f),0,dp(isLandscape()?2:1.5f),0);
             row.addView(v,p);
             bindCharacterKey(v,()->{
@@ -1211,7 +1211,7 @@ public class MayMiImeService extends InputMethodService {
         LinearLayout.LayoutParams backspaceParams=(LinearLayout.LayoutParams)backspace.getLayoutParams();
         backspaceParams.height=ViewGroup.LayoutParams.MATCH_PARENT;
         backspace.setLayoutParams(backspaceParams);
-        keyboardBodyContainer.addView(row,new LinearLayout.LayoutParams(-1,dp(isLandscape()?36:52)));
+        keyboardBodyContainer.addView(row,new LinearLayout.LayoutParams(-1,dp(isLandscape()?landscapeCharacterHeightDp():52)));
     }
     private void addEnglishShiftKey(LinearLayout row){
         ImageView v=new ImageView(this);v.setImageResource(R.drawable.ic_keyboard_shift);
@@ -1238,53 +1238,53 @@ public class MayMiImeService extends InputMethodService {
             final String value=values[i];
             final String alternate=arabic[i];
             TextView v=key(value,false,17);
-            LinearLayout.LayoutParams p=new LinearLayout.LayoutParams(0,dp(isLandscape()?36:52),1f);
+            LinearLayout.LayoutParams p=new LinearLayout.LayoutParams(0,dp(isLandscape()?landscapeCharacterHeightDp():52),1f);
             p.setMargins(dp(isLandscape()?2:1.5f),0,dp(isLandscape()?2:1.5f),0);row.addView(v,p);
             bindCharacterKey(v,()->typeText(value),value);
             if(!english){
                 v.setOnLongClickListener(w->{typeText(alternate);return true;});
             }
         }
-        keyboardBodyContainer.addView(row,new LinearLayout.LayoutParams(-1,dp(isLandscape()?36:52)));
+        keyboardBodyContainer.addView(row,new LinearLayout.LayoutParams(-1,dp(isLandscape()?landscapeCharacterHeightDp():52)));
     }
     private void addSymbolsActionRow(String[] values){
         LinearLayout row=new LinearLayout(this);row.setGravity(Gravity.CENTER);
         int inset=dp(17);row.setPadding(inset,0,inset,0);
         for(String value:values){
             TextView v=key(value,false,17);
-            LinearLayout.LayoutParams p=new LinearLayout.LayoutParams(0,dp(isLandscape()?36:52),1f);
+            LinearLayout.LayoutParams p=new LinearLayout.LayoutParams(0,dp(isLandscape()?landscapeCharacterHeightDp():52),1f);
             p.setMargins(dp(isLandscape()?2:1.5f),0,dp(isLandscape()?2:1.5f),0);row.addView(v,p);
             bindCharacterKey(v,()->typeText(value),value);
             v.setOnLongClickListener(w->{showAlternates(v,value);return true;});
         }
         addActionIconKey(row,R.drawable.ic_keyboard_backspace,"Backspace",1.5f,this::backspace);
-        keyboardBodyContainer.addView(row,new LinearLayout.LayoutParams(-1,dp(isLandscape()?36:52)));
+        keyboardBodyContainer.addView(row,new LinearLayout.LayoutParams(-1,dp(isLandscape()?landscapeCharacterHeightDp():52)));
     }
     private void addMyanmarActionRow(){
         LinearLayout row=new LinearLayout(this);row.setGravity(Gravity.CENTER);
         addActionIconKey(row,R.drawable.ic_keyboard_shift,"Shift",1.4f,()->{shift=true;rebuild();});
         for(String value:MM[3]){
             TextView v=key(value,false,19);
-            LinearLayout.LayoutParams p=new LinearLayout.LayoutParams(0,dp(isLandscape()?36:52),1f);
+            LinearLayout.LayoutParams p=new LinearLayout.LayoutParams(0,dp(isLandscape()?landscapeCharacterHeightDp():52),1f);
             p.setMargins(dp(isLandscape()?2:1.5f),0,dp(isLandscape()?2:1.5f),0);row.addView(v,p);
             bindCharacterKey(v,()->typeText(value),value);
             v.setOnLongClickListener(w->{showAlternates(v,value);return true;});
         }
         addActionIconKey(row,R.drawable.ic_keyboard_backspace,"Backspace",1.4f,this::backspace);
-        keyboardBodyContainer.addView(row,new LinearLayout.LayoutParams(-1,dp(isLandscape()?36:56)));
+        keyboardBodyContainer.addView(row,new LinearLayout.LayoutParams(-1,dp(isLandscape()?landscapeCharacterHeightDp():56)));
     }
     private void addMyanmarShiftActionRow(){
         LinearLayout row=new LinearLayout(this);row.setGravity(Gravity.CENTER);
         addActionIconKey(row,R.drawable.ic_keyboard_shift,"Shift Active",1.4f,()->{shift=false;rebuild();});
         for(String value:MM_SHIFT[3]){
             TextView v=key(value,false,19);
-            LinearLayout.LayoutParams p=new LinearLayout.LayoutParams(0,dp(isLandscape()?36:52),1f);
+            LinearLayout.LayoutParams p=new LinearLayout.LayoutParams(0,dp(isLandscape()?landscapeCharacterHeightDp():52),1f);
             p.setMargins(dp(isLandscape()?2:1.5f),0,dp(isLandscape()?2:1.5f),0);row.addView(v,p);
             bindCharacterKey(v,()->typeText(value),value);
             v.setOnLongClickListener(w->{showAlternates(v,value);return true;});
         }
         addActionIconKey(row,R.drawable.ic_keyboard_backspace,"Backspace",1.4f,this::backspace);
-        keyboardBodyContainer.addView(row,new LinearLayout.LayoutParams(-1,dp(isLandscape()?36:56)));
+        keyboardBodyContainer.addView(row,new LinearLayout.LayoutParams(-1,dp(isLandscape()?landscapeCharacterHeightDp():56)));
     }
     private void addActionIconKey(LinearLayout row,int icon,String description,float weight,Runnable action){
         ImageView v=new ImageView(this);v.setImageResource(icon);v.setColorFilter(ink);
@@ -1321,7 +1321,7 @@ public class MayMiImeService extends InputMethodService {
     private void addSpacebarKey(LinearLayout row,String label,float weight,Runnable tapAction){
         TextView v=key(label,true,label.length()>7?11:14);
         v.setContentDescription((isEnUi?"Typing layout: ":"လက်ရှိစာရိုက်ပုံစံ: ")+label+(isEnUi?". Swipe left or right to move the cursor.":"။ ဘယ်ညာပွတ်၍ cursor ရွှေ့ရန်"));
-        LinearLayout.LayoutParams p=new LinearLayout.LayoutParams(0,dp(isLandscape()?33:48),weight);
+        LinearLayout.LayoutParams p=new LinearLayout.LayoutParams(0,dp(isLandscape()?landscapeBottomHeightDp():48),weight);
         p.setMargins(dp(isLandscape()?2:1.5f),0,dp(isLandscape()?2:1.5f),0);row.addView(v,p);
         final float[] downX={0f},downY={0f},lastCursorX={0f};
         final boolean[] trackpad={false};
@@ -1369,7 +1369,7 @@ public class MayMiImeService extends InputMethodService {
     private void addBottomIcon(LinearLayout row,int icon,String description,float weight,Runnable action){
         ImageView v=new ImageView(this);v.setImageResource(icon);v.setColorFilter(ink);
         v.setScaleType(ImageView.ScaleType.CENTER_INSIDE);v.setBackground(createKeyBackground(true));
-        LinearLayout.LayoutParams p=new LinearLayout.LayoutParams(0,dp(isLandscape()?33:48),weight);
+        LinearLayout.LayoutParams p=new LinearLayout.LayoutParams(0,dp(isLandscape()?landscapeBottomHeightDp():48),weight);
         p.setMargins(dp(isLandscape()?2:1.5f),0,dp(isLandscape()?2:1.5f),0);row.addView(v,p);v.setContentDescription(description);
         bindActionKey(v,action);
     }
@@ -1815,7 +1815,7 @@ public class MayMiImeService extends InputMethodService {
             boolean upper=latin&&(shift||englishCapsLock)&&value.length()==1;
             String display=upper?value.toUpperCase(java.util.Locale.ROOT):value.toLowerCase(java.util.Locale.ROOT);
             TextView v=key(display,false,latin?17:19);
-            LinearLayout.LayoutParams p=new LinearLayout.LayoutParams(0,dp(isLandscape()?36:52),1f);
+            LinearLayout.LayoutParams p=new LinearLayout.LayoutParams(0,dp(isLandscape()?landscapeCharacterHeightDp():52),1f);
             p.setMargins(dp(isLandscape()?2:1.5f),0,dp(isLandscape()?2:1.5f),0); row.addView(v,p);
             if(latin&&value.length()==1&&englishLetterViews.size()<26){
                 int letterIndex=englishLetterViews.size();
@@ -1831,11 +1831,11 @@ public class MayMiImeService extends InputMethodService {
             },display);
             v.setOnLongClickListener(w->{showAlternates(v,value);return true;});
         }
-        keyboardBodyContainer.addView(row,new LinearLayout.LayoutParams(-1,dp(isLandscape()?36:52)));
+        keyboardBodyContainer.addView(row,new LinearLayout.LayoutParams(-1,dp(isLandscape()?landscapeCharacterHeightDp():52)));
     }
     private void addBottom(LinearLayout row,String label,float weight,Runnable action){
         TextView v=key(label,true,label.length()>4?12:15);
-        LinearLayout.LayoutParams p=new LinearLayout.LayoutParams(0,dp(isLandscape()?33:48),weight);
+        LinearLayout.LayoutParams p=new LinearLayout.LayoutParams(0,dp(isLandscape()?landscapeBottomHeightDp():48),weight);
         p.setMargins(dp(isLandscape()?2:1.5f),0,dp(isLandscape()?2:1.5f),0);row.addView(v,p);
         if("⌫".equals(label)){
             v.setOnTouchListener((view,event)->{
@@ -2062,11 +2062,23 @@ public class MayMiImeService extends InputMethodService {
         return Math.min(1f,Math.max(0.45f,(cap-44f)/289f));
     }
     private int fixedBodyHeightPx;
+    private float landscapeLayoutScale(){
+        if(!isLandscape())return 1f;
+        android.content.res.Configuration c=getResources().getConfiguration();
+        int h=c.screenHeightDp>0?c.screenHeightDp:Math.round(getResources().getDisplayMetrics().heightPixels/safeDisplayDensity());
+        // Preserve 36dp character targets on normal landscape screens; gently compact only on short displays.
+        return Math.max(0.82f,Math.min(1f,(h-24f)/376f));
+    }
+    private int landscapeDp(float value){return Math.max(1,Math.round(value*landscapeLayoutScale()));}
+    private int landscapeCharacterHeightDp(){return landscapeDp(36);}
+    private int landscapeNumberHeightDp(){return landscapeDp(40);}
+    private int landscapeBottomHeightDp(){return landscapeDp(33);}
+    private int landscapeGapDp(){return landscapeDp(3);}
     private int keyboardBodyHeightPx(){
-        int standardRow=isLandscape()?dp(36):dp(56);
-        int numberRow=isLandscape()?dp(40):standardRow;
-        int gap=dp(isLandscape()?3:4);
-        int bottom=dp(isLandscape()?33:48);
+        int standardRow=isLandscape()?dp(landscapeCharacterHeightDp()):dp(56);
+        int numberRow=isLandscape()?dp(landscapeNumberHeightDp()):standardRow;
+        int gap=dp(isLandscape()?landscapeGapDp():4);
+        int bottom=dp(isLandscape()?landscapeBottomHeightDp():48);
         return numberRow+standardRow*3+gap*3+bottom;
     }
     private boolean isLandscape(){return getResources().getConfiguration().orientation==android.content.res.Configuration.ORIENTATION_LANDSCAPE;}
@@ -2282,7 +2294,7 @@ public class MayMiImeService extends InputMethodService {
     }
 
     private void addPaliBottomView(LinearLayout row,View view,float weight){
-        LinearLayout.LayoutParams params=new LinearLayout.LayoutParams(0,dp(isLandscape()?33:48),weight);
+        LinearLayout.LayoutParams params=new LinearLayout.LayoutParams(0,dp(isLandscape()?landscapeBottomHeightDp():48),weight);
         params.setMargins(dp(1.5f),0,dp(1.5f),0);
         row.addView(view,params);
     }
