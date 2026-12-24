@@ -1924,7 +1924,7 @@ public class MayMiImeService extends InputMethodService {
         }
     }
     private TextView key(String label,boolean function,int size){
-        TextView v=new TextView(this); v.setText(label); int targetTextSize=english?19:21;
+        TextView v=new TextView(this); v.setText(label); float targetTextSize=english?19f:21f;
         boolean compactMyanmarLandscape=isLandscape()&&!english;
         if(compactMyanmarLandscape)targetTextSize=14.5f;
         else if(isLandscape()&&size>=16)targetTextSize=16;
