@@ -67,7 +67,7 @@ public class MainActivity extends Activity {
         settingsScroll.addView(root);
 
         addLanguageSelector(root,prefs);
-        TextView title=label("MayMi Keyboard",27,Color.WHITE,true);
+        TextView title=label(ui(R.string.settings_title),27,Color.WHITE,true);
         root.addView(title);
         TextView subtitle=label(ui(R.string.header_subtitle),14,Color.rgb(171,181,255),false);
         subtitle.setPadding(0,dp(4),0,dp(17));root.addView(subtitle);
@@ -170,7 +170,7 @@ public class MainActivity extends Activity {
         setContentView(settingsScroll);
         final int baseLeft=root.getPaddingLeft(),baseTop=root.getPaddingTop(),baseRight=root.getPaddingRight(),baseBottom=root.getPaddingBottom();
         ViewCompat.setOnApplyWindowInsetsListener(root,(view,insets)->{
-            int topInset=insets.getInsets(WindowInsetsCompat.Type.systemBars()).top;
+            int topInset=insets.getInsets(WindowInsetsCompat.Type.statusBars()).top;
             root.setPadding(baseLeft,baseTop+topInset,baseRight,baseBottom);
             return insets;
         });
@@ -184,8 +184,8 @@ public class MainActivity extends Activity {
         choices.setPadding(dp(3),dp(3),dp(3),dp(3));
         choices.setBackground(surface(Color.rgb(35,35,40),dp(13),Color.rgb(65,65,74)));
         String selected=prefs.getString("ui_language","my");
-        TextView burmese=label("en".equals(selected)?"Burmese":"မြန်မာ",14,Color.WHITE,true);
-        TextView english=label("English",14,Color.WHITE,true);
+        TextView burmese=label(ui(R.string.language_burmese),14,Color.WHITE,true);
+        TextView english=label(ui(R.string.language_english),14,Color.WHITE,true);
         burmese.setGravity(android.view.Gravity.CENTER);
         english.setGravity(android.view.Gravity.CENTER);
         updateLanguageSegment(burmese,"my".equals(selected));
