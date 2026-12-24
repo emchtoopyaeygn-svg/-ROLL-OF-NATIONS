@@ -3,11 +3,11 @@ android {
     namespace 'com.maymi.keyboard'
     compileSdk 35
     defaultConfig {
-        applicationId 'com.maymi.keyboard'
+        applicationId 'com.htookeyboard'
         minSdk 23
         targetSdk 28
         versionCode 10
-        versionName '0.9.0'
+        versionName '25.10.1997'
     }
     testOptions {
         unitTests.returnDefaultValues = true
