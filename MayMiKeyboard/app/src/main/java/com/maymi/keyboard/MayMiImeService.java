@@ -835,6 +835,7 @@ public class MayMiImeService extends InputMethodService {
         keyboardBodyContainer.setOrientation(LinearLayout.VERTICAL);
         keyboardBodyContainer.setClipChildren(false);
         keyboardBodyContainer.setClipToPadding(false);
+        if(english||symbols)keyboardBodyContainer.setGravity(Gravity.BOTTOM|Gravity.CENTER_HORIZONTAL);
         panel.addView(keyboardBodyContainer,new LinearLayout.LayoutParams(-1,fixedBodyHeightPx));
         if(symbols){
             addSymbolNumberRow();
@@ -1177,7 +1178,7 @@ public class MayMiImeService extends InputMethodService {
             },display);
             v.setOnLongClickListener(w->{showAlternates(v,value);return true;});
         }
-        keyboardBodyContainer.addView(row,new LinearLayout.LayoutParams(-1,0,1f));
+        keyboardBodyContainer.addView(row,new LinearLayout.LayoutParams(-1,dp(isLandscape()?36:52)));
     }
     private void addEnglishActionRow(String[] values){
         LinearLayout row=new LinearLayout(this);
@@ -1208,7 +1209,7 @@ public class MayMiImeService extends InputMethodService {
         LinearLayout.LayoutParams backspaceParams=(LinearLayout.LayoutParams)backspace.getLayoutParams();
         backspaceParams.height=ViewGroup.LayoutParams.MATCH_PARENT;
         backspace.setLayoutParams(backspaceParams);
-        keyboardBodyContainer.addView(row,new LinearLayout.LayoutParams(-1,0,1f));
+        keyboardBodyContainer.addView(row,new LinearLayout.LayoutParams(-1,dp(isLandscape()?36:52)));
     }
     private void addEnglishShiftKey(LinearLayout row){
         ImageView v=new ImageView(this);v.setImageResource(R.drawable.ic_keyboard_shift);
@@ -1242,7 +1243,7 @@ public class MayMiImeService extends InputMethodService {
                 v.setOnLongClickListener(w->{typeText(alternate);return true;});
             }
         }
-        keyboardBodyContainer.addView(row,new LinearLayout.LayoutParams(-1,0,1f));
+        keyboardBodyContainer.addView(row,new LinearLayout.LayoutParams(-1,dp(isLandscape()?36:52)));
     }
     private void addSymbolsActionRow(String[] values){
         LinearLayout row=new LinearLayout(this);row.setGravity(Gravity.CENTER);
@@ -1255,7 +1256,7 @@ public class MayMiImeService extends InputMethodService {
             v.setOnLongClickListener(w->{showAlternates(v,value);return true;});
         }
         addActionIconKey(row,R.drawable.ic_keyboard_backspace,"Backspace",1.5f,this::backspace);
-        keyboardBodyContainer.addView(row,new LinearLayout.LayoutParams(-1,0,1f));
+        keyboardBodyContainer.addView(row,new LinearLayout.LayoutParams(-1,dp(isLandscape()?36:52)));
     }
     private void addMyanmarActionRow(){
         LinearLayout row=new LinearLayout(this);row.setGravity(Gravity.CENTER);
@@ -3793,7 +3794,8 @@ public class MayMiImeService extends InputMethodService {
             slot.setEllipsize(android.text.TextUtils.TruncateAt.END);
             slot.setPadding(dp(6),0,dp(6),0);
             slot.setBackground(createKeyBackground(true));
-            slot.setVisibility(View.INVISIBLE);
+            slot.setVisibility(View.VISIBLE);
+            slot.setAlpha(0f);
             slot.setTag(null);
             slot.setOnClickListener(v->{
                 Object value=v.getTag();
@@ -3836,14 +3838,11 @@ public class MayMiImeService extends InputMethodService {
         ensureCandidateSlotsAttached();
         TextView slot=candidateSlots[index];
         if(slot==null)return;
-        if(visible){
-            if(!android.text.TextUtils.equals(slot.getText(),text))slot.setText(text);
-            slot.setTag(actionTag);
-            slot.setVisibility(View.VISIBLE);
-        }else{
-            slot.setTag(null);
-            slot.setVisibility(View.INVISIBLE);
-        }
+        String nextText=text==null?"":text;
+        if(!android.text.TextUtils.equals(slot.getText(),nextText))slot.setText(nextText);
+        slot.setTag(visible?actionTag:null);
+        slot.setVisibility(View.VISIBLE);
+        slot.setAlpha(nextText.isEmpty()?0f:1f);
     }
     private void hideCandidateSlots(){
         for(int i=0;i<candidateSlots.length;i++)setCandidateSlot(i,"",null,false);
