@@ -279,7 +279,7 @@ public class MayMiImeService extends InputMethodService {
         keyboardPrefs=getSharedPreferences("maymi_keyboard_settings",MODE_PRIVATE);
         isEnUi="en".equals(keyboardPrefs.getString("app_ui_lang","my"));
         clipboardManager=(ClipboardManager)getSystemService(CLIPBOARD_SERVICE);
-        clipboardListener=()->handler.post(this::captureClipboardText);
+        clipboardListener=()->handler.post(this::handleClipboardChanged);
         if(clipboardManager!=null)clipboardManager.addPrimaryClipChangedListener(clipboardListener);
         applyKeyboardPreferences();
         preferenceListener=(prefs,key)->{
@@ -500,6 +500,11 @@ public class MayMiImeService extends InputMethodService {
         setCandidatesStripVisible(true);
         for(InlineSuggestion suggestion:new ArrayList<>(pendingInlineSuggestions)){
             FrameLayout slot=new FrameLayout(this);
+            GradientDrawable inlinePill=new GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM,
+                    new int[]{0xFF526A91,0xFF293A58});
+            inlinePill.setCornerRadius(dp(12));
+            inlinePill.setStroke(Math.max(1,dp(1)),0x66FFFFFF);
+            slot.setBackground(inlinePill);slot.setElevation(dp(4));
             LinearLayout.LayoutParams slotParams=new LinearLayout.LayoutParams(-2,dp(34));
             slotParams.setMargins(dp(2),dp(1),dp(2),dp(1));
             candidates.addView(slot,slotParams);
@@ -535,7 +540,7 @@ public class MayMiImeService extends InputMethodService {
             CharSequence copied=clip.getItemAt(0).coerceToText(this);
             if(copied==null)return;
             java.util.regex.Matcher matcher=java.util.regex.Pattern
-                    .compile("(?<!\\\\d)(\\\\d{4,8})(?!\\\\d)")
+                    .compile("(?<!\\d)(\\d{4,8})(?!\\d)")
                     .matcher(copied.toString());
             if(!matcher.find())return;
             clipboardOtpCode=matcher.group(1);
@@ -1352,6 +1357,14 @@ public class MayMiImeService extends InputMethodService {
             }catch(Exception ignored){}
         });
     }
+    private void handleClipboardChanged(){
+        captureClipboardText();
+        if(otpEligibleField){
+            detectClipboardOtpForCurrentField();
+            refreshCandidates();
+        }
+    }
+
     private void captureClipboardText(){
         if(serviceDestroyed||clipboardManager==null)return;
         try{
