@@ -5,6 +5,7 @@ on:
   push:
     branches:
       - feature/maymi-screen-translator
+      - fix/clipboard-history-close-alignment
     paths:
       - 'MayMiKeyboard/**'
       - '.github/workflows/maymi-apk-build.yml'
@@ -74,7 +75,7 @@ jobs:
             SIGNING_ALIAS="maymi-release"
             keytool -genkeypair -v -keystore "$STORE" -storetype JKS \
               -storepass "$STORE_PASSWORD" -keypass "$SIGNING_KEY_PASSWORD" \
-              -alias "$SIGNING_ALIAS" -keyalg RSA -keysize 3072 -validity 10000 \
+              -alias "$SIGNING_ALIAS" -keyalg RSA -keysize 2048 -validity 10000 \
               -dname "CN=MayMi Keyboard Release, OU=Android, O=MayMi, L=Pyin Oo Lwin, ST=Mandalay, C=MM"
             MODE="ephemeral-runner-key"
           else
