@@ -79,9 +79,15 @@ public class DictionaryDatabasePersonalLearningTest {
         assertTrue(database.addPersonalEntry(longEnglish,true));
         assertTrue(database.addPersonalEntry(longMyanmar,false));
         for(int i=0;i<100;i++)assertTrue(database.addPersonalEntry("entry"+letters(i),true));
+        String normalizedMyanmar=DictionaryDatabaseHelper.normalizePersonalEntry(longMyanmar,false);
         assertTrue(database.getPersonalEntries(true).contains(longEnglish));
-        assertTrue(database.getPersonalEntries(false).contains(longMyanmar));
+        assertTrue(database.getPersonalEntries(false).contains(normalizedMyanmar));
+        for(int i=0;i<100;i++){
+            String myanmarEntry="စကားစု"+new String(Character.toChars(0x1000+i));
+            assertTrue(database.addPersonalEntry(myanmarEntry,false));
+        }
         assertEquals(101,database.getPersonalEntries(true).size());
+        assertEquals(101,database.getPersonalEntries(false).size());
     }
 
     private static String letters(int value) {
