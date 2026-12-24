@@ -3,6 +3,7 @@ package com.maymi.keyboard;
 // CI compile verification trigger.
 
 import android.inputmethodservice.InputMethodService;
+import android.inputmethodservice.ExtractEditText;
 import android.view.Gravity;
 import android.view.View;
 import android.view.HapticFeedbackConstants;
@@ -18,6 +19,7 @@ import androidx.autofill.inline.UiVersions;
 import androidx.autofill.inline.v1.InlineSuggestionUi;
 import android.widget.LinearLayout;
 import android.widget.TextView;
+import android.widget.Button;
 import android.widget.ImageView;
 import android.widget.PopupWindow;
 import android.widget.ScrollView;
@@ -269,6 +271,52 @@ public class MayMiImeService extends InputMethodService {
         return getResources().getConfiguration().orientation==android.content.res.Configuration.ORIENTATION_LANDSCAPE;
     }
 
+    @Override public View onCreateExtractTextView(){
+        LinearLayout bar=new LinearLayout(this);
+        bar.setOrientation(LinearLayout.HORIZONTAL);
+        bar.setGravity(Gravity.CENTER_VERTICAL);
+        bar.setPadding(dp(8),dp(2),dp(8),dp(2));
+        bar.setBackground(new ColorDrawable(bg));
+        bar.setLayoutParams(new ViewGroup.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT,dp(46)));
+
+        ExtractEditText editor=new ExtractEditText(this);
+        editor.setId(android.R.id.inputExtractEditText);
+        editor.setSingleLine(true);
+        editor.setMaxLines(1);
+        editor.setHorizontallyScrolling(true);
+        editor.setTextSize(15);
+        editor.setTextColor(ink);
+        editor.setHintTextColor(muted);
+        editor.setPadding(dp(8),0,dp(8),0);
+        editor.setBackground(round(keyBg,dp(8)));
+        LinearLayout.LayoutParams editorParams=new LinearLayout.LayoutParams(0,dp(38),1f);
+        editorParams.setMargins(0,0,dp(8),0);
+        bar.addView(editor,editorParams);
+
+        Button action=new Button(this);
+        action.setId(android.R.id.inputExtractAction);
+        android.view.inputmethod.EditorInfo info=getCurrentInputEditorInfo();
+        int imeAction=info==null?android.view.inputmethod.EditorInfo.IME_ACTION_DONE
+                :(info.imeOptions&android.view.inputmethod.EditorInfo.IME_MASK_ACTION);
+        action.setText(imeAction==android.view.inputmethod.EditorInfo.IME_ACTION_SEND?"SEND":"OK");
+        action.setTextColor(ink);
+        action.setTextSize(13);
+        action.setMinWidth(dp(58));
+        action.setMinimumHeight(dp(36));
+        action.setPadding(dp(10),0,dp(10),0);
+        action.setBackground(round(functionBg,dp(8)));
+        action.setOnClickListener(v->{
+            InputConnection connection=getCurrentInputConnection();
+            if(connection==null)return;
+            int requested=imeAction==android.view.inputmethod.EditorInfo.IME_ACTION_NONE
+                    ?android.view.inputmethod.EditorInfo.IME_ACTION_DONE:imeAction;
+            connection.performEditorAction(requested);
+        });
+        bar.addView(action,new LinearLayout.LayoutParams(-2,dp(36)));
+        return bar;
+    }
+
     @Override public void onCreate(){
         try{onCreateInternal();}catch(Throwable t){logImeFailure("onCreate",t);}
     }
@@ -437,12 +485,12 @@ public class MayMiImeService extends InputMethodService {
     }
     private View onCreateInputViewInternal(){
         panel=new LinearLayout(this); panel.setOrientation(LinearLayout.VERTICAL);
-        panel.setPadding(dp(isLandscape()?42:4),0,dp(isLandscape()?42:4),0); applyPanelFrame();
+        panel.setPadding(dp(isLandscape()?14:4),0,dp(isLandscape()?14:4),0); applyPanelFrame();
         rebuild();
         initializePreviewPopup();
         keyboardRoot=new FrameLayout(this);
         keyboardRoot.setBackground(liquidGlassTheme?liquidPanelBackground():new ColorDrawable(bg));
-        keyboardRoot.setPadding(0,0,0,dp(isLandscape()?4:14));
+        keyboardRoot.setPadding(0,0,0,dp(isLandscape()?2:14));
         int screenWidthDp=getResources().getConfiguration().screenWidthDp;
         if(screenWidthDp<=0)screenWidthDp=Math.round(getResources().getDisplayMetrics().widthPixels/getResources().getDisplayMetrics().density);
         int contentWidth=dp(Math.min(screenWidthDp,520));
@@ -451,7 +499,7 @@ public class MayMiImeService extends InputMethodService {
         keyboardRoot.addView(panel,contentParams);
         ViewCompat.setOnApplyWindowInsetsListener(keyboardRoot,(view,insets)->{
             int navigationBottom=insets.getInsets(WindowInsetsCompat.Type.navigationBars()).bottom;
-            view.setPadding(0,0,0,Math.max(dp(isLandscape()?4:14),navigationBottom));
+            view.setPadding(0,0,0,isLandscape()?dp(2):Math.max(dp(14),navigationBottom));
             return insets;
         });
         ViewCompat.requestApplyInsets(keyboardRoot);
@@ -618,7 +666,7 @@ public class MayMiImeService extends InputMethodService {
             if(!clipboardManager.hasPrimaryClip())return;
             ClipData clip=clipboardManager.getPrimaryClip();
             if(clip==null||clip.getItemCount()==0||clip.getDescription()==null)return;
-            long copiedAt=android.os.Build.VERSION.SDK_INT>=24?clip.getDescription().getTimestamp():0L;
+            long copiedAt=android.os.Build.VERSION.SDK_INT>=26?clip.getDescription().getTimestamp():0L;
             long age=System.currentTimeMillis()-copiedAt;
             if(copiedAt<=0L||age<0L||age>=45_000L)return;
             CharSequence copied=clip.getItemAt(0).coerceToText(this);
@@ -856,7 +904,7 @@ public class MayMiImeService extends InputMethodService {
             finishWith(" ");
         });
         if(!english){
-            if(!isLandscape())addPunctuationBottom(bottom,"၊",1.0f);
+            addPunctuationBottom(bottom,"၊",1.0f);
             addBottom(bottom,"။",1.0f,()->finishWith("။"));
         }else{
             addBottom(bottom,".",1.0f,()->finishWith("."));
