@@ -11,7 +11,7 @@
     <string name="theme_system">System Default</string>
     <string name="theme_light">iOS Light Mode</string>
     <string name="theme_dark">iOS Dark Mode</string>
-    <string name="theme_glass">iOS Liquid Glass (Premium)</string>
+    <string name="theme_glass">iOS Liquid Glass</string>
     <string name="section_feedback">Feedback &amp; Sound</string>
     <string name="keypress_sound">Keypress Sound</string>
     <string name="haptic_vibration">Haptic Vibration</string>
