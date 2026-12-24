@@ -1286,6 +1286,11 @@ public class MayMiImeService extends InputMethodService {
         second.addView(compactSmartQuickAction("🎭 Sticker",()->searchGiphy(true)));
         second.addView(compactSmartQuickAction("🔤 Shortcuts",this::showSmartShortcutsDialog));
         card.addView(second,new LinearLayout.LayoutParams(-1,0,1f));
+        smartQuickStatus=new TextView(this);
+        smartQuickStatus.setTextColor(0xFFD5DEED);smartQuickStatus.setTextSize(8);
+        smartQuickStatus.setSingleLine(true);
+        smartQuickStatus.setText(isEnUi?"Ready":"အသင့်ဖြစ်ပါပြီ");
+        card.addView(smartQuickStatus,new LinearLayout.LayoutParams(-1,dp(10)));
         keyboardBodyContainer.addView(card,new LinearLayout.LayoutParams(-1,available));
     }
     private TextView compactSmartQuickAction(String label,Runnable action){
@@ -1953,10 +1958,16 @@ public class MayMiImeService extends InputMethodService {
         keyboardBodyContainer.addView(card,new LinearLayout.LayoutParams(-1,fixedBodyHeightPx));
     }
     private void setSmartQuickStatus(String text){
-        if(smartQuickStatus!=null)smartQuickStatus.setText(text);
+        if(smartQuickStatus!=null){smartQuickStatus.setText(text);smartQuickStatus.setOnClickListener(null);}
     }
     private void addSmartQuickResult(String title,String value,Runnable action){
-        if(smartQuickResults==null)return;
+        if(smartQuickResults==null){
+            if(smartQuickStatus!=null&&smartQuickStatus.getOnClickListener()==null){
+                smartQuickStatus.setText(title);
+                smartQuickStatus.setOnClickListener(v->{if(action!=null)action.run();else insertSmartText(value);});
+            }
+            return;
+        }
         TextView item=new TextView(this);item.setText(title);item.setTextColor(Color.WHITE);
         item.setTextSize(12);item.setMaxLines(2);item.setPadding(dp(9),dp(7),dp(9),dp(7));
         GradientDrawable bg=new GradientDrawable();bg.setColor(0x443F4B60);
