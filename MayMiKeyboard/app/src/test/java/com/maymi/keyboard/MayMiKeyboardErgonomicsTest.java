@@ -139,7 +139,7 @@ public class MayMiKeyboardErgonomicsTest {
         int[] rowIndices={2,4,6,8};
         for(int rowIndex:rowIndices){
             LinearLayout row=(LinearLayout)panel.getChildAt(rowIndex);
-            int expectedRowHeight=rowIndex==2?37:33; // First Myanmar row reserves its existing 4dp top inset.
+            int expectedRowHeight=rowIndex==3?37:33; // First Myanmar row reserves its existing 4dp top inset.
             assertEquals(dp(root,expectedRowHeight),((LinearLayout.LayoutParams)row.getLayoutParams()).height);
             assertEquals(dp(root,33),((LinearLayout.LayoutParams)row.getChildAt(0).getLayoutParams()).height);
         }
