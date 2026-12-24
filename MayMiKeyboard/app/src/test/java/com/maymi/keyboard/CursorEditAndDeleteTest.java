@@ -35,9 +35,9 @@ public class CursorEditAndDeleteTest {
         assertFalse(editor.indexOf('\u1039') >= 0);
     }
 
-    @Test public void kinziSequenceIsDeletedAsOneUnit() {
-        String editor = "သင်္";
-        editor = backspace(editor, editor.length());
+    @Test public void kinziInsideMyanmarWordNeverLeavesOrphanSigns() {
+        String editor = "သင်္ကေတ";
+        for (int i = 0; i < 4; i++) editor = backspace(editor, editor.length());
         assertEquals("သ", editor);
         assertFalse(editor.indexOf('\u1039') >= 0);
         assertFalse(editor.indexOf('\u103A') >= 0);
