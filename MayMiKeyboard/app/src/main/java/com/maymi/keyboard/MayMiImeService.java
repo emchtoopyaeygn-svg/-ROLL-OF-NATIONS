@@ -138,6 +138,7 @@ public class MayMiImeService extends InputMethodService {
     private int inlineSuggestionsGeneration=0;
     private FrameLayout inlineAutofillOverlay,inlineAutofillStrip;
     private LinearLayout inlineAutofillRow;
+    private final FrameLayout[] inlineAutofillCells=new FrameLayout[3];
     private boolean soundEnabled=true, vibrationEnabled=true, popupEnabled=true, suggestionsEnabled=true, liquidGlassTheme=false;
     private volatile boolean isEnUi=false;
     private LinearLayout panel, candidates, keyboardBodyContainer;
@@ -550,34 +551,43 @@ public class MayMiImeService extends InputMethodService {
             inlineAutofillRow.setClipToPadding(false);
             inlineAutofillStrip.addView(inlineAutofillRow,new FrameLayout.LayoutParams(-1,-1));
             inlineAutofillOverlay.addView(inlineAutofillStrip);
+            // Create the three overlay cells once. New Autofill responses replace
+            // only each cell's content; the row and its geometry stay attached.
+            for(int i=0;i<inlineAutofillCells.length;i++){
+                FrameLayout cell=new FrameLayout(this);
+                GradientDrawable pill=new GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM,
+                        new int[]{0xFF526A91,0xFF293A58});
+                pill.setCornerRadius(dp(12));
+                pill.setStroke(Math.max(1,dp(1)),0x66FFFFFF);
+                cell.setBackground(pill);
+                cell.setElevation(dp(4));
+                LinearLayout.LayoutParams cellParams=new LinearLayout.LayoutParams(0,dp(34),1f);
+                cellParams.setMargins(dp(2),dp(1),dp(2),dp(1));
+                inlineAutofillRow.addView(cell,cellParams);
+                inlineAutofillCells[i]=cell;
+            }
         }
-        inlineAutofillRow.removeAllViews();
         inlineAutofillStrip.setVisibility(View.VISIBLE);
-        int count=Math.min(3,pendingInlineSuggestions.size());
-        for(int i=0;i<count;i++){
+        int count=Math.min(inlineAutofillCells.length,pendingInlineSuggestions.size());
+        for(int i=0;i<inlineAutofillCells.length;i++){
+            final FrameLayout cell=inlineAutofillCells[i];
+            if(cell==null)continue;
+            // Keep the fixed cell itself; replace only the provider-owned content.
+            cell.removeAllViews();
+            cell.setVisibility(i<count?View.VISIBLE:View.INVISIBLE);
+            if(i>=count)continue;
             InlineSuggestion suggestion=pendingInlineSuggestions.get(i);
-            FrameLayout cell=new FrameLayout(this);
-            GradientDrawable pill=new GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM,
-                    new int[]{0xFF526A91,0xFF293A58});
-            pill.setCornerRadius(dp(12));
-            pill.setStroke(Math.max(1,dp(1)),0x66FFFFFF);
-            cell.setBackground(pill);
-            cell.setElevation(dp(4));
-            LinearLayout.LayoutParams cellParams=new LinearLayout.LayoutParams(0,dp(34),1f);
-            cellParams.setMargins(dp(2),dp(1),dp(2),dp(1));
-            inlineAutofillRow.addView(cell,cellParams);
             try{
                 suggestion.inflate(this,new Size(ViewGroup.LayoutParams.WRAP_CONTENT,
                         ViewGroup.LayoutParams.WRAP_CONTENT),getMainExecutor(),contentView->{
                     if(serviceDestroyed||generation!=inlineSuggestionsGeneration
-                            ||inlineAutofillRow==null||cell.getParent()!=inlineAutofillRow
-                            ||inlineAutofillStrip==null)return;
+                            ||inlineAutofillCells[i]!=cell||cell.getParent()!=inlineAutofillRow
+                            ||inlineAutofillStrip==null||inlineAutofillStrip.getVisibility()!=View.VISIBLE)return;
                     cell.addView(contentView,new FrameLayout.LayoutParams(-1,-1,Gravity.CENTER));
                 });
             }catch(Throwable t){logImeFailure("inflate inline autofill suggestion",t);}
         }
-        // Position the independent autofill layer over the fixed suggestion row.
-        // The three regular TextViews remain attached and keep their equal weights.
+        // Position the independent Autofill layer over the stable candidate row.
         candidates.post(()->{
             if(serviceDestroyed||generation!=inlineSuggestionsGeneration
                     ||candidates==null||keyboardRoot==null||inlineAutofillStrip==null)return;
@@ -595,8 +605,11 @@ public class MayMiImeService extends InputMethodService {
 
     private void clearInlineAutofillOverlay(){
         pendingInlineSuggestions.clear();
+        inlineSuggestionsGeneration++;
         inlineSuggestionsInflated=false;
-        if(inlineAutofillRow!=null)inlineAutofillRow.removeAllViews();
+        for(FrameLayout cell:inlineAutofillCells){
+            if(cell!=null)cell.removeAllViews();
+        }
         if(inlineAutofillStrip!=null)inlineAutofillStrip.setVisibility(View.GONE);
     }
 
