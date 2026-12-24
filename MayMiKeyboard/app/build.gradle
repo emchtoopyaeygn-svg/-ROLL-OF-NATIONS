@@ -1,12 +1,17 @@
 plugins {
     id 'com.android.application'
+    id 'org.jetbrains.kotlin.android'
 }
 android {
     namespace 'com.maymi.keyboard'
     compileSdk 35
+
     compileOptions {
         sourceCompatibility JavaVersion.VERSION_17
         targetCompatibility JavaVersion.VERSION_17
+    }
+    kotlinOptions {
+        jvmTarget = '17'
     }
     testOptions {
         unitTests {
@@ -23,6 +28,7 @@ android {
         targetSdk 35
         versionCode 25101997
         versionName '25.10.1997'
+        testInstrumentationRunner 'androidx.test.runner.AndroidJUnitRunner'
     }
 
     def releaseStorePath = System.getenv('RELEASE_STORE_FILE')
@@ -51,6 +57,8 @@ android {
     }
 }
 dependencies {
+    implementation 'androidx.core:core-ktx:1.15.0'
+    implementation 'androidx.lifecycle:lifecycle-viewmodel-ktx:2.8.7'
     implementation 'com.google.mlkit:digital-ink-recognition:19.0.0'
     implementation 'androidx.work:work-runtime:2.9.1'
     implementation 'androidx.emoji2:emoji2:1.6.0'
