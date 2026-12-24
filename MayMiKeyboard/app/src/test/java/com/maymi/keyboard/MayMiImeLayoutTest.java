@@ -37,8 +37,8 @@ public class MayMiImeLayoutTest {
             setBoolean(service, "shift", true);
             invokeRebuild(service);
 
-            LinearLayout panel = (LinearLayout) getField(service, "panel");
-            LinearLayout row = (LinearLayout) panel.getChildAt(7);
+            LinearLayout body = (LinearLayout) getField(service, "keyboardBodyContainer");
+            LinearLayout row = (LinearLayout) body.getChildAt(4);
             String[] expected = {"ဍ", "ဏ္ဍ", "ဋ", "၎", "ဩ", "ဪ", "ဦ", "ဧ", "ဤ"};
             
             assertEquals(8.85f, row.getWeightSum(), 0.001f);
