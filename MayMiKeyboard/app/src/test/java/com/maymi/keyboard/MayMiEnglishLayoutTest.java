@@ -64,9 +64,22 @@ public class MayMiEnglishLayoutTest {
 
             assertEnglishRow(row1, "qwertyuiop", root);
             assertEnglishRow(row2, "asdfghjkl", root);
-            assertEnglishRow(row3, "zxcvbnm", root);
+            assertEquals(View.VISIBLE, row3.getVisibility());
+            assertEquals(dp(root, 54), row3.getMeasuredHeight());
             assertEquals("Third row contains Shift, seven letters, and Backspace",
                     9, row3.getChildCount());
+            assertEquals(View.VISIBLE, row3.getChildAt(0).getVisibility());
+            assertEquals("Shift / Caps Lock", row3.getChildAt(0).getContentDescription());
+            for (int i = 0; i < 7; i++) {
+                View key = row3.getChildAt(i + 1);
+                assertEquals(View.VISIBLE, key.getVisibility());
+                assertTrue(key instanceof TextView);
+                assertEquals(String.valueOf("zxcvbnm".charAt(i)), ((TextView) key).getText().toString());
+                assertEquals(dp(root, 54), key.getMeasuredHeight());
+            }
+            assertEquals(View.VISIBLE, row3.getChildAt(8).getVisibility());
+            assertEquals("Backspace", row3.getChildAt(8).getContentDescription());
+            assertEquals(dp(root, 54), row3.getChildAt(8).getMeasuredHeight());
 
             assertEquals(View.VISIBLE, bottom.getVisibility());
             assertTrue("Bottom row must have a measured height", bottom.getMeasuredHeight() > 0);
