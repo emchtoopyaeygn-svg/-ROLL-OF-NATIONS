@@ -282,6 +282,10 @@ public class MayMiImeService extends InputMethodService {
     public void onConfigureWindow(android.view.Window win, boolean isFullscreen, boolean isTouchable) {
         super.onConfigureWindow(win, isFullscreen, isTouchable);
         if (win != null && isFullscreen) {
+            // Keep the fullscreen extract surface fully opaque and edge-to-edge so
+            // the host app's underlying editor cannot peek through at the corners.
+            win.setBackgroundDrawable(new ColorDrawable(bg));
+            win.getDecorView().setBackground(new ColorDrawable(bg));
             win.setLayout(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
         }
     }
@@ -294,8 +298,11 @@ public class MayMiImeService extends InputMethodService {
         LinearLayout bar=new LinearLayout(this);
         bar.setOrientation(LinearLayout.HORIZONTAL);
         bar.setGravity(Gravity.CENTER_VERTICAL);
-        bar.setPadding(dp(8),dp(2),dp(8),dp(2));
+        int sideInset=dp(isLandscape()?18:8);
+        bar.setPadding(sideInset,dp(2),sideInset,dp(2));
         bar.setBackground(new ColorDrawable(bg));
+        bar.setClipToPadding(false);
+        bar.setClipChildren(false);
         bar.setLayoutParams(new ViewGroup.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT,dp(46)));
 
@@ -504,7 +511,7 @@ public class MayMiImeService extends InputMethodService {
     }
     private View onCreateInputViewInternal(){
         panel=new LinearLayout(this); panel.setOrientation(LinearLayout.VERTICAL);
-        panel.setPadding(dp(isLandscape()?14:4),0,dp(isLandscape()?14:4),0); applyPanelFrame();
+        panel.setPadding(dp(isLandscape()?18:4),0,dp(isLandscape()?18:4),0); applyPanelFrame();
         rebuild();
         initializePreviewPopup();
         keyboardRoot=new FrameLayout(this);
@@ -1118,11 +1125,11 @@ public class MayMiImeService extends InputMethodService {
         LinearLayout row=new LinearLayout(this);row.setGravity(Gravity.CENTER);
         for(String value:MM[0]){
             TextView v=key(value,false,19);
-            LinearLayout.LayoutParams p=new LinearLayout.LayoutParams(0,dp(isLandscape()?33:52),1f);
+            LinearLayout.LayoutParams p=new LinearLayout.LayoutParams(0,dp(isLandscape()?36:52),1f);
             p.setMargins(dp(isLandscape()?2:1.5f),0,dp(isLandscape()?2:1.5f),0);row.addView(v,p);
             bindCharacterKey(v,()->typeText(value),value);
         }
-        panel.addView(row,new LinearLayout.LayoutParams(-1,dp(isLandscape()?37:56)));
+        panel.addView(row,new LinearLayout.LayoutParams(-1,dp(isLandscape()?40:56)));
     }
     private void addMyanmarShiftNumberRow(){
         LinearLayout row=new LinearLayout(this);row.setGravity(Gravity.CENTER);
@@ -1133,7 +1140,7 @@ public class MayMiImeService extends InputMethodService {
             bindCharacterKey(v,()->typeText(value),value);
             v.setOnLongClickListener(w->{showAlternates(v,value);return true;});
         }
-        panel.addView(row,new LinearLayout.LayoutParams(-1,dp(isLandscape()?33:56)));
+        panel.addView(row,new LinearLayout.LayoutParams(-1,dp(isLandscape()?36:56)));
     }
     private void addMyanmarFullRow(String[] values){
         LinearLayout row=new LinearLayout(this);row.setGravity(Gravity.CENTER);
@@ -1166,7 +1173,7 @@ public class MayMiImeService extends InputMethodService {
                 v.setPadding(0,0,0,0);
             }
             float weight=shiftedThirdRow&&i<shiftedWeights.length?shiftedWeights[i]:1.0f;
-            LinearLayout.LayoutParams p=new LinearLayout.LayoutParams(0,dp(isLandscape()?33:52),weight);
+            LinearLayout.LayoutParams p=new LinearLayout.LayoutParams(0,dp(isLandscape()?36:52),weight);
             p.setMargins(dp(isLandscape()?2:1.5f),0,dp(isLandscape()?2:1.5f),0);row.addView(v,p);
             bindCharacterKey(v,()->typeText(value),value);
             v.setOnLongClickListener(w->{showAlternates(v,value);return true;});
@@ -1918,7 +1925,9 @@ public class MayMiImeService extends InputMethodService {
     }
     private TextView key(String label,boolean function,int size){
         TextView v=new TextView(this); v.setText(label); int targetTextSize=english?19:21;
-        if(isLandscape()&&size>=16)targetTextSize=16;
+        boolean compactMyanmarLandscape=isLandscape()&&!english;
+        if(compactMyanmarLandscape)targetTextSize=14.5f;
+        else if(isLandscape()&&size>=16)targetTextSize=16;
         v.setTextSize(targetTextSize);
         v.setTextColor(ink);
         v.setGravity(Gravity.CENTER); v.setSingleLine(true); v.setMaxLines(1);
@@ -1927,11 +1936,15 @@ public class MayMiImeService extends InputMethodService {
         if(v.getCurrentTextColor()==Color.WHITE){
             v.setShadowLayer(dp(1.5f),0,dp(1.2f),0xB3000000);
         }
-        v.setPadding(dp(2),0,dp(2),0);
-        // Auto-size requires a strictly increasing range. Landscape keys use
-        // a compact 16–17sp range; equal min/max (17/17) throws on Android.
-        androidx.core.widget.TextViewCompat.setAutoSizeTextTypeUniformWithConfiguration(
-                v,isLandscape()?16:(english?14:16),isLandscape()?17:(english?19:21),1,android.util.TypedValue.COMPLEX_UNIT_SP);
+        if(compactMyanmarLandscape)v.setPadding(0,0,0,0);
+        else v.setPadding(dp(2),0,dp(2),0);
+        // Myanmar landscape glyphs use a fixed 14.5sp size to avoid auto-size
+        // changing the glyph metrics and clipping tall ascenders/descenders.
+        if(!compactMyanmarLandscape){
+            androidx.core.widget.TextViewCompat.setAutoSizeTextTypeUniformWithConfiguration(
+                    v,isLandscape()?16:(english?14:16),isLandscape()?17:(english?19:21),1,android.util.TypedValue.COMPLEX_UNIT_SP);
+        }
+        v.setGravity(Gravity.CENTER);
         v.setIncludeFontPadding(false); v.setBackground(createKeyBackground(function));
         // Flat surfaces avoid dozens of simultaneous hardware elevation layers.
         // Character keys use bindCharacterKey's single ACTION_UP listener.
