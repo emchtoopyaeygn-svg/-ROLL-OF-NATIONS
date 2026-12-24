@@ -391,7 +391,7 @@ public class MayMiImeService extends InputMethodService {
     }
     private View onCreateInputViewInternal(){
         panel=new LinearLayout(this); panel.setOrientation(LinearLayout.VERTICAL);
-        panel.setPadding(dp(4),0,dp(4),0); panel.setBackground(liquidGlassTheme?liquidPanelBackground():new ColorDrawable(bg));
+        panel.setPadding(dp(4),0,dp(4),0); applyPanelFrame();
         rebuild();
         initializePreviewPopup();
         keyboardRoot=new FrameLayout(this);
@@ -1632,7 +1632,7 @@ public class MayMiImeService extends InputMethodService {
             }
         }
         panel.setPadding(dp(4),0,dp(4),0);
-        panel.setBackground(liquidGlassTheme?liquidPanelBackground():new ColorDrawable(bg));
+        applyPanelFrame();
 
         LinearLayout header=new LinearLayout(this);
         header.setGravity(Gravity.CENTER_VERTICAL);
