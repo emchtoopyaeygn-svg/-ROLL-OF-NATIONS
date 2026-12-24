@@ -1370,7 +1370,9 @@ public class MayMiImeService extends InputMethodService {
         tab.setGravity(Gravity.CENTER);
         tab.setOrientation(LinearLayout.HORIZONTAL);
         tab.setBackground(createKeyBackground(true));
+        tab.setPadding(0,0,0,0);
         TextView label=new TextView(this);
+        label.setLayoutParams(new LinearLayout.LayoutParams(-1,-1));
         label.setText(isEnUi?"Conjuncts":"ပါဠ်ဆင့်");
         label.setTextColor(ink);
         label.setTextSize(12);
@@ -1386,6 +1388,7 @@ public class MayMiImeService extends InputMethodService {
         tab.setGravity(Gravity.CENTER);
         tab.setOrientation(LinearLayout.HORIZONTAL);
         tab.setBackground(createKeyBackground(true));
+        tab.setPadding(0,0,0,0);
         TextView label=new TextView(this);
         label.setText(isEnUi?"Handwriting":"လက်ရေး");
         label.setTextColor(ink);
@@ -1409,10 +1412,11 @@ public class MayMiImeService extends InputMethodService {
         clipboardButton.setContentDescription(isEnUi?"Clipboard history":"ကူးထားသောစာများ");
         ImageView clipboard=new ImageView(this);
         clipboard.setImageResource(R.drawable.ic_clipboard_24);
-        clipboard.setColorFilter(ink);
+        int toolbarIconTint=ink==Color.WHITE?0xFFE2E8F0:0xFF475569;
+        clipboard.setColorFilter(toolbarIconTint);
         clipboard.setScaleType(ImageView.ScaleType.CENTER_INSIDE);
         clipboardButton.addView(clipboard,new FrameLayout.LayoutParams(dp(20),dp(20),Gravity.CENTER));
-        LinearLayout.LayoutParams clipboardParams=new LinearLayout.LayoutParams(dp(30),dp(36));
+        LinearLayout.LayoutParams clipboardParams=new LinearLayout.LayoutParams(dp(36),dp(40));
         clipboardParams.setMargins(0,0,dp(2),0);
         tools.addView(clipboardButton,clipboardParams);
         bindActionKey(clipboardButton,this::showClipboardHistory);
@@ -1422,13 +1426,13 @@ public class MayMiImeService extends InputMethodService {
         button.setContentDescription(isEnUi?"Open keyboard settings":"ကီးဘုတ် ဆက်တင်များ ဖွင့်ရန်");
         ImageView gear=new ImageView(this);
         gear.setImageResource(R.drawable.ic_settings_24);
-        gear.setColorFilter(ink);
-        gear.setScaleType(ImageView.ScaleType.FIT_CENTER);
+        gear.setColorFilter(toolbarIconTint);
+        gear.setScaleType(ImageView.ScaleType.CENTER_INSIDE);
         FrameLayout.LayoutParams iconParams=new FrameLayout.LayoutParams(dp(20),dp(20),Gravity.CENTER);
         button.addView(gear,iconParams);
-        tools.addView(button,new LinearLayout.LayoutParams(dp(30),dp(36)));
+        tools.addView(button,new LinearLayout.LayoutParams(dp(36),dp(40)));
 
-        LinearLayout.LayoutParams params=new LinearLayout.LayoutParams(dp(62),dp(38),0f);
+        LinearLayout.LayoutParams params=new LinearLayout.LayoutParams(dp(74),dp(40),0f);
         params.setMarginStart(dp(2));
         row.addView(tools,params);
         bindActionKey(button,()->{
@@ -1548,18 +1552,18 @@ public class MayMiImeService extends InputMethodService {
         return createKeyBackground(true);
     }
     private LinearLayout.LayoutParams mainToolbarTabParams(){
-        LinearLayout.LayoutParams params=new LinearLayout.LayoutParams(0,dp(isLandscape()?32:42),1f);
-        params.setMargins(dp(2),0,dp(2),0);
+        LinearLayout.LayoutParams params=new LinearLayout.LayoutParams(0,dp(40),1f);
+        params.setMargins(0,0,dp(4),0);
         return params;
     }
     private void styleToolbarLabel(TextView label){
         label.setGravity(Gravity.CENTER);
         label.setTypeface(Typeface.create(label.getTypeface(),Typeface.BOLD));
-        label.setPadding(dp(4),0,dp(4),0);
+        label.setTextSize(14);
+        label.setIncludeFontPadding(false);
+        label.setPadding(0,0,0,0);
         label.setMaxLines(1);
         label.setSingleLine(true);
-        androidx.core.widget.TextViewCompat.setAutoSizeTextTypeUniformWithConfiguration(
-                label,12,15,1,android.util.TypedValue.COMPLEX_UNIT_SP);
     }
     private void addFunction(LinearLayout row,String label,Runnable action,float weight){
         TextView v=key(label,true,13);
