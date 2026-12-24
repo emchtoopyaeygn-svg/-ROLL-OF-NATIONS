@@ -2885,7 +2885,6 @@ public class MayMiImeService extends InputMethodService {
         if(keyboardPrefs!=null&&preferenceListener!=null)keyboardPrefs.unregisterOnSharedPreferenceChangeListener(preferenceListener);
         clearClipboardOtp();if(smsOtpExpiryRunnable!=null)handler.removeCallbacks(smsOtpExpiryRunnable);pendingInlineSuggestions.clear();inlineSuggestionsGeneration++;
         if(clipboardManager!=null&&clipboardListener!=null)clipboardManager.removePrimaryClipChangedListener(clipboardListener);
-        if(clipboardPopup!=null){clipboardPopup.dismiss();clipboardPopup=null;}
         clipboardHistory.clear();
         handwritingRequestGate.invalidate();
         stopDeleteRepeat();
