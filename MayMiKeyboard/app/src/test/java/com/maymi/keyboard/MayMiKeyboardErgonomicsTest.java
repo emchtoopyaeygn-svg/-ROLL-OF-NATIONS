@@ -87,11 +87,16 @@ public class MayMiKeyboardErgonomicsTest {
                     containsText(tab,toolbarLabels[i]));
         }
         View settings=toolbar.getChildAt(2);
-        LinearLayout.LayoutParams settingsParams=(LinearLayout.LayoutParams)settings.getLayoutParams();
-        assertEquals("Settings gear stays compact and unweighted",0f,settingsParams.weight,0.001f);
-        assertEquals(dp(root,34),settingsParams.width);
-        assertEquals(dp(root,38),settingsParams.height);
-        assertEquals("ကီးဘုတ် ဆက်တင်များ ဖွင့်ရန်",String.valueOf(settings.getContentDescription()));
+        LinearLayout.LayoutParams toolsParams=(LinearLayout.LayoutParams)settings.getLayoutParams();
+        assertEquals("Clipboard and settings tools stay compact and unweighted",0f,toolsParams.weight,0.001f);
+        assertEquals(dp(root,62),toolsParams.width);
+        assertEquals(dp(root,38),toolsParams.height);
+        assertEquals("Top-right tools must contain clipboard and settings",2,((ViewGroup)settings).getChildCount());
+        View settingsButton=((ViewGroup)settings).getChildAt(1);
+        LinearLayout.LayoutParams settingsParams=(LinearLayout.LayoutParams)settingsButton.getLayoutParams();
+        assertEquals(dp(root,30),settingsParams.width);
+        assertEquals(dp(root,36),settingsParams.height);
+        assertEquals("ကီးဘုတ် ဆက်တင်များ ဖွင့်ရန်",String.valueOf(settingsButton.getContentDescription()));
         int[] rowIndices={2,4,6,8};
         for(int i=0;i<rowIndices.length;i++){
             int rowIndex=rowIndices[i];
