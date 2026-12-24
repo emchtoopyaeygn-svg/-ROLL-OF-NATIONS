@@ -2008,7 +2008,7 @@ public class MayMiImeService extends InputMethodService {
                 new int[]{liquidGlassTheme?0xFF438DE0:0xFF526FAE,
                         liquidGlassTheme?0xFF69B9F4:0xFF718DD0});
         actionBg.setCornerRadius(dp(11));
-        actionBg.setStroke(Math.max(1,dp(1)),0x557FFFFFFF);
+        actionBg.setStroke(Math.max(1,dp(1)),0x55FFFFFF);
         translate.setBackground(actionBg);
         translate.setElevation(dp(2));
         LinearLayout.LayoutParams actionParams=new LinearLayout.LayoutParams(-1,dp(39));
