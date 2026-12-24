@@ -62,6 +62,21 @@ public class MayMiKeyboardErgonomicsTest {
         view.dispatchTouchEvent(MotionEvent.obtain(now,now+30,MotionEvent.ACTION_UP,110,45,0));
     }
 
+    private static LinearLayout activeBody(MayMiImeService service)throws Exception{
+        FrameLayout container=(FrameLayout)field(service,"keyboardBodyContainer");
+        for(int i=0;i<container.getChildCount();i++){
+            View mode=container.getChildAt(i);
+            if(mode.getVisibility()!=View.VISIBLE||!(mode instanceof FrameLayout))continue;
+            FrameLayout frame=(FrameLayout)mode;
+            for(int j=0;j<frame.getChildCount();j++){
+                View layer=frame.getChildAt(j);
+                if(layer.getVisibility()!=View.VISIBLE)continue;
+                if(layer instanceof FrameLayout)return (LinearLayout)((FrameLayout)layer).getChildAt(0);
+                if(layer instanceof LinearLayout)return (LinearLayout)layer;
+            }
+        }
+        throw new AssertionError("No active cached keyboard body");
+    }
     @Test public void mainKeyboardUsesSpecifiedErgonomicDimensions()throws Exception{
         MayMiImeService service=Robolectric.buildService(MayMiImeService.class).create().get();
         FrameLayout root=(FrameLayout)service.onCreateInputView();
@@ -108,19 +123,20 @@ public class MayMiKeyboardErgonomicsTest {
         assertEquals("Settings button width is 36dp",dp(service,36),settingsParams.width);
         assertEquals("Settings button height is 38dp",dp(service,38),settingsParams.height);
         assertEquals("ကီးဘုတ် ဆက်တင်များ ဖွင့်ရန်",String.valueOf(settingsButton.getContentDescription()));
-        int[] rowIndices={3,5,7,9};
+        LinearLayout body=activeBody(service);
+        int[] rowIndices={0,2,4,6};
         for(int i=0;i<rowIndices.length;i++){
             int rowIndex=rowIndices[i];
             assertEquals("Main key row "+(i+1)+" must be 56dp",
-                    dp(root,56),((LinearLayout.LayoutParams)panel.getChildAt(rowIndex).getLayoutParams()).height);
-            View firstKey=((ViewGroup)panel.getChildAt(rowIndex)).getChildAt(0);
+                    dp(root,56),((LinearLayout.LayoutParams)body.getChildAt(rowIndex).getLayoutParams()).height);
+            View firstKey=((ViewGroup)body.getChildAt(rowIndex)).getChildAt(0);
             assertEquals("Keycap height must remain 52dp",dp(root,52),
                     ((LinearLayout.LayoutParams)firstKey.getLayoutParams()).height);
             if(i<3)assertEquals("Inter-row gap must be 4dp",dp(root,4),
-                    ((LinearLayout.LayoutParams)panel.getChildAt(rowIndex+1).getLayoutParams()).height);
+                    ((LinearLayout.LayoutParams)body.getChildAt(rowIndex+1).getLayoutParams()).height);
         }
-        int last=panel.getChildCount()-1;
-        assertEquals(dp(root,48),((LinearLayout.LayoutParams)panel.getChildAt(last).getLayoutParams()).height);
+        int last=body.getChildCount()-1;
+        assertEquals(dp(root,48),((LinearLayout.LayoutParams)body.getChildAt(last).getLayoutParams()).height);
     }
 
     @Test public void landscapeKeepsNativeEditorAndCompactWideKeyboard()throws Exception{
@@ -137,14 +153,15 @@ public class MayMiKeyboardErgonomicsTest {
         LinearLayout toolbar=(LinearLayout)panel.getChildAt(0);
         assertEquals(dp(root,50),((LinearLayout.LayoutParams)toolbar.getLayoutParams()).height);
         assertEquals(3,toolbar.getChildCount());
-        int[] rowIndices={3,5,7,9};
+        LinearLayout body=activeBody(service);
+        int[] rowIndices={0,2,4,6};
         for(int rowIndex:rowIndices){
-            LinearLayout row=(LinearLayout)panel.getChildAt(rowIndex);
-            int expectedRowHeight=rowIndex==3?40:36; // First Myanmar number row reserves its existing 4dp top inset.
+            LinearLayout row=(LinearLayout)body.getChildAt(rowIndex);
+            int expectedRowHeight=rowIndex==0?40:36; // First Myanmar number row reserves its existing 4dp top inset.
             assertEquals(dp(root,expectedRowHeight),((LinearLayout.LayoutParams)row.getLayoutParams()).height);
             assertEquals(dp(root,36),((LinearLayout.LayoutParams)row.getChildAt(0).getLayoutParams()).height);
         }
-        assertEquals("Landscape bottom navigation remains 33dp",dp(root,33),((LinearLayout.LayoutParams)panel.getChildAt(panel.getChildCount()-1).getLayoutParams()).height);
+        assertEquals("Landscape bottom navigation remains 33dp",dp(root,33),((LinearLayout.LayoutParams)body.getChildAt(body.getChildCount()-1).getLayoutParams()).height);
     }
 
     @Test public void handwritingAndEmojiPanelsKeepSameHeight()throws Exception{
