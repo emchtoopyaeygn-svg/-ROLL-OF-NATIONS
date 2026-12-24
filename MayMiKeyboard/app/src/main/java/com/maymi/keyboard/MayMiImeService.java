@@ -493,7 +493,7 @@ public class MayMiImeService extends InputMethodService {
         keyboardRoot.setPadding(0,0,0,dp(isLandscape()?2:14));
         int screenWidthDp=getResources().getConfiguration().screenWidthDp;
         if(screenWidthDp<=0)screenWidthDp=Math.round(getResources().getDisplayMetrics().widthPixels/getResources().getDisplayMetrics().density);
-        int contentWidth=dp(Math.min(screenWidthDp,520));
+        int contentWidth=dp(isLandscape()?screenWidthDp:Math.min(screenWidthDp,520));
         FrameLayout.LayoutParams contentParams=new FrameLayout.LayoutParams(
                 contentWidth,FrameLayout.LayoutParams.WRAP_CONTENT,Gravity.CENTER);
         keyboardRoot.addView(panel,contentParams);
