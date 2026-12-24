@@ -4,7 +4,8 @@ import static org.junit.Assert.*;
 
 import android.content.Context;
 import android.widget.EditText;
-import android.view.inputmethod.BaseInputConnection;
+import android.view.inputmethod.EditorInfo;
+import android.view.inputmethod.InputConnection;
 
 import org.junit.Test;
 import org.junit.runner.RunWith;
@@ -23,7 +24,9 @@ public class CursorEditAndDeleteTest {
         Context context=org.robolectric.RuntimeEnvironment.getApplication();
         EditText editor=new EditText(context);
         editor.setText("မင်္ဂလာပါ");
-        BaseInputConnection ic=new BaseInputConnection(editor,true);
+        editor.setFocusable(true);
+        editor.setFocusableInTouchMode(true);
+        InputConnection ic=editor.onCreateInputConnection(new EditorInfo());
         editor.selectAll();
         assertEquals(0,editor.getSelectionStart());
         assertEquals(editor.getText().length(),editor.getSelectionEnd());
