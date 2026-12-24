@@ -1,11 +1,6 @@
 name: Build MayMi Keyboard APK
 on:
   workflow_dispatch:
-  push:
-    branches:
-      - 'fix/maymi-cursor-delete'
-    paths:
-      - 'MayMiKeyboard/app/src/main/java/com/maymi/keyboard/MayMiImeService.java'
 jobs:
   build:
     runs-on: ubuntu-latest
