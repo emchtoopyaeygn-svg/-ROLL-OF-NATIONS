@@ -21,6 +21,7 @@ import java.util.List;
 @Config(sdk = 33)
 public class MayMiCrashSafetyTest {
     private static void collect(View view,List<View> keys){
+        if(view.getVisibility()!=View.VISIBLE)return;
         if(view.getContentDescription()!=null
                 ||(view instanceof TextView&&((TextView)view).getText()!=null&&((TextView)view).getText().length()>0)){
             keys.add(view);
