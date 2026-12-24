@@ -113,8 +113,8 @@ public class MayMiImeService extends InputMethodService {
         currentSelStart=-1; currentSelEnd=-1; refreshCandidates();
     }
 
-    @Override public void onUpdateSelection(int oldSelStart,int oldSelEnd,int newSelStart,int newSelEnd){
-        super.onUpdateSelection(oldSelStart,oldSelEnd,newSelStart,newSelEnd);
+    @Override public void onUpdateSelection(int oldSelStart,int oldSelEnd,int newSelStart,int newSelEnd,int candidatesStart,int candidatesEnd){
+        super.onUpdateSelection(oldSelStart,oldSelEnd,newSelStart,newSelEnd,candidatesStart,candidatesEnd);
         boolean cursorJump = newSelStart==newSelEnd && oldSelStart>=0 &&
                 Math.abs(newSelStart-oldSelStart)>1;
         if(cursorJump){ typedBuffer=""; }
