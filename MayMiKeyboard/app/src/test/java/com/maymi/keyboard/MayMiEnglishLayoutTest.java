@@ -42,25 +42,26 @@ public class MayMiEnglishLayoutTest {
                     View.MeasureSpec.makeMeasureSpec(height, View.MeasureSpec.AT_MOST));
             root.layout(0, 0, root.getMeasuredWidth(), root.getMeasuredHeight());
 
-            LinearLayout panel = (LinearLayout) getField(service, "panel");
-            assertEquals("Panel must wrap its content", ViewGroup.LayoutParams.WRAP_CONTENT,
-                    panel.getLayoutParams().height);
-            assertEquals("Toolbar + collapsed suggestions + 3 rows/gaps + bottom row",
-                    10, panel.getChildCount());
+            LinearLayout shell = (LinearLayout) getField(service, "panel");
+            assertEquals("Keyboard shell remains wrap-content", ViewGroup.LayoutParams.WRAP_CONTENT,
+                    shell.getLayoutParams().height);
+            assertEquals("Persistent toolbar, separator, suggestions and cached body",4,shell.getChildCount());
+            LinearLayout panel = activeBody(service);
+            assertEquals("English cache contains three rows, three gaps and bottom row",7,panel.getChildCount());
 
-            View toolbar = panel.getChildAt(0);
+            View toolbar = shell.getChildAt(0);
             assertEquals(View.VISIBLE, toolbar.getVisibility());
             assertEquals(dp(root, 50), toolbar.getMeasuredHeight());
 
-            View suggestions = panel.getChildAt(2);
+            View suggestions = shell.getChildAt(2);
             assertEquals("Idle English suggestions must be fully collapsed", View.GONE,
                     suggestions.getVisibility());
             assertEquals(0, suggestions.getMeasuredHeight());
 
-            LinearLayout row1 = (LinearLayout) panel.getChildAt(3);
-            LinearLayout row2 = (LinearLayout) panel.getChildAt(5);
-            LinearLayout row3 = (LinearLayout) panel.getChildAt(7);
-            LinearLayout bottom = (LinearLayout) panel.getChildAt(9);
+            LinearLayout row1 = (LinearLayout) panel.getChildAt(0);
+            LinearLayout row2 = (LinearLayout) panel.getChildAt(2);
+            LinearLayout row3 = (LinearLayout) panel.getChildAt(4);
+            LinearLayout bottom = (LinearLayout) panel.getChildAt(6);
 
             assertEnglishRow(row1, "qwertyuiop", root);
             assertEnglishRow(row2, "asdfghjkl", root);
@@ -89,21 +90,20 @@ public class MayMiEnglishLayoutTest {
 
             // The only direct children between keyboard rows are the intentional
             // 4dp row gaps. There must be no 18dp/20dp reserved fourth-row spacer.
-            int[] gapIndices = {4, 6, 8};
+            int[] gapIndices = {1, 3, 5};
             for (int index : gapIndices) {
                 View gap = panel.getChildAt(index);
                 assertEquals(View.VISIBLE, gap.getVisibility());
                 assertEquals(dp(root, 4), gap.getMeasuredHeight());
             }
-            for (int index : new int[]{3, 5, 7}) {
+            for (int index : new int[]{0, 2, 4}) {
                 View row = panel.getChildAt(index);
                 assertEquals(View.VISIBLE, row.getVisibility());
                 assertTrue("English row " + index + " must be measured", row.getMeasuredHeight() > 0);
                 assertEquals(dp(root, 54), row.getMeasuredHeight());
             }
             assertEquals("Panel height must equal only its visible children",
-                    dp(root, 50 + 54 + 4 + 54 + 4 + 54 + 4 + 48) + Math.max(1, dp(root, 0.8f)),
-                    panel.getMeasuredHeight());
+                    dp(root,54+4+54+4+54+4+48), panel.getMeasuredHeight());
 
             // Active suggestion content may occupy exactly 38dp, never the old
             // 42dp spacer. The idle state above remains fully collapsed.
@@ -121,6 +121,23 @@ public class MayMiEnglishLayoutTest {
         }
     }
 
+    private static LinearLayout activeBody(MayMiImeService service) throws Exception {
+        FrameLayout container = (FrameLayout) getField(service, "keyboardBodyContainer");
+        for (int i=0;i<container.getChildCount();i++) {
+            View mode=container.getChildAt(i);
+            if(mode.getVisibility()==View.VISIBLE && mode instanceof FrameLayout) {
+                FrameLayout frame=(FrameLayout)mode;
+                for(int j=0;j<frame.getChildCount();j++) {
+                    View layer=frame.getChildAt(j);
+                    if(layer.getVisibility()==View.VISIBLE && layer instanceof FrameLayout)
+                        return (LinearLayout)((FrameLayout)layer).getChildAt(0);
+                    if(layer.getVisibility()==View.VISIBLE && layer instanceof LinearLayout)
+                        return (LinearLayout)layer;
+                }
+            }
+        }
+        throw new AssertionError("No active cached keyboard body");
+    }
     private static void assertEnglishRow(LinearLayout row, String letters, View root) {
         assertEquals(View.VISIBLE, row.getVisibility());
         assertTrue("English row has no height", row.getMeasuredHeight() > 0);
