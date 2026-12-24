@@ -122,12 +122,12 @@ public class MayMiKeyboardErgonomicsTest {
         assertEquals(dp(root,48),((LinearLayout.LayoutParams)panel.getChildAt(last).getLayoutParams()).height);
     }
 
-    @Test public void landscapeUsesFullscreenOkBarAndCompactWideKeyboard()throws Exception{
+    @Test public void landscapeKeepsNativeEditorAndCompactWideKeyboard()throws Exception{
         MayMiImeService service=Robolectric.buildService(MayMiImeService.class).create().get();
         android.content.res.Configuration config=service.getResources().getConfiguration();
         config.orientation=android.content.res.Configuration.ORIENTATION_LANDSCAPE;
         service.getResources().updateConfiguration(config,service.getResources().getDisplayMetrics());
-        assertTrue("Landscape must enable Android extracted-text OK bar",service.onEvaluateFullscreenMode());
+        assertFalse("Landscape must keep the host app native editor and disable extract UI",service.onEvaluateFullscreenMode());
         FrameLayout root=(FrameLayout)service.onCreateInputView();
         LinearLayout panel=(LinearLayout)field(service,"panel");
         assertEquals("Landscape side margins must be 18dp",dp(root,18),panel.getPaddingLeft());
