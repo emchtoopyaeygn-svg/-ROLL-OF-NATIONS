@@ -3,7 +3,6 @@ package com.maymi.keyboard;
 // CI compile verification trigger.
 
 import android.inputmethodservice.InputMethodService;
-import android.inputmethodservice.ExtractEditText;
 import android.view.Gravity;
 import android.view.View;
 import android.view.HapticFeedbackConstants;
@@ -291,56 +290,7 @@ public class MayMiImeService extends InputMethodService {
     }
 
     @Override public boolean onEvaluateFullscreenMode(){
-        return getResources().getConfiguration().orientation==android.content.res.Configuration.ORIENTATION_LANDSCAPE;
-    }
-
-    @Override public View onCreateExtractTextView(){
-        LinearLayout bar=new LinearLayout(this);
-        bar.setOrientation(LinearLayout.HORIZONTAL);
-        bar.setGravity(Gravity.CENTER_VERTICAL);
-        int sideInset=dp(isLandscape()?18:8);
-        bar.setPadding(sideInset,dp(2),sideInset,dp(2));
-        bar.setBackground(new ColorDrawable(bg));
-        bar.setClipToPadding(false);
-        bar.setClipChildren(false);
-        bar.setLayoutParams(new ViewGroup.LayoutParams(
-                ViewGroup.LayoutParams.MATCH_PARENT,dp(46)));
-
-        ExtractEditText editor=new ExtractEditText(this);
-        editor.setId(android.R.id.inputExtractEditText);
-        editor.setSingleLine(true);
-        editor.setMaxLines(1);
-        editor.setHorizontallyScrolling(true);
-        editor.setTextSize(15);
-        editor.setTextColor(ink);
-        editor.setHintTextColor(muted);
-        editor.setPadding(dp(8),0,dp(8),0);
-        editor.setBackground(round(keyBg,dp(8)));
-        LinearLayout.LayoutParams editorParams=new LinearLayout.LayoutParams(0,dp(38),1f);
-        editorParams.setMargins(0,0,dp(8),0);
-        bar.addView(editor,editorParams);
-
-        Button action=new Button(this);
-        action.setId(android.R.id.inputExtractAction);
-        android.view.inputmethod.EditorInfo info=getCurrentInputEditorInfo();
-        int imeAction=info==null?android.view.inputmethod.EditorInfo.IME_ACTION_DONE
-                :(info.imeOptions&android.view.inputmethod.EditorInfo.IME_MASK_ACTION);
-        action.setText(imeAction==android.view.inputmethod.EditorInfo.IME_ACTION_SEND?"SEND":"OK");
-        action.setTextColor(ink);
-        action.setTextSize(13);
-        action.setMinWidth(dp(58));
-        action.setMinimumHeight(dp(36));
-        action.setPadding(dp(10),0,dp(10),0);
-        action.setBackground(round(functionBg,dp(8)));
-        action.setOnClickListener(v->{
-            InputConnection connection=getCurrentInputConnection();
-            if(connection==null)return;
-            int requested=imeAction==android.view.inputmethod.EditorInfo.IME_ACTION_NONE
-                    ?android.view.inputmethod.EditorInfo.IME_ACTION_DONE:imeAction;
-            connection.performEditorAction(requested);
-        });
-        bar.addView(action,new LinearLayout.LayoutParams(-2,dp(36)));
-        return bar;
+        return false;
     }
 
     @Override public void onCreate(){
@@ -515,16 +465,43 @@ public class MayMiImeService extends InputMethodService {
         rebuild();
         initializePreviewPopup();
         keyboardRoot=new FrameLayout(this);
-        keyboardRoot.setBackground(liquidGlassTheme?liquidPanelBackground():new ColorDrawable(bg));
+        keyboardRoot.setBackground(new ColorDrawable(Color.TRANSPARENT));
+        keyboardRoot.setLayoutParams(new ViewGroup.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT,ViewGroup.LayoutParams.WRAP_CONTENT));
         keyboardRoot.setPadding(0,0,0,dp(isLandscape()?2:14));
         int screenWidthDp=getResources().getConfiguration().screenWidthDp;
         if(screenWidthDp<=0)screenWidthDp=Math.round(getResources().getDisplayMetrics().widthPixels/getResources().getDisplayMetrics().density);
-        int contentWidth=dp(isLandscape()?screenWidthDp:Math.min(screenWidthDp,520));
+        boolean landscape=isLandscape();
+        int contentWidth=landscape?ViewGroup.LayoutParams.MATCH_PARENT
+                :dp(Math.min(screenWidthDp,520));
         FrameLayout.LayoutParams contentParams=new FrameLayout.LayoutParams(
-                contentWidth,FrameLayout.LayoutParams.WRAP_CONTENT,Gravity.CENTER);
+                contentWidth,FrameLayout.LayoutParams.WRAP_CONTENT,
+                landscape?Gravity.CENTER_HORIZONTAL:Gravity.CENTER);
         keyboardRoot.addView(panel,contentParams);
         ViewCompat.setOnApplyWindowInsetsListener(keyboardRoot,(view,insets)->{
             int navigationBottom=insets.getInsets(WindowInsetsCompat.Type.navigationBars()).bottom;
+            if(isLandscape()){
+                androidx.core.graphics.Insets safeInsets=insets.getInsets(
+                        WindowInsetsCompat.Type.systemBars() | WindowInsetsCompat.Type.displayCutout());
+                int symmetricSideMargin=dp(20)+Math.max(safeInsets.left,safeInsets.right);
+                FrameLayout.LayoutParams panelParams=(FrameLayout.LayoutParams)panel.getLayoutParams();
+                if(panelParams!=null){
+                    panelParams.width=ViewGroup.LayoutParams.MATCH_PARENT;
+                    panelParams.gravity=Gravity.CENTER_HORIZONTAL;
+                    panelParams.leftMargin=symmetricSideMargin;
+                    panelParams.rightMargin=symmetricSideMargin;
+                    panel.setLayoutParams(panelParams);
+                }
+            }else{
+                FrameLayout.LayoutParams panelParams=(FrameLayout.LayoutParams)panel.getLayoutParams();
+                if(panelParams!=null){
+                    panelParams.width=dp(Math.min(screenWidthDp,520));
+                    panelParams.gravity=Gravity.CENTER;
+                    panelParams.leftMargin=0;
+                    panelParams.rightMargin=0;
+                    panel.setLayoutParams(panelParams);
+                }
+            }
             view.setPadding(0,0,0,isLandscape()?dp(2):Math.max(dp(14),navigationBottom));
             return insets;
         });
