@@ -105,7 +105,9 @@ public class MayMiImeService extends InputMethodService {
     @Override public View onCreateInputView(){
         loadPaliDictionaryAsync();
         panel=new LinearLayout(this); panel.setOrientation(LinearLayout.VERTICAL);
-        panel.setPadding(dp(4),dp(4),dp(4),dp(5)); panel.setBackgroundColor(bg);
+        panel.setPadding(dp(4),dp(4),dp(4),dp(14)); panel.setBackgroundColor(bg);
+        panel.setMinimumHeight(0);
+        panel.setLayoutParams(new android.view.ViewGroup.LayoutParams(-1,-2));
         rebuild(); return panel;
     }
     @Override public void onStartInputView(android.view.inputmethod.EditorInfo info,boolean restarting){
@@ -122,33 +124,128 @@ public class MayMiImeService extends InputMethodService {
         if(cursorJump) refreshCandidates();
     }
     private void rebuild(){
-        if(panel==null)return; panel.removeAllViews();
-        LinearLayout top=new LinearLayout(this); top.setGravity(Gravity.CENTER_VERTICAL);
+        if(panel==null)return;
+        panel.removeAllViews();
+        panel.setMinimumHeight(0);
+        panel.setLayoutParams(new android.view.ViewGroup.LayoutParams(-1,-2));
+
+        LinearLayout top=new LinearLayout(this);
+        top.setGravity(Gravity.CENTER_VERTICAL);
+        top.setContentDescription("keyboard-top-toolbar");
         TextView brand=new TextView(this); brand.setText("MayMi"); brand.setTextColor(accent);
         brand.setTextSize(15); brand.setTypeface(Typeface.DEFAULT_BOLD); brand.setPadding(dp(9),0,0,0);
-        top.addView(brand,new LinearLayout.LayoutParams(0,dp(30),1));
+        top.addView(brand,new LinearLayout.LayoutParams(0,dp(38),1));
         addFunction(top,symbols?"ABC":"123",()->{symbols=!symbols;shift=false;rebuild();},.65f);
         addFunction(top,"္",()->showPaliPanel(),.65f);
         addFunction(top,"⚙",()->{
             try{startActivity(new android.content.Intent(this,MainActivity.class).addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK));}
             catch(Exception ignored){}
         },.65f);
-        panel.addView(top,new LinearLayout.LayoutParams(-1,dp(31)));
+        panel.addView(top,new LinearLayout.LayoutParams(-1,dp(42)));
 
-        candidates=new LinearLayout(this); candidates.setGravity(Gravity.CENTER_VERTICAL);
-        panel.addView(candidates,new LinearLayout.LayoutParams(-1,dp(37))); refreshCandidates();
+        candidates=new LinearLayout(this);
+        candidates.setGravity(Gravity.CENTER_VERTICAL);
+        candidates.setContentDescription("keyboard-suggestion-bar");
+        refreshCandidates();
 
-        String[][] rows=symbols?SYM:(english?EN:(shift?MM_SHIFT:MM));
-        for(String[] row:rows)addKeyRow(row);
+        if(english && !symbols){
+            buildEnglishKeyboard();
+        }else{
+            if(candidates.getVisibility()!=View.GONE)
+                panel.addView(candidates,new LinearLayout.LayoutParams(-1,dp(38)));
+            String[][] rows=symbols?SYM:(shift?MM_SHIFT:MM);
+            for(int i=0;i<rows.length;i++)addKeyRow(rows[i]);
+            buildDefaultBottomRow();
+        }
+    }
 
-        LinearLayout bottom=new LinearLayout(this); bottom.setGravity(Gravity.CENTER);
+    private void buildEnglishKeyboard(){
+        // The suggestion bar is truly absent while idle; it must not reserve a blank row.
+        if(candidates.getChildCount()>0){
+            candidates.setVisibility(View.VISIBLE);
+            panel.addView(candidates,new LinearLayout.LayoutParams(-1,dp(38)));
+        }else{
+            candidates.setVisibility(View.GONE);
+        }
+
+        addEnglishLetterRow(EN[0],"english-row-1",false);
+        addEnglishLetterRow(EN[1],"english-row-2",true);
+
+        LinearLayout third=new LinearLayout(this);
+        third.setGravity(Gravity.CENTER);
+        third.setContentDescription("english-row-3");
+        addEnglishSpecialKey(third,shift?"⇧":"⇧",1.35f,()->{shift=!shift;rebuild();});
+        for(String letter:EN[2]){
+            final String value=letter;
+            TextView key=key(shift?value.toUpperCase():value,false,17);
+            LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(0,dp(54),1f);
+            lp.setMargins(dp(2),dp(2),dp(2),dp(2));
+            third.addView(key,lp);
+            key.setOnClickListener(v->{typeText(shift?value.toUpperCase():value);if(shift){shift=false;rebuild();}});
+        }
+        addEnglishSpecialKey(third,"⌫",1.35f,this::backspace);
+        panel.addView(third,new LinearLayout.LayoutParams(-1,dp(58)));
+
+        LinearLayout bottom=new LinearLayout(this);
+        bottom.setGravity(Gravity.CENTER);
+        bottom.setContentDescription("english-bottom-row");
+        addEnglishBottom(bottom,"123",1.0f,()->{symbols=true;shift=false;rebuild();});
+        addEnglishBottom(bottom,"☺",.9f,()->finishWith("😊"));
+        addEnglishBottom(bottom,"🌐",.9f,()->{english=false;symbols=false;shift=false;typedBuffer="";rebuild();});
+        addEnglishBottom(bottom,"English",2.65f,()->finishWith(" "));
+        addEnglishBottom(bottom,".",.75f,()->finishWith("."));
+        addEnglishBottom(bottom,"↵",.9f,this::enterAction);
+        LinearLayout.LayoutParams bottomLp=new LinearLayout.LayoutParams(-1,dp(48));
+        bottomLp.topMargin=dp(2);
+        panel.addView(bottom,bottomLp);
+    }
+
+    private void addEnglishLetterRow(String[] letters,String description,boolean centered){
+        LinearLayout row=new LinearLayout(this);
+        row.setGravity(Gravity.CENTER);
+        row.setContentDescription(description);
+        if(centered){
+            row.setPadding(dp(5),0,dp(5),0);
+        }
+        for(String value:letters){
+            TextView key=key(shift?value.toUpperCase():value,false,17);
+            LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(0,dp(54),1f);
+            lp.setMargins(dp(centered?0.5f:2f),dp(2),dp(centered?0.5f:2f),dp(2));
+            row.addView(key,lp);
+            key.setOnClickListener(v->{typeText(shift?value.toUpperCase():value);if(shift){shift=false;rebuild();}});
+            key.setOnLongClickListener(v->{showAlternates(key,value);return true;});
+        }
+        LinearLayout.LayoutParams rowLp=new LinearLayout.LayoutParams(-1,dp(58));
+        panel.addView(row,rowLp);
+    }
+
+    private void addEnglishSpecialKey(LinearLayout row,String label,float weight,Runnable action){
+        TextView key=key(label,true,16);
+        LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(0,dp(54),weight);
+        lp.setMargins(dp(2),dp(2),dp(2),dp(2));
+        row.addView(key,lp);
+        key.setOnClickListener(v->action.run());
+    }
+
+    private void addEnglishBottom(LinearLayout row,String label,float weight,Runnable action){
+        TextView key=key(label,true,label.length()>5?11:(label.length()>3?12:15));
+        LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(0,dp(48),weight);
+        lp.setMargins(dp(2),0,dp(2),0);
+        row.addView(key,lp);
+        key.setOnClickListener(v->action.run());
+    }
+
+    private void buildDefaultBottomRow(){
+        LinearLayout bottom=new LinearLayout(this);
+        bottom.setGravity(Gravity.CENTER);
+        bottom.setContentDescription("keyboard-bottom-row");
         addBottom(bottom,english?"မြန်မာ":"ABC",1.05f,()->{english=!english;symbols=false;shift=false;typedBuffer="";rebuild();});
         addBottom(bottom,"⇧",.72f,()->{shift=!shift;rebuild();});
         addBottom(bottom,"☺",.72f,()->finishWith("😊"));
         addBottom(bottom,"space",2.25f,()->finishWith(" "));
         addBottom(bottom,"⌫",.85f,this::backspace);
         addBottom(bottom,"↵",.85f,this::enterAction);
-        panel.addView(bottom,new LinearLayout.LayoutParams(-1,dp(43)));
+        panel.addView(bottom,new LinearLayout.LayoutParams(-1,dp(48)));
     }
     private void addFunction(LinearLayout row,String label,Runnable action,float weight){
         TextView v=key(label,true,15); LinearLayout.LayoutParams p=new LinearLayout.LayoutParams(0,dp(29),weight);
