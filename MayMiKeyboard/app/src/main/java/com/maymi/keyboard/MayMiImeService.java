@@ -366,6 +366,7 @@ public class MayMiImeService extends InputMethodService {
         try{ ic.commitText("",1); }
         finally{ ic.endBatchEdit(); }
         typedBuffer=""; hasPendingThawetho=false;
+        currentSelStart=-1; currentSelEnd=-1;
         return true;
     }
 
@@ -395,7 +396,9 @@ public class MayMiImeService extends InputMethodService {
         ic.beginBatchEdit();
         try{ic.commitText("",1);}
         finally{ic.endBatchEdit();}
-        typedBuffer=""; hasPendingThawetho=false; refreshCandidates();
+        typedBuffer=""; hasPendingThawetho=false;
+        currentSelStart=-1; currentSelEnd=-1;
+        refreshCandidates();
         return true;
     }
 
@@ -445,12 +448,19 @@ public class MayMiImeService extends InputMethodService {
     private void chooseCandidate(String word){
         InputConnection ic=getCurrentInputConnection();if(ic==null)return;
         int count=typedBuffer.codePointCount(0,typedBuffer.length());
+        boolean selected=hasSelection(ic);
+        if(!selected && count>0){
+            CharSequence before=ic.getTextBeforeCursor(Math.max(24,typedBuffer.length()+4),0);
+            if(before==null || !before.toString().endsWith(typedBuffer))count=0;
+        }
         ic.beginBatchEdit();
         try{
-            if(count>0)ic.deleteSurroundingTextInCodePoints(count,0);
+            if(!selected && count>0)ic.deleteSurroundingTextInCodePoints(count,0);
             ic.commitText(word,1);
         }finally{ic.endBatchEdit();}
-        typedBuffer="";refreshCandidates();
+        typedBuffer=""; hasPendingThawetho=false;
+        currentSelStart=-1; currentSelEnd=-1;
+        refreshCandidates();
     }
     private void loadPaliDictionaryAsync(){
         if(paliLoaded)return;
