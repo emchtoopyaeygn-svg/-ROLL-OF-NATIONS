@@ -3176,6 +3176,17 @@ public class MayMiImeService extends InputMethodService {
                 display.add(slot,corrected);
             }
         }
+        if(editorHasText(getCurrentInputConnection())){
+            TextView selectAll=new TextView(this);
+            selectAll.setText("အားလုံးရွေး");selectAll.setTextSize(11);
+            selectAll.setTextColor(ink);selectAll.setGravity(Gravity.CENTER);
+            selectAll.setSingleLine(true);selectAll.setIncludeFontPadding(false);
+            selectAll.setBackground(createKeyBackground(true));
+            LinearLayout.LayoutParams selectParams=new LinearLayout.LayoutParams(0,dp(31),1f);
+            selectParams.setMargins(dp(2),dp(2),dp(2),dp(2));
+            candidates.addView(selectAll,selectParams);
+            bindActionKey(selectAll,()->selectAllText());
+        }
         for(int i=0;i<display.size();i++){
             String word=display.get(i);
             boolean primary=i==display.size()/2;
