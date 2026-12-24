@@ -508,10 +508,14 @@ public class MainActivity extends Activity {
     private LinearLayout.LayoutParams match(){return new LinearLayout.LayoutParams(-1,dp(48));}
     private Button makeButton(String text){
         Button b=new Button(this);b.setText(text);b.setAllCaps(false);b.setTextSize(14);b.setTextColor(Color.WHITE);
-        GradientDrawable d=new GradientDrawable(GradientDrawable.Orientation.LEFT_RIGHT,
-                new int[]{Color.rgb(56,62,91),Color.rgb(43,47,67)});
-        d.setCornerRadius(dp(13));d.setStroke(dp(1),Color.rgb(83,91,125));
-        b.setBackground(d);b.setElevation(dp(1));return b;
+        GradientDrawable d=liquidSettingsTheme
+                ?new GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM,
+                    new int[]{0xCC71839F,0xAA34445F})
+                :new GradientDrawable(GradientDrawable.Orientation.LEFT_RIGHT,
+                    new int[]{Color.rgb(56,62,91),Color.rgb(43,47,67)});
+        d.setCornerRadius(dp(13));
+        d.setStroke(dp(1),liquidSettingsTheme?0xBBDCEBFF:Color.rgb(83,91,125));
+        b.setBackground(d);b.setElevation(dp(liquidSettingsTheme?4:1));return b;
     }
 
 
