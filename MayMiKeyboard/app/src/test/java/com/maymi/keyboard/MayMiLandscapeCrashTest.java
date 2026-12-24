@@ -37,9 +37,9 @@ public class MayMiLandscapeCrashTest {
             landscape.orientation = Configuration.ORIENTATION_LANDSCAPE;
             service.onConfigurationChanged(landscape);
 
-            assertFalse("fullscreen extract mode must stay disabled",
+            assertTrue("landscape must enable Android extracted-text OK bar",
                     service.onEvaluateFullscreenMode());
-            assertNull("Android extract editor must not create the white OK bar",
+            assertNotNull("Android extract editor should use the platform default OK bar",
                     service.onCreateExtractTextView());
 
             assertEquals("test must exercise landscape resource configuration",
@@ -70,9 +70,9 @@ public class MayMiLandscapeCrashTest {
                     0, candidates.getLayoutParams().height);
             java.lang.reflect.Method keyDp = MayMiImeService.class.getDeclaredMethod("keyDp", int.class);
             keyDp.setAccessible(true);
-            int expectedRowHeight = (Integer) keyDp.invoke(service, 34);
+            int expectedRowHeight = (Integer) keyDp.invoke(service, 33);
             boolean compactRowFound = hasCompactCharacterRow(panel, expectedRowHeight);
-            assertTrue("compact 34dp character row must render with measurable key labels; "
+            assertTrue("compact 33dp character row must render with measurable key labels; "
                             + "expectedRowHeight=" + expectedRowHeight
                             + ", root=" + root.getMeasuredWidth() + "x" + root.getMeasuredHeight()
                             + ", panel=" + panel.getMeasuredWidth() + "x" + panel.getMeasuredHeight()
@@ -125,7 +125,7 @@ public class MayMiLandscapeCrashTest {
         ViewGroup.LayoutParams rowParams = candidateRow.getLayoutParams();
         int rowHeight = rowParams == null ? 0 : rowParams.height;
 
-        // Landscape's first Myanmar row has a 37dp wrapper around 34dp key cells.
+        // Landscape character rows and key cells use the compact 33dp target.
         // Accept that small wrapper allowance, but reject unrelated full-height panels.
         boolean compactPositiveRow = rowHeight > 0
                 && rowHeight <= expectedHeight + Math.max(1, expectedHeight / 10);
