@@ -45,7 +45,7 @@ public class MayMiCrashSafetyTest {
             android.view.ViewParent parent=current.getParent();
             current=parent instanceof View?(View)parent:null;
         }
-        return true;
+        return current==root;
     }
     @Test public void lifecycleAndEveryVisibleKeyboardControlSurviveTouch() {
         MayMiImeService service=Robolectric.buildService(MayMiImeService.class).create().get();
