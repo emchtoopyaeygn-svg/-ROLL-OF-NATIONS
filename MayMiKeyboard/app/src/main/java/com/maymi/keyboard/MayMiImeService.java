@@ -1146,20 +1146,25 @@ public class MayMiImeService extends InputMethodService {
             handwritingLanguage=english?"en-US":"my";rebuild();});
     }
     private void addSettingsShortcut(LinearLayout row){
-        LinearLayout tab=new LinearLayout(this);
-        tab.setGravity(Gravity.CENTER);
-        tab.setOrientation(LinearLayout.HORIZONTAL);
-        tab.setBackground(createKeyBackground(true));
-        TextView label=new TextView(this);
-        label.setText("ဆက်တင်");
-        label.setTextColor(ink);
-        label.setTextSize(14);
-        label.setTypeface(Typeface.create("sans-serif-medium",Typeface.BOLD));
-        styleToolbarLabel(label);
-        tab.addView(label,new LinearLayout.LayoutParams(-1,-1));
-        tab.setContentDescription("ကီးဘုတ် ဆက်တင်များ ဖွင့်ရန်");
-        row.addView(tab,mainToolbarTabParams());
-        bindActionKey(tab,()->{
+        // Keep Settings as a quiet corner affordance so the two main tools
+        // remain the visual focus of the toolbar.
+        FrameLayout button=new FrameLayout(this);
+        button.setBackgroundColor(Color.TRANSPARENT);
+        button.setContentDescription("ကီးဘုတ် ဆက်တင်များ ဖွင့်ရန်");
+
+        ImageView gear=new ImageView(this);
+        gear.setImageResource(R.drawable.ic_settings_24);
+        gear.setColorFilter(ink);
+        gear.setScaleType(ImageView.ScaleType.FIT_CENTER);
+        FrameLayout.LayoutParams iconParams=new FrameLayout.LayoutParams(
+                dp(20),dp(20),Gravity.CENTER);
+        button.addView(gear,iconParams);
+
+        LinearLayout.LayoutParams params=new LinearLayout.LayoutParams(
+                dp(34),dp(38),0f);
+        params.setMarginStart(dp(4));
+        row.addView(button,params);
+        bindActionKey(button,()->{
             try{
                 Intent intent=new Intent(this,MainActivity.class);
                 intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK|Intent.FLAG_ACTIVITY_CLEAR_TOP);
