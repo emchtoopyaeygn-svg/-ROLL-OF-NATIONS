@@ -33,7 +33,7 @@ public class MayMiFunctionButtonsTest {
         return null;
     }
     private static void tap(View view){
-        if(view==null)throw new AssertionError("Missing expected function key");
+        if(view==null)throw new AssertionError("Missing expected function key; caller must assert the exact expected key before tapping");
         view.layout(0,0,220,100);
         long now=android.os.SystemClock.uptimeMillis();
         view.dispatchTouchEvent(MotionEvent.obtain(now,now,MotionEvent.ACTION_DOWN,110,50,0));
