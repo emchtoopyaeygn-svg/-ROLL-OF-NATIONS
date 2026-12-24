@@ -17,6 +17,8 @@ import android.widget.HorizontalScrollView;
 import android.graphics.Color;
 import android.graphics.Typeface;
 import android.graphics.drawable.GradientDrawable;
+import android.graphics.drawable.LayerDrawable;
+import android.graphics.drawable.Drawable;
 import android.graphics.drawable.ColorDrawable;
 import android.os.Handler;
 import android.os.Looper;
@@ -105,7 +107,8 @@ public class MayMiImeService extends InputMethodService {
     @Override public View onCreateInputView(){
         loadPaliDictionaryAsync();
         panel=new LinearLayout(this); panel.setOrientation(LinearLayout.VERTICAL);
-        panel.setPadding(dp(4),dp(4),dp(4),dp(14)); panel.setBackgroundColor(bg);
+        panel.setPadding(dp(4),dp(4),dp(4),dp(14));
+        applyPanelFrame(panel);
         panel.setMinimumHeight(0);
         panel.setLayoutParams(new android.view.ViewGroup.LayoutParams(-1,-2));
         rebuild(); return panel;
@@ -274,7 +277,7 @@ public class MayMiImeService extends InputMethodService {
     private TextView key(String label,boolean function,int size){
         TextView v=new TextView(this); v.setText(label); v.setTextSize(size); v.setTextColor(ink);
         v.setGravity(Gravity.CENTER); v.setSingleLine(true); v.setTypeface(Typeface.DEFAULT);
-        v.setIncludeFontPadding(false); v.setBackground(round(function?functionBg:keyBg,dp(7)));
+        v.setIncludeFontPadding(false); v.setBackground(create3DKeyBackground(function?functionBg:keyBg,dp(7)));
         v.setElevation(dp(function?0:2));
         v.setOnTouchListener((view,event)->{
             if(event.getAction()==MotionEvent.ACTION_DOWN){
@@ -302,9 +305,67 @@ public class MayMiImeService extends InputMethodService {
         });
         return v;
     }
+    private static final int THEME_LIGHT=0, THEME_DARK=1, THEME_GLASS=2;
+
+    private int resolvedKeyboardTheme(){
+        android.content.SharedPreferences prefs=getSharedPreferences("maymi_settings",MODE_PRIVATE);
+        String value=prefs.getString("keyboard_theme",prefs.getString("theme","System"));
+        if(value==null)value="System";
+        String normalized=value.trim().toLowerCase(Locale.ROOT);
+        if(normalized.contains("glass"))return THEME_GLASS;
+        if(normalized.equals("light"))return THEME_LIGHT;
+        if(normalized.equals("dark"))return THEME_DARK;
+        int night=getResources().getConfiguration().uiMode & android.content.res.Configuration.UI_MODE_NIGHT_MASK;
+        return night==android.content.res.Configuration.UI_MODE_NIGHT_YES?THEME_DARK:THEME_LIGHT;
+    }
+
+    private int keyBorderColor(){
+        switch(resolvedKeyboardTheme()){
+            case THEME_LIGHT:return Color.rgb(100,116,139); // #64748B
+            case THEME_GLASS:return Color.argb(115,255,255,255); // #73FFFFFF
+            default:return Color.rgb(91,103,125); // #5B677D
+        }
+    }
+
+    private void applyPanelFrame(LinearLayout target){
+        int theme=resolvedKeyboardTheme();
+        int fill,border;
+        if(theme==THEME_LIGHT){
+            fill=Color.rgb(226,232,240); border=Color.rgb(148,163,184);
+        }else if(theme==THEME_GLASS){
+            fill=Color.argb(204,18,23,36); border=Color.argb(128,255,255,255);
+        }else{
+            fill=Color.rgb(17,22,34); border=Color.rgb(71,85,105);
+        }
+        GradientDrawable frame=new GradientDrawable();
+        frame.setColor(fill);
+        float r=dp(16);
+        frame.setCornerRadii(new float[]{r,r,r,r,0,0,0,0});
+        frame.setStroke(Math.max(2,Math.round(1.5f*getResources().getDisplayMetrics().density)),border);
+        target.setBackground(frame);
+        target.setClipToOutline(true);
+    }
+
+    /** One crisp outline on the key face; the 3.5dp depth lip has no stroke. */
+    private Drawable create3DKeyBackground(int color,int radius){
+        float density=getResources().getDisplayMetrics().density;
+        int stroke=Math.max(2,Math.round(1.2f*density));
+        int lipHeight=dp(3.5f);
+        GradientDrawable lip=new GradientDrawable();
+        lip.setColor(resolvedKeyboardTheme()==THEME_LIGHT?Color.rgb(148,163,184):Color.rgb(8,11,18));
+        lip.setCornerRadius(radius);
+        GradientDrawable face=new GradientDrawable();
+        face.setColor(color);
+        face.setCornerRadius(radius);
+        face.setStroke(stroke,keyBorderColor());
+        LayerDrawable layers=new LayerDrawable(new Drawable[]{lip,face});
+        layers.setLayerInset(1,0,0,0,lipHeight);
+        return layers;
+    }
+
     private GradientDrawable round(int color,int radius){
         GradientDrawable d=new GradientDrawable();d.setColor(color);d.setCornerRadius(radius);
-        d.setStroke(dp(1),Color.rgb(66,69,78));return d;
+        d.setStroke(Math.max(2,Math.round(1.2f*getResources().getDisplayMetrics().density)),keyBorderColor());return d;
     }
     private int dp(float n){return Math.round(n*getResources().getDisplayMetrics().density);}
     private void showPreview(View anchor,String value){
