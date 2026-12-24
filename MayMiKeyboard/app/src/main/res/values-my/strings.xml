@@ -20,6 +20,9 @@
     <string name="word_suggestions">စကားလုံး အကြံပြုချက်</string>
     <string name="myanmar_auto_correction">မြန်မာစာ သတ်ပုံအလိုအလျောက် ပြင်ဆင်ရန်</string>
     <string name="pending_validation_note">မှတ်ချက် — မြန်မာစာ သတ်ပုံအကြံပြုချက်များကို ထပ်မံစစ်ဆေးရန် ကျန်ရှိနေပါသေးတယ်။</string>
+    <string name="test_keyboard_title">စာစမ်းရိုက်ကြည့်ရန်</string>
+    <string name="test_keyboard_hint">ဒီနေရာတွင် ကီးဘုတ်ကို စမ်းရိုက်ကြည့်ပါ...</string>
+    <string name="clear">ရှင်းမည်</string>
     <string name="premium_title">MayMi Premium</string>
     <string name="premium_subtitle">မှန်ကြည်အပြင်အဆင် · အက်ပ်နှင့် ကီးဘုတ်</string>
     <string name="premium_active">✨ အထူးအသုံးပြုခွင့် ဖွင့်ပြီးပါပြီ (မှန်ကြည်အပြင်အဆင်)</string>
