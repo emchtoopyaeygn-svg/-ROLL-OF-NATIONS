@@ -868,12 +868,20 @@ public class MayMiImeService extends InputMethodService {
         if(emojiPicker){buildEmojiPanel();return;}
 
         rebuildStage="building top toolbar";
-        // Three equally weighted tabs: Pali, handwriting, and settings.
-        LinearLayout top=new LinearLayout(this); top.setGravity(Gravity.CENTER_VERTICAL);
+        // Premium Liquid Glass toolbar; the key rows below remain unchanged.
+        LinearLayout top=new LinearLayout(this);
+        top.setGravity(Gravity.CENTER_VERTICAL);
+        top.setPadding(dp(6),dp(4),dp(6),dp(4));
+        top.setClipToPadding(false);
+        top.setClipChildren(false);
         addPaliFunction(top);
         addHandwritingFunction(top);
         addSettingsShortcut(top);
-        panel.addView(top,new LinearLayout.LayoutParams(-1,dp(isLandscape()?32:42)));
+        panel.addView(top,new LinearLayout.LayoutParams(-1,dp(50)));
+
+        View toolbarSeparator=new View(this);
+        toolbarSeparator.setBackgroundColor(ink==Color.WHITE?0x22FFFFFF:0xFFCBD5E1);
+        panel.addView(toolbarSeparator,new LinearLayout.LayoutParams(-1,Math.max(1,dp(0.8f))));
 
         rebuildStage="building candidate strip";
         candidates=new LinearLayout(this);
@@ -1426,61 +1434,86 @@ public class MayMiImeService extends InputMethodService {
     }
 
 
-    private void addPaliFunction(LinearLayout row){
+    private GradientDrawable toolbarGlassDrawable(int fill,int stroke,float radius){
+        GradientDrawable drawable=new GradientDrawable();
+        drawable.setColor(fill);
+        drawable.setCornerRadius(dp(radius));
+        drawable.setStroke(Math.max(1,dp(1f)),stroke);
+        return drawable;
+    }
+    private void addToolbarTab(LinearLayout row,String title,int icon,boolean selected,
+            String description,Runnable action){
+        boolean dark=ink==Color.WHITE;
         LinearLayout tab=new LinearLayout(this);
         tab.setGravity(Gravity.CENTER);
         tab.setOrientation(LinearLayout.HORIZONTAL);
-        tab.setBackground(createKeyBackground(true));
-        tab.setPadding(0,0,0,0);
+        tab.setPadding(dp(7),0,dp(7),0);
+        int fill=selected?0x3338BDF8:(dark?0x24FFFFFF:0xFFF8FAFC);
+        int stroke=selected?0xFF60A5FA:(dark?0x4DFFFFFF:0xFF94A3B8);
+        tab.setBackground(toolbarGlassDrawable(fill,stroke,12f));
+        tab.setElevation(dp(selected?2.5f:1.2f));
+        ImageView glyph=new ImageView(this);
+        glyph.setImageResource(icon);
+        glyph.setColorFilter(selected?0xFF93C5FD:(dark?0xFFE2E8F0:0xFF475569));
+        glyph.setScaleType(ImageView.ScaleType.CENTER_INSIDE);
+        LinearLayout.LayoutParams iconParams=new LinearLayout.LayoutParams(dp(16),dp(16));
+        iconParams.setMarginEnd(dp(6));
+        tab.addView(glyph,iconParams);
         TextView label=new TextView(this);
-        label.setLayoutParams(new LinearLayout.LayoutParams(-1,-1));
-        label.setText(isEnUi?"Conjuncts":"ပါဠ်ဆင့်");
-        label.setTextColor(ink);
-        label.setTextSize(12);
-        applyKeyboardFont(label);
-        styleToolbarLabel(label);
-        tab.addView(label);
-        row.addView(tab,mainToolbarTabParams());
-        tab.setContentDescription(isEnUi?"Open stacked conjuncts":"ပါဠ်ဆင့်စာလုံးများ ဖွင့်ရန်");
-        bindActionKey(tab,this::showPaliPanel);
+        label.setText(title);
+        label.setTextColor(selected?(dark?Color.WHITE:0xFF174A72):(dark?Color.WHITE:0xFF1E293B));
+        label.setTextSize(13.5f);
+        label.setGravity(Gravity.CENTER);
+        label.setIncludeFontPadding(false);
+        label.setPadding(0,0,0,0);
+        label.setMaxLines(1);
+        label.setSingleLine(true);
+        if(!isEnUi)applyKeyboardFont(label);
+        else label.setTypeface(Typeface.create("sans-serif-medium",Typeface.NORMAL));
+        tab.addView(label,new LinearLayout.LayoutParams(-2,dp(42)));
+        LinearLayout.LayoutParams params=mainToolbarTabParams();
+        params.height=dp(42);
+        params.setMargins(0,0,dp(6),0);
+        row.addView(tab,params);
+        tab.setContentDescription(description);
+        bindActionKey(tab,action);
+    }
+    private void addPaliFunction(LinearLayout row){
+        addToolbarTab(row,isEnUi?"Conjuncts":"ပါဠ်ဆင့်",R.drawable.ic_toolbar_conjuncts_24,
+                paliMode,isEnUi?"Open stacked conjuncts":"ပါဠ်ဆင့်စာလုံးများ ဖွင့်ရန်",
+                this::showPaliPanel);
     }
     private void addHandwritingFunction(LinearLayout row){
-        LinearLayout tab=new LinearLayout(this);
-        tab.setGravity(Gravity.CENTER);
-        tab.setOrientation(LinearLayout.HORIZONTAL);
-        tab.setBackground(createKeyBackground(true));
-        tab.setPadding(0,0,0,0);
-        TextView label=new TextView(this);
-        label.setText(isEnUi?"Handwriting":"လက်ရေး");
-        label.setTextColor(ink);
-        label.setTextSize(12);
-        label.setTypeface(Typeface.create("sans-serif-medium",Typeface.NORMAL));
-        label.setGravity(Gravity.CENTER);
-        styleToolbarLabel(label);
-        tab.addView(label,new LinearLayout.LayoutParams(-1,-1));
-        row.addView(tab,mainToolbarTabParams());
-        tab.setContentDescription(isEnUi?"Handwriting input":"လက်ရေးထည့်သွင်းမှု");
-        bindActionKey(tab,()->{exitHandwritingMode();handwriting=true;isHandwritingMode=true;
-            handwritingLanguage=english?"en-US":"my";rebuild();});
+        addToolbarTab(row,isEnUi?"Handwriting":"လက်ရေး",R.drawable.ic_toolbar_handwriting_24,
+                handwriting,isEnUi?"Handwriting input":"လက်ရေးထည့်သွင်းမှု",()->{
+                    exitHandwritingMode();handwriting=true;isHandwritingMode=true;
+                    handwritingLanguage=english?"en-US":"my";rebuild();
+                });
     }
     private void addSettingsShortcut(LinearLayout row){
-        // Compact top-right tools: borderless clipboard first, Settings gear second.
+        boolean dark=ink==Color.WHITE;
         LinearLayout tools=new LinearLayout(this);
         tools.setGravity(Gravity.CENTER);
         tools.setOrientation(LinearLayout.HORIZONTAL);
+        tools.setBackground(toolbarGlassDrawable(dark?0x1FFFFFFF:0xFFF1F5F9,
+                dark?0x38FFFFFF:0xFF94A3B8,12f));
+        tools.setElevation(dp(1f));
+        int toolbarIconTint=dark?0xFFE2E8F0:0xFF475569;
+
         FrameLayout clipboardButton=new FrameLayout(this);
         clipboardButton.setBackgroundColor(Color.TRANSPARENT);
         clipboardButton.setContentDescription(isEnUi?"Clipboard history":"ကူးထားသောစာများ");
         ImageView clipboard=new ImageView(this);
         clipboard.setImageResource(R.drawable.ic_clipboard_24);
-        int toolbarIconTint=ink==Color.WHITE?0xFFE2E8F0:0xFF475569;
         clipboard.setColorFilter(toolbarIconTint);
         clipboard.setScaleType(ImageView.ScaleType.CENTER_INSIDE);
         clipboardButton.addView(clipboard,new FrameLayout.LayoutParams(dp(20),dp(20),Gravity.CENTER));
-        LinearLayout.LayoutParams clipboardParams=new LinearLayout.LayoutParams(dp(36),dp(40));
-        clipboardParams.setMargins(0,0,dp(2),0);
-        tools.addView(clipboardButton,clipboardParams);
+        tools.addView(clipboardButton,new LinearLayout.LayoutParams(dp(36),dp(38)));
         bindActionKey(clipboardButton,this::showClipboardHistory);
+
+        View divider=new View(this);
+        divider.setBackgroundColor(dark?0x38FFFFFF:0xFF94A3B8);
+        tools.addView(divider,new LinearLayout.LayoutParams(Math.max(1,dp(0.8f)),dp(22)));
 
         FrameLayout button=new FrameLayout(this);
         button.setBackgroundColor(Color.TRANSPARENT);
@@ -1489,12 +1522,10 @@ public class MayMiImeService extends InputMethodService {
         gear.setImageResource(R.drawable.ic_settings_24);
         gear.setColorFilter(toolbarIconTint);
         gear.setScaleType(ImageView.ScaleType.CENTER_INSIDE);
-        FrameLayout.LayoutParams iconParams=new FrameLayout.LayoutParams(dp(20),dp(20),Gravity.CENTER);
-        button.addView(gear,iconParams);
-        tools.addView(button,new LinearLayout.LayoutParams(dp(36),dp(40)));
+        button.addView(gear,new FrameLayout.LayoutParams(dp(20),dp(20),Gravity.CENTER));
+        tools.addView(button,new LinearLayout.LayoutParams(dp(36),dp(38)));
 
-        LinearLayout.LayoutParams params=new LinearLayout.LayoutParams(dp(74),dp(40),0f);
-        params.setMarginStart(dp(2));
+        LinearLayout.LayoutParams params=new LinearLayout.LayoutParams(dp(73),dp(38),0f);
         row.addView(tools,params);
         bindActionKey(button,()->{
             try{
@@ -1621,8 +1652,8 @@ public class MayMiImeService extends InputMethodService {
         return createKeyBackground(true);
     }
     private LinearLayout.LayoutParams mainToolbarTabParams(){
-        LinearLayout.LayoutParams params=new LinearLayout.LayoutParams(0,dp(isLandscape()?32:40),1f);
-        params.setMargins(0,0,dp(4),0);
+        LinearLayout.LayoutParams params=new LinearLayout.LayoutParams(0,dp(42),1f);
+        params.setMargins(0,0,dp(6),0);
         return params;
     }
     private void styleToolbarLabel(TextView label){
