@@ -162,6 +162,48 @@ public class MayMiEnglishLayoutTest {
         }
     }
 
+    @Test public void allCharacterModesKeepNaturalLandscapeKeyHeights() throws Exception {
+        ServiceController<MayMiImeService> controller =
+                Robolectric.buildService(MayMiImeService.class).create();
+        try {
+            MayMiImeService service=controller.get();
+            android.content.res.Configuration config=service.getResources().getConfiguration();
+            config.orientation=android.content.res.Configuration.ORIENTATION_LANDSCAPE;
+            service.getResources().updateConfiguration(config,service.getResources().getDisplayMetrics());
+            FrameLayout root=(FrameLayout)service.onCreateInputView();
+            float density=root.getResources().getDisplayMetrics().density;
+            int width=Math.round(720*density);
+            int height=Math.round(360*density);
+            String[] modes={"myanmar","english","symbols"};
+            for(String mode:modes){
+                setBoolean(service,"english","english".equals(mode));
+                setBoolean(service,"symbols","symbols".equals(mode));
+                setBoolean(service,"shift",false);
+                invokeRebuild(service);
+                root.measure(View.MeasureSpec.makeMeasureSpec(width,View.MeasureSpec.EXACTLY),
+                        View.MeasureSpec.makeMeasureSpec(height,View.MeasureSpec.AT_MOST));
+                root.layout(0,0,root.getMeasuredWidth(),root.getMeasuredHeight());
+                LinearLayout body=(LinearLayout)getField(service,"keyboardBodyContainer");
+                assertEquals("Fixed landscape body for "+mode,dp(root,190),
+                        ((LinearLayout.LayoutParams)body.getLayoutParams()).height);
+                int[] rows="myanmar".equals(mode)?new int[]{0,2,4,6}:new int[]{0,1,2};
+                for(int i=0;i<rows.length;i++){
+                    LinearLayout row=(LinearLayout)body.getChildAt(rows[i]);
+                    View key=row.getChildAt(0);
+                    assertEquals(mode+" row "+i+" keeps 36dp character keys",dp(root,36),
+                            ((LinearLayout.LayoutParams)key.getLayoutParams()).height);
+                    assertEquals(dp(root,36),key.getMeasuredHeight());
+                }
+                if(!"myanmar".equals(mode)){
+                    assertEquals(Gravity.BOTTOM|Gravity.CENTER_HORIZONTAL,body.getGravity());
+                    assertEquals(dp(root,49),body.getChildAt(0).getTop());
+                }
+            }
+        } finally {
+            controller.destroy();
+        }
+    }
+
     private static void assertEnglishRow(LinearLayout row, String letters, View root) {
         assertEquals(View.VISIBLE, row.getVisibility());
         assertTrue("English row has no height", row.getMeasuredHeight() > 0);
