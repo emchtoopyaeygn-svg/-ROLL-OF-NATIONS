@@ -1552,7 +1552,7 @@ public class MayMiImeService extends InputMethodService {
         return createKeyBackground(true);
     }
     private LinearLayout.LayoutParams mainToolbarTabParams(){
-        LinearLayout.LayoutParams params=new LinearLayout.LayoutParams(0,dp(40),1f);
+        LinearLayout.LayoutParams params=new LinearLayout.LayoutParams(0,dp(isLandscape()?32:40),1f);
         params.setMargins(0,0,dp(4),0);
         return params;
     }
