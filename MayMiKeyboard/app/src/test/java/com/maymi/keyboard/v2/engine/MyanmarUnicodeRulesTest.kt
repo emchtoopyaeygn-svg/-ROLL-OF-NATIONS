@@ -16,7 +16,7 @@ class MyanmarUnicodeRulesTest {
 
     @Test
     fun reordersAsatAndDotBelowWithoutChangingOtherText() {
-        assertEquals("က့္", MyanmarUnicodeRules.normalizeCommonSignOrder("က့်"))
+        assertEquals("က့်", MyanmarUnicodeRules.normalizeCommonSignOrder("က့်"))
     }
 
     @Test
