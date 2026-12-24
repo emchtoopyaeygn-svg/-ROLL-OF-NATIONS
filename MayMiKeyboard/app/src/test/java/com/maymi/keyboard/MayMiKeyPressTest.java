@@ -95,6 +95,28 @@ public class MayMiKeyPressTest {
                 recording.committed.toString().contains(" "));
     }
 
+    @Test public void horizontalSpacebarSwipeMovesCursorInsteadOfSwitchingLanguageOrTypingSpace() throws Exception {
+        MayMiImeService service = Robolectric.buildService(MayMiImeService.class).create().get();
+        RecordingConnection recording = new RecordingConnection();
+        attachConnection(service, recording.proxy());
+        View root = service.onCreateInputView();
+        View spacebar = find(root, "မြန်မာ");
+        assertNotNull("Spacebar must be present", spacebar);
+        spacebar.layout(0, 0, 220, 100);
+        recording.calls.clear();
+        long now = android.os.SystemClock.uptimeMillis();
+        spacebar.dispatchTouchEvent(MotionEvent.obtain(now, now,
+                MotionEvent.ACTION_DOWN, 100, 50, 0));
+        spacebar.dispatchTouchEvent(MotionEvent.obtain(now, now + 30,
+                MotionEvent.ACTION_MOVE, 140, 50, 0));
+        spacebar.dispatchTouchEvent(MotionEvent.obtain(now, now + 60,
+                MotionEvent.ACTION_UP, 140, 50, 0));
+        assertTrue("Horizontal spacebar swipe must move the editor cursor",
+                recording.calls.contains("sendKeyEvent"));
+        assertFalse("Trackpad swipe must not insert a space",
+                recording.committed.toString().contains(" "));
+    }
+
     @Test public void backspaceAndEnterDispatchToInputConnection() throws Exception {
         MayMiImeService service = Robolectric.buildService(MayMiImeService.class).create().get();
         RecordingConnection recording = new RecordingConnection();
