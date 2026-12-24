@@ -1,28 +1,27 @@
 package com.maymi.keyboard;
 
-import android.content.Context;
-import android.content.SharedPreferences;
-
+/** Process-local OTP handoff. Nothing is written to disk, so codes cannot survive a process restart. */
 final class SmsOtpStore {
-    private static final String PREFS="maymi_sms_otp";
-    private static final String CODE="latestOtpCode";
-    private static final String TIME="latestOtpTimestamp";
-    private static final long TTL_MS=90_000L;
-    static final class Otp { final String code; final long timestamp; Otp(String c,long t){code=c;timestamp=t;} }
+    private static final long TTL_MS=60_000L;
+    private static volatile String code;
+    private static volatile long timestamp;
+    static final class Otp {
+        final String code; final long timestamp;
+        Otp(String code,long timestamp){this.code=code;this.timestamp=timestamp;}
+    }
     private SmsOtpStore(){}
-    static void save(Context context,String code,long timestamp){
-        context.getApplicationContext().getSharedPreferences(PREFS,Context.MODE_PRIVATE).edit()
-                .putString(CODE,code).putLong(TIME,timestamp).apply();
-        MayMiImeService.notifySmsOtpReceived(code,timestamp);
+    static synchronized void save(android.content.Context context,String value,long receivedAt){
+        if(value==null||!value.matches("\\d{4,6}")||receivedAt<=0L)return;
+        long age=System.currentTimeMillis()-receivedAt;
+        if(age<0L||age>=TTL_MS)return;
+        code=value;timestamp=receivedAt;
+        MayMiImeService.notifySmsOtpReceived(value,receivedAt);
     }
-    static Otp getValid(Context context){
-        SharedPreferences p=context.getApplicationContext().getSharedPreferences(PREFS,Context.MODE_PRIVATE);
-        String code=p.getString(CODE,null);long timestamp=p.getLong(TIME,0L);
-        long age=System.currentTimeMillis()-timestamp;
-        if(code==null||!code.matches("\\d{4,8}")||timestamp<=0L||age<0L||age>=TTL_MS){clear(context);return null;}
-        return new Otp(code,timestamp);
+    static Otp getValid(android.content.Context context){
+        String current=code;long received=timestamp;
+        long age=System.currentTimeMillis()-received;
+        if(current==null||received<=0L||age<0L||age>=TTL_MS){clear(context);return null;}
+        return new Otp(current,received);
     }
-    static void clear(Context context){
-        context.getApplicationContext().getSharedPreferences(PREFS,Context.MODE_PRIVATE).edit().remove(CODE).remove(TIME).apply();
-    }
+    static synchronized void clear(android.content.Context context){code=null;timestamp=0L;}
 }
