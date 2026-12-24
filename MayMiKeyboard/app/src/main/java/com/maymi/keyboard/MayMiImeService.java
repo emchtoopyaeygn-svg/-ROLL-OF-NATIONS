@@ -599,8 +599,8 @@ public class MayMiImeService extends InputMethodService {
         String symbolLabel=symbols?(english?"ABC":"ကခဂ"):(english?"123":"၁၂၃");
         String spaceLabel=english?"English":"မြန်မာ";
         addBottom(bottom,symbolLabel,1.4f,()->{symbols=!symbols;shift=false;rebuild();});
-        addBottomIcon(bottom,R.drawable.ic_keyboard_emoji,"Emoji",1.0f,this::showEmojiPicker);
-        addBottomIcon(bottom,R.drawable.ic_keyboard_globe,"ဘာသာစကားပြောင်းရန်",1.0f,this::cycleInputMode);
+        addBottomIcon(bottom,R.drawable.ic_keyboard_emoji,isEnUi?"Emoji":"အီမိုဂျီ",1.0f,this::showEmojiPicker);
+        addBottomIcon(bottom,R.drawable.ic_keyboard_globe,isEnUi?"Switch language":"ဘာသာစကားပြောင်းရန်",1.0f,this::cycleInputMode);
         addSpacebarKey(bottom,spaceLabel,3.2f,()->{
             finishWith(" ");
         });
@@ -610,7 +610,7 @@ public class MayMiImeService extends InputMethodService {
         }else{
             addBottom(bottom,".",1.0f,()->finishWith("."));
         }
-        addBottomIcon(bottom,R.drawable.ic_keyboard_enter,"Enter",1.5f,this::enterAction);
+        addBottomIcon(bottom,R.drawable.ic_keyboard_enter,isEnUi?"Enter":"ရိုက်သွင်းရန်",1.5f,this::enterAction);
         panel.addView(bottom,new LinearLayout.LayoutParams(-1,dp(isLandscape()?33:48)));
     }
     private void addMainRowGap(){
@@ -1363,7 +1363,7 @@ public class MayMiImeService extends InputMethodService {
                 int actionType=event.getActionMasked();
                 if(actionType==MotionEvent.ACTION_DOWN){
                     if(vibrationEnabled)view.performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP);
-                    if("Space".equals(label))playKeySound(AudioManager.FX_KEYPRESS_SPACEBAR);
+                    if("Space".equals(label)||"အကွာအဝေး".equals(label))playKeySound(AudioManager.FX_KEYPRESS_SPACEBAR);
                     else playKeySound(AudioManager.FX_KEYPRESS_STANDARD);
                     view.setPressed(true);view.setScaleX(.96f);view.setScaleY(.96f);view.setTranslationY(dp(2));
                     return true;
@@ -1723,7 +1723,7 @@ public class MayMiImeService extends InputMethodService {
         symbolsKey.setContentDescription(isEnUi?"Open symbols":"သင်္ကေတများ ဖွင့်ရန်");
         addPaliBottomView(bottom,symbolsKey,1.65f);
         bindActionKey(symbolsKey,()->{paliMode=false;symbols=true;shift=false;rebuild();});
-        addPaliBottomIcon(bottom,R.drawable.ic_keyboard_emoji,"Emoji",1.0f,this::showEmojiPicker);
+        addPaliBottomIcon(bottom,R.drawable.ic_keyboard_emoji,isEnUi?"Emoji":"အီမိုဂျီ",1.0f,this::showEmojiPicker);
         addPaliBottomIcon(bottom,R.drawable.ic_keyboard_globe,isEnUi?"Switch language":"ဘာသာစကားပြောင်းရန်",1.0f,this::cycleInputMode);
         TextView space=key("ပါဠိ",true,15);
         applyKeyboardFont(space);
@@ -1733,8 +1733,8 @@ public class MayMiImeService extends InputMethodService {
         addPaliPunctuationBottom(bottom,"၊",1.0f);
         addPaliBottomView(bottom,key("။",true,15),1.0f);
         bindActionKey(bottom.getChildAt(bottom.getChildCount()-1),()->finishWith("။"));
-        addPaliBottomIcon(bottom,R.drawable.ic_keyboard_backspace,"Backspace",1.4f,this::backspace);
-        addPaliBottomIcon(bottom,R.drawable.ic_return_24,"Enter",1.5f,this::enterAction);
+        addPaliBottomIcon(bottom,R.drawable.ic_keyboard_backspace,isEnUi?"Backspace":"ဖျက်ရန်",1.4f,this::backspace);
+        addPaliBottomIcon(bottom,R.drawable.ic_return_24,isEnUi?"Enter":"ရိုက်သွင်းရန်",1.5f,this::enterAction);
         panel.addView(bottom,new LinearLayout.LayoutParams(-1,dp(48)));
     }
 
@@ -1939,7 +1939,7 @@ public class MayMiImeService extends InputMethodService {
         addBottom(actions,handwritingClearText(),1f,this::clearHandwritingInput);
         addHandwritingIconAction(actions,R.drawable.ic_undo_24,0.8f,this::undoHandwritingStroke);
         addHandwritingIconAction(actions,R.drawable.ic_redo_24,0.8f,this::redoHandwritingStroke);
-        addBottom(actions,"Space",1.2f,this::finishHandwritingAndTypeSpace);
+        addBottom(actions,isEnUi?"Space":"အကွာအဝေး",1.2f,this::finishHandwritingAndTypeSpace);
         addHandwritingIconAction(actions,R.drawable.ic_backspace_24,0.8f,this::backspaceHandwriting);
         addHandwritingIconAction(actions,R.drawable.ic_return_24,0.8f,()->{finishHandwritingInput();enterAction();});
         handwritingContainer.addView(actions,new LinearLayout.LayoutParams(-1,dp(48)));
@@ -2880,12 +2880,12 @@ public class MayMiImeService extends InputMethodService {
                 setCandidatesStripVisible(false);
                 return;
             }
-            if(mode==LanguageMode.MYANMAR&&!symbols){
+            if((mode==LanguageMode.MYANMAR||mode==LanguageMode.ENGLISH)&&!symbols){
                 setCandidatesStripVisible(true);
                 renderQuickPhraseChips();
                 return;
             }
-            if(mode==LanguageMode.ENGLISH||symbols){
+            if(symbols){
                 if(editorHasText(getCurrentInputConnection())){
                     setCandidatesStripVisible(true);
                     renderSelectAllChip();
@@ -3199,7 +3199,7 @@ public class MayMiImeService extends InputMethodService {
     private void renderCandidateWords(List<String> words){
         if(candidates==null)return;
         List<String> display=words;
-        StringBuilder renderKeyBuilder=new StringBuilder(currentLanguageMode().name());
+        StringBuilder renderKeyBuilder=new StringBuilder(currentLanguageMode().name()).append("|ui:").append(isEnUi);
         for(String value:display)renderKeyBuilder.append('|').append(value);
         String renderKey=renderKeyBuilder.toString();
         if(renderKey.equals(lastRenderedSuggestionKey))return;
