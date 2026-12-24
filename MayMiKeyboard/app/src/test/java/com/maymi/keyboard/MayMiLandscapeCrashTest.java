@@ -18,7 +18,7 @@ import org.robolectric.RobolectricTestRunner;
 import org.robolectric.android.controller.ServiceController;
 import org.robolectric.annotation.Config;
 
-/** Regression coverage for landscape IME creation and game-chat fullscreen extraction. */
+/** Regression coverage for landscape IME creation with the host app's native chat editor. */
 @RunWith(RobolectricTestRunner.class)
 @Config(sdk = 33, qualifiers = "land-hdpi")
 public class MayMiLandscapeCrashTest {
@@ -37,19 +37,8 @@ public class MayMiLandscapeCrashTest {
             landscape.orientation = Configuration.ORIENTATION_LANDSCAPE;
             service.onConfigurationChanged(landscape);
 
-            assertTrue("landscape must enable compact extracted-text bar",
+            assertFalse("landscape must not show a fullscreen extract editor or duplicate OK/SEND bar",
                     service.onEvaluateFullscreenMode());
-            View extractView=service.onCreateExtractTextView();
-            assertTrue("extract view must be a compact horizontal bar",extractView instanceof LinearLayout);
-            assertEquals("extract bar must be exactly 46dp high",
-                    dp(service,46),extractView.getLayoutParams().height);
-            android.inputmethodservice.ExtractEditText extractEditor=
-                    extractView.findViewById(android.R.id.inputExtractEditText);
-            assertNotNull("extract editor must use the platform extract editor ID",extractEditor);
-            assertTrue("extract editor must remain single-line",extractEditor.isSingleLine());
-            android.widget.Button extractAction=
-                    extractView.findViewById(android.R.id.inputExtractAction);
-            assertNotNull("compact extract bar must include its OK/SEND action",extractAction);
 
             assertEquals("test must exercise landscape resource configuration",
                     Configuration.ORIENTATION_LANDSCAPE,
