@@ -531,12 +531,12 @@ public class MayMiImeService extends InputMethodService {
             if(service.smsOtpExpiryRunnable!=null)service.handler.removeCallbacks(service.smsOtpExpiryRunnable);
             final String expected=code;
             service.smsOtpExpiryRunnable=()->{
-                if(expected.equals(service.smsOtpCode)&&System.currentTimeMillis()-service.smsOtpTimestamp>=90_000L){
+                if(expected.equals(service.smsOtpCode)&&System.currentTimeMillis()-service.smsOtpTimestamp>=60_000L){
                     service.smsOtpCode=null;service.smsOtpTimestamp=0L;service.smsOtpExpiryRunnable=null;
                     service.refreshCandidates();
                 }
             };
-            service.handler.postDelayed(service.smsOtpExpiryRunnable,90_000L);
+            service.handler.postDelayed(service.smsOtpExpiryRunnable,60_000L);
             service.lastRenderedSuggestionKey="";service.refreshCandidates();
         });
     }
@@ -617,14 +617,15 @@ public class MayMiImeService extends InputMethodService {
         try{
             if(!clipboardManager.hasPrimaryClip())return;
             ClipData clip=clipboardManager.getPrimaryClip();
-            if(clip==null||clip.getItemCount()==0)return;
+            if(clip==null||clip.getItemCount()==0||clip.getDescription()==null)return;
+            long copiedAt=android.os.Build.VERSION.SDK_INT>=24?clip.getDescription().getTimestamp():0L;
+            long age=System.currentTimeMillis()-copiedAt;
+            if(copiedAt<=0L||age<0L||age>=45_000L)return;
             CharSequence copied=clip.getItemAt(0).coerceToText(this);
             if(copied==null)return;
-            java.util.regex.Matcher matcher=java.util.regex.Pattern
-                    .compile("(?<!\\d)(\\d{4,8})(?!\\d)")
-                    .matcher(copied.toString());
-            if(!matcher.find())return;
-            clipboardOtpCode=matcher.group(1);
+            String exact=copied.toString().trim();
+            if(!exact.matches("\\d{4,6}"))return;
+            clipboardOtpCode=exact;
             final String expected=clipboardOtpCode;
             clipboardOtpExpiryRunnable=()->{
                 if(expected.equals(clipboardOtpCode)){
@@ -632,7 +633,7 @@ public class MayMiImeService extends InputMethodService {
                     refreshCandidates();
                 }
             };
-            handler.postDelayed(clipboardOtpExpiryRunnable,60_000L);
+            handler.postDelayed(clipboardOtpExpiryRunnable,45_000L-age);
         }catch(Throwable t){logImeFailure("detect clipboard OTP",t);}
     }
 
