@@ -941,7 +941,7 @@ public class MayMiImeService extends InputMethodService {
             String symbolLabel=symbolsMode?(englishMode?"ABC":"ကခဂ"):(englishMode?"123":"၁၂၃");
             String spaceLabel=englishMode?"English":"မြန်မာ";
             addBottom(bottom,symbolLabel,1.4f,()->{
-                symbols=!symbols;shift=false;rebuild();
+                symbols=!symbols;shift=false;refreshCachedMode();
             });
             addBottomIcon(bottom,R.drawable.ic_keyboard_emoji,isEnUi?"Emoji":"အီမိုဂျီ",1.0f,this::showEmojiPicker);
             addBottomIcon(bottom,R.drawable.ic_keyboard_globe,isEnUi?"Switch language":"ဘာသာစကားပြောင်းရန်",1.0f,this::cycleInputMode);
@@ -955,6 +955,13 @@ public class MayMiImeService extends InputMethodService {
         }finally{
             panel=previousPanel;english=previousEnglish;symbols=previousSymbols;shift=previousShift;
         }
+    }
+
+    private void refreshCachedMode(){
+        if(keyboardBodyContainer!=null&&cachedKeyboardSignature.equals(buildKeyboardCacheSignature())){
+            updateEnglishLetterCase();
+            updateCachedBodyVisibility();
+        }else rebuild();
     }
 
     private void updateCachedBodyVisibility(){
@@ -1322,7 +1329,7 @@ public class MayMiImeService extends InputMethodService {
             else if(lastEnglishShiftTap>0&&now-lastEnglishShiftTap<=350){englishCapsLock=true;shift=true;}
             else{shift=!shift;}
             lastEnglishShiftTap=now;
-            rebuild();
+            updateEnglishLetterCase();
         });
     }
     private void addSymbolNumberRow(){
@@ -1359,7 +1366,7 @@ public class MayMiImeService extends InputMethodService {
     }
     private void addMyanmarActionRow(){
         LinearLayout row=new LinearLayout(this);row.setGravity(Gravity.CENTER);
-        addActionIconKey(row,R.drawable.ic_keyboard_shift,"Shift",1.4f,()->{shift=true;rebuild();});
+        addActionIconKey(row,R.drawable.ic_keyboard_shift,"Shift",1.4f,()->{shift=true;refreshCachedMode();});
         for(String value:MM[3]){
             TextView v=key(value,false,19);
             LinearLayout.LayoutParams p=new LinearLayout.LayoutParams(0,dp(isLandscape()?36:52),1f);
@@ -1372,7 +1379,7 @@ public class MayMiImeService extends InputMethodService {
     }
     private void addMyanmarShiftActionRow(){
         LinearLayout row=new LinearLayout(this);row.setGravity(Gravity.CENTER);
-        addActionIconKey(row,R.drawable.ic_keyboard_shift,"Shift Active",1.4f,()->{shift=false;rebuild();});
+        addActionIconKey(row,R.drawable.ic_keyboard_shift,"Shift Active",1.4f,()->{shift=false;refreshCachedMode();});
         for(String value:MM_SHIFT[3]){
             TextView v=key(value,false,19);
             LinearLayout.LayoutParams p=new LinearLayout.LayoutParams(0,dp(isLandscape()?36:52),1f);
@@ -1479,7 +1486,7 @@ public class MayMiImeService extends InputMethodService {
         english=!english;
         paliMode=false;
         symbols=false;shift=false;englishCapsLock=false;lastEnglishShiftTap=0;typedBuffer="";
-        rebuild();
+        refreshCachedMode();
     }
 
 
