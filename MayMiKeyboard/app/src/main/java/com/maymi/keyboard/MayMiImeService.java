@@ -321,18 +321,17 @@ public class MayMiImeService extends InputMethodService {
         if(clipboardManager!=null)clipboardManager.addPrimaryClipChangedListener(clipboardListener);
         applyKeyboardPreferences();
         preferenceListener=(prefs,key)->{
-            // Every preference change re-reads the premium gate and active theme.
-            applyKeyboardPreferences();
-            if("input_language_mode".equals(key))applyInputLanguagePreference();
-            if("app_ui_lang".equals(key)){
-                boolean nextIsEn="en".equals(prefs.getString("app_ui_lang","my"));
-                handler.post(()->{
-                    isEnUi=nextIsEn;
-                    if(panel!=null)rebuild();
-                });
-                return;
-            }
-            if(panel!=null)rebuild();
+            // Preference callbacks can originate from the Settings Activity.
+            // Apply colors and rebuild the IME only on its UI thread so the
+            // currently visible toolbar and keycaps cannot retain stale theme state.
+            handler.post(()->{
+                if(serviceDestroyed)return;
+                if("app_ui_lang".equals(key))
+                    isEnUi="en".equals(prefs.getString("app_ui_lang","my"));
+                applyKeyboardPreferences();
+                if("input_language_mode".equals(key))applyInputLanguagePreference();
+                if(panel!=null)rebuild();
+            });
         };
         keyboardPrefs.registerOnSharedPreferenceChangeListener(preferenceListener);
         initializeDictionaryServicesAsync();
