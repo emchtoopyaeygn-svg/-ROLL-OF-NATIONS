@@ -2996,10 +2996,13 @@ public class MayMiImeService extends InputMethodService {
 
     private void invalidatePersonalSuggestionCache(String word,boolean englishMode) {
         String namespace=englishMode?"ENGLISH:":"MYANMAR:";
+        String learned=englishMode?word.toLowerCase(Locale.ROOT):word;
         java.util.Map<String,List<String>> cached=suggestionL1Cache.snapshot();
         for(String key:cached.keySet()){
-            if(key.startsWith(namespace)&&word.startsWith(key.substring(namespace.length())))
-                suggestionL1Cache.remove(key);
+            if(!key.startsWith(namespace))continue;
+            String cachedPrefix=key.substring(namespace.length());
+            if(englishMode)cachedPrefix=cachedPrefix.toLowerCase(Locale.ROOT);
+            if(learned.startsWith(cachedPrefix))suggestionL1Cache.remove(key);
         }
     }
 
