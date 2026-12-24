@@ -105,6 +105,7 @@ public class MayMiImeService extends InputMethodService {
     private SharedPreferences keyboardPrefs;
     private SharedPreferences.OnSharedPreferenceChangeListener preferenceListener;
     private boolean soundEnabled=true, vibrationEnabled=true, popupEnabled=true, suggestionsEnabled=true, liquidGlassTheme=false;
+    private volatile boolean isEnUi=false;
     private LinearLayout panel, candidates;
     private volatile String rebuildStage="idle";
     private volatile String lastImeFailure="";
@@ -255,11 +256,20 @@ public class MayMiImeService extends InputMethodService {
         cachedVibrator=(Vibrator)getSystemService(VIBRATOR_SERVICE);
         cachedInputMethodManager=(InputMethodManager)getSystemService(INPUT_METHOD_SERVICE);
         keyboardPrefs=getSharedPreferences("maymi_keyboard_settings",MODE_PRIVATE);
+        isEnUi="en".equals(keyboardPrefs.getString("app_ui_lang","my"));
         applyKeyboardPreferences();
         preferenceListener=(prefs,key)->{
             // Every preference change re-reads the premium gate and active theme.
             applyKeyboardPreferences();
             if("input_language_mode".equals(key))applyInputLanguagePreference();
+            if("app_ui_lang".equals(key)){
+                boolean nextIsEn="en".equals(prefs.getString("app_ui_lang","my"));
+                handler.post(()->{
+                    isEnUi=nextIsEn;
+                    if(panel!=null)rebuild();
+                });
+                return;
+            }
             if(panel!=null)rebuild();
         };
         keyboardPrefs.registerOnSharedPreferenceChangeListener(preferenceListener);
@@ -429,8 +439,10 @@ public class MayMiImeService extends InputMethodService {
         // Keep the visible keyboard available even when a game editor exposes a
         // restricted or short-lived InputConnection. Optional editor operations
         // must never replace the whole keyboard with the recovery placeholder.
-        try{applyKeyboardPreferences();}
-        catch(Throwable t){logImeFailure("load keyboard preferences on input start",t);}
+        try{
+            isEnUi="en".equals(keyboardPrefs.getString("app_ui_lang","my"));
+            applyKeyboardPreferences();
+        }catch(Throwable t){logImeFailure("load keyboard preferences on input start",t);}
         try{exitHandwritingMode();}
         catch(Throwable t){logImeFailure("exit handwriting on input start",t);}
         InputConnection inputConnection=getCurrentInputConnection();
@@ -1115,14 +1127,14 @@ public class MayMiImeService extends InputMethodService {
         tab.setOrientation(LinearLayout.HORIZONTAL);
         tab.setBackground(createKeyBackground(true));
         TextView label=new TextView(this);
-        label.setText("ပါဠ်ဆင့်");
+        label.setText(isEnUi?"Conjuncts":"ပါဠ်ဆင့်");
         label.setTextColor(ink);
         label.setTextSize(12);
         applyKeyboardFont(label);
         styleToolbarLabel(label);
         tab.addView(label);
         row.addView(tab,mainToolbarTabParams());
-        tab.setContentDescription("ပါဠ်ဆင့်စာလုံးများ ဖွင့်ရန်");
+        tab.setContentDescription(isEnUi?"Open stacked conjuncts":"ပါဠ်ဆင့်စာလုံးများ ဖွင့်ရန်");
         bindActionKey(tab,this::showPaliPanel);
     }
     private void addHandwritingFunction(LinearLayout row){
@@ -1131,7 +1143,7 @@ public class MayMiImeService extends InputMethodService {
         tab.setOrientation(LinearLayout.HORIZONTAL);
         tab.setBackground(createKeyBackground(true));
         TextView label=new TextView(this);
-        label.setText("လက်ရေး");
+        label.setText(isEnUi?"Handwriting":"လက်ရေး");
         label.setTextColor(ink);
         label.setTextSize(12);
         label.setTypeface(Typeface.create("sans-serif-medium",Typeface.NORMAL));
@@ -1139,7 +1151,7 @@ public class MayMiImeService extends InputMethodService {
         styleToolbarLabel(label);
         tab.addView(label,new LinearLayout.LayoutParams(-1,-1));
         row.addView(tab,mainToolbarTabParams());
-        tab.setContentDescription("လက်ရေးထည့်သွင်းမှု");
+        tab.setContentDescription(isEnUi?"Handwriting input":"လက်ရေးထည့်သွင်းမှု");
         bindActionKey(tab,()->{exitHandwritingMode();handwriting=true;isHandwritingMode=true;
             handwritingLanguage=english?"en-US":"my";rebuild();});
     }
@@ -1148,7 +1160,7 @@ public class MayMiImeService extends InputMethodService {
         // remain the visual focus of the toolbar.
         FrameLayout button=new FrameLayout(this);
         button.setBackgroundColor(Color.TRANSPARENT);
-        button.setContentDescription("ကီးဘုတ် ဆက်တင်များ ဖွင့်ရန်");
+        button.setContentDescription(isEnUi?"Open keyboard settings":"ကီးဘုတ် ဆက်တင်များ ဖွင့်ရန်");
 
         ImageView gear=new ImageView(this);
         gear.setImageResource(R.drawable.ic_settings_24);
@@ -1660,7 +1672,7 @@ public class MayMiImeService extends InputMethodService {
         header.setGravity(Gravity.CENTER_VERTICAL);
         header.setPadding(dp(4),0,dp(3),0);
         TextView title=new TextView(this);
-        title.setText("ပါဠ်ဆင့် စာလုံးများ");
+        title.setText(isEnUi?"Stacked Conjuncts":"ပါဠ်ဆင့် စာလုံးများ");
         title.setTextColor(accent);
         if(liquidGlassTheme)title.setShadowLayer(dp(3),0,dp(1),0xCC000000);
         title.setTextSize(15);
@@ -1673,7 +1685,7 @@ public class MayMiImeService extends InputMethodService {
         keyboard.setColorFilter(ink);
         keyboard.setScaleType(ImageView.ScaleType.CENTER_INSIDE);
         keyboard.setBackground(createKeyBackground(true));
-        keyboard.setContentDescription("စာရိုက်ရန် ကီးဘုတ်သို့ ပြန်သွားရန်");
+        keyboard.setContentDescription(isEnUi?"Return to keyboard":"စာရိုက်ရန် ကီးဘုတ်သို့ ပြန်သွားရန်");
         LinearLayout.LayoutParams keyboardParams=new LinearLayout.LayoutParams(dp(38),dp(32));
         header.addView(keyboard,keyboardParams);
         bindActionKey(keyboard,this::closePaliPanel);
@@ -1708,14 +1720,14 @@ public class MayMiImeService extends InputMethodService {
         symbolsKey.setGravity(Gravity.CENTER);
         symbolsKey.setIncludeFontPadding(false);
         applyKeyboardFont(symbolsKey);
-        symbolsKey.setContentDescription("သင်္ကေတများ ဖွင့်ရန်");
+        symbolsKey.setContentDescription(isEnUi?"Open symbols":"သင်္ကေတများ ဖွင့်ရန်");
         addPaliBottomView(bottom,symbolsKey,1.65f);
         bindActionKey(symbolsKey,()->{paliMode=false;symbols=true;shift=false;rebuild();});
         addPaliBottomIcon(bottom,R.drawable.ic_keyboard_emoji,"Emoji",1.0f,this::showEmojiPicker);
-        addPaliBottomIcon(bottom,R.drawable.ic_keyboard_globe,"ဘာသာစကားပြောင်းရန်",1.0f,this::cycleInputMode);
+        addPaliBottomIcon(bottom,R.drawable.ic_keyboard_globe,isEnUi?"Switch language":"ဘာသာစကားပြောင်းရန်",1.0f,this::cycleInputMode);
         TextView space=key("ပါဠိ",true,15);
         applyKeyboardFont(space);
-        space.setContentDescription("ပါဠိ စကားလုံးကြား အကွာအဝေး ထည့်ရန်");
+        space.setContentDescription(isEnUi?"Insert space between Pali words":"ပါဠိ စကားလုံးကြား အကွာအဝေး ထည့်ရန်");
         addPaliBottomView(bottom,space,3.2f);
         bindActionKey(space,()->finishWith(" "));
         addPaliPunctuationBottom(bottom,"၊",1.0f);
@@ -1816,10 +1828,9 @@ public class MayMiImeService extends InputMethodService {
         closeHandwritingRecognizer();handwritingDownloadTag="";rebuild();
     }
     private String handwritingReadyText(){
-        if("en-US".equals(handwritingLanguage))return "Ready for English handwriting";
-        return "လက်ရေးဖတ်ရန် အသင့်ဖြစ်ပါပြီ";
+        return isEnUi?"Ready for handwriting":"လက်ရေးဖတ်ရန် အသင့်ဖြစ်ပါပြီ";
     }
-    private String handwritingClearText(){return "my".equals(handwritingLanguage)||"pali".equals(handwritingLanguage)?"ရှင်းရန်":"Clear";}
+    private String handwritingClearText(){return isEnUi?"Clear":"ဖျက်ရန်";}
     private void exitHandwritingMode(){
         boolean wasActive=handwriting||isHandwritingMode;
         isHandwritingMode=false;
@@ -1860,9 +1871,9 @@ public class MayMiImeService extends InputMethodService {
         modes.setGravity(Gravity.CENTER);
         modes.setOrientation(LinearLayout.HORIZONTAL);
         String current=handwritingLanguage;
-        TextView mm=handwritingModeButton("မြန်မာ","my".equals(current),()->setHandwritingLanguage("my"));
+        TextView mm=handwritingModeButton(isEnUi?"Burmese":"မြန်မာ","my".equals(current),()->setHandwritingLanguage("my"));
         TextView en=handwritingModeButton("English","en-US".equals(current),()->setHandwritingLanguage("en-US"));
-        TextView pali=handwritingModeButton("ပါဠိ","pali".equals(current),()->setHandwritingLanguage("pali"));
+        TextView pali=handwritingModeButton(isEnUi?"Pali":"ပါဠိ","pali".equals(current),()->setHandwritingLanguage("pali"));
         for(TextView v:new TextView[]{mm,en,pali}){
             LinearLayout.LayoutParams p=new LinearLayout.LayoutParams(0,dp(37),1f);
             p.setMargins(dp(2),keyDp(2),dp(2),keyDp(2));modes.addView(v,p);
@@ -1872,7 +1883,7 @@ public class MayMiImeService extends InputMethodService {
         back.setColorFilter(ink);
         back.setScaleType(ImageView.ScaleType.CENTER_INSIDE);
         back.setBackground(createKeyBackground(true));
-        back.setContentDescription("မြန်မာကီးဘုတ်သို့ ပြန်ရန်");
+        back.setContentDescription(isEnUi?"Return to keyboard":"မြန်မာကီးဘုတ်သို့ ပြန်ရန်");
         LinearLayout.LayoutParams backParams=new LinearLayout.LayoutParams(dp(38),dp(36));
         backParams.setMargins(dp(2),keyDp(2),dp(2),keyDp(2));
         modes.addView(back,backParams);
@@ -1942,7 +1953,7 @@ public class MayMiImeService extends InputMethodService {
         bindActionKey(icon,action);
     }
     private void setHandwritingStatus(String message){
-        if(message!=null&&"en-US".equals(handwritingLanguage)){
+        if(message!=null&&isEnUi){
             if(message.contains("ရေးနေပါတယ်"))message="Writing...";
             else if(message.contains("ဖတ်နေပါတယ်"))message="Recognizing handwriting...";
             else if(message.contains("စာလုံးမတွေ့"))message="No text found. Try another stroke.";
@@ -3132,10 +3143,10 @@ public class MayMiImeService extends InputMethodService {
 
     private void renderSelectAllChip(){
         if(candidates==null)return;
-        lastRenderedSuggestionKey="SELECT_ALL:"+currentLanguageMode().name();
+        lastRenderedSuggestionKey="SELECT_ALL:"+currentLanguageMode().name()+":"+isEnUi;
         candidates.removeAllViews();
         TextView chip=new TextView(this);
-        chip.setText("အားလုံးရွေး");chip.setTextSize(12);chip.setTextColor(ink);
+        chip.setText(isEnUi?"Select All":"အားလုံးရွေး");chip.setTextSize(12);chip.setTextColor(ink);
         chip.setGravity(Gravity.CENTER);chip.setSingleLine(true);chip.setIncludeFontPadding(false);
         chip.setBackground(createKeyBackground(true));
         LinearLayout.LayoutParams params=new LinearLayout.LayoutParams(-1,dp(31));
@@ -3147,9 +3158,10 @@ public class MayMiImeService extends InputMethodService {
     private void renderQuickPhraseChips(){
         if(candidates==null)return;
         boolean showSelectAll=editorHasText(getCurrentInputConnection());
-        final String[] base={"မင်္ဂလာပါ","ကျေးဇူးပါ","ဟုတ်ကဲ့","၊","။"};
-        final String[] chips=showSelectAll?new String[]{"အားလုံးရွေး","မင်္ဂလာပါ","ကျေးဇူးပါ","ဟုတ်ကဲ့","၊","။"}:base;
-        final String cacheKey="QUICK_PHRASES:"+currentLanguageMode().name()+":"+showSelectAll;
+        final String selectAllLabel=isEnUi?"Select All":"အားလုံးရွေး";
+        final String[] base=isEnUi?new String[]{"Hello","Thank you","Okay"}:new String[]{"မင်္ဂလာပါ","ကျေးဇူးပါ","ဟုတ်ကဲ့"};
+        final String[] chips=showSelectAll?new String[]{selectAllLabel,base[0],base[1],base[2]}:base;
+        final String cacheKey="QUICK_PHRASES:"+currentLanguageMode().name()+":"+showSelectAll+":"+isEnUi;
         if(cacheKey.equals(lastRenderedSuggestionKey)&&candidates.getChildCount()==chips.length)return;
         lastRenderedSuggestionKey=cacheKey;
         candidates.removeAllViews();
@@ -3177,7 +3189,7 @@ public class MayMiImeService extends InputMethodService {
             params.setMargins(dp(2),dp(2),dp(2),dp(2));
             candidates.addView(chip,params);
             bindActionKey(chip,()->{
-                if("အားလုံးရွေး".equals(value)){selectAllText();return;}
+                if(selectAllLabel.equals(value)){selectAllText();return;}
                 if("၊".equals(value)||"။".equals(value))finishWith(value);
                 else chooseCandidate(value);
             });
@@ -3204,7 +3216,7 @@ public class MayMiImeService extends InputMethodService {
         }
         if(editorHasText(getCurrentInputConnection())){
             TextView selectAll=new TextView(this);
-            selectAll.setText("အားလုံးရွေး");selectAll.setTextSize(11);
+            selectAll.setText(isEnUi?"Select All":"အားလုံးရွေး");selectAll.setTextSize(11);
             selectAll.setTextColor(ink);selectAll.setGravity(Gravity.CENTER);
             selectAll.setSingleLine(true);selectAll.setIncludeFontPadding(false);
             selectAll.setBackground(createKeyBackground(true));
