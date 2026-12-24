@@ -1962,7 +1962,7 @@ public class MayMiImeService extends InputMethodService {
     }
     private void addSmartQuickResult(String title,String value,Runnable action){
         if(smartQuickResults==null){
-            if(smartQuickStatus!=null&&smartQuickStatus.getOnClickListener()==null){
+            if(smartQuickStatus!=null){
                 smartQuickStatus.setText(title);
                 smartQuickStatus.setOnClickListener(v->{if(action!=null)action.run();else insertSmartText(value);});
             }
