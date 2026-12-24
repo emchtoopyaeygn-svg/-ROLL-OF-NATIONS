@@ -104,6 +104,18 @@ public class MayMiEnglishLayoutTest {
             assertEquals("Panel height must equal only its visible children",
                     dp(root, 42 + 54 + 4 + 54 + 4 + 54 + 4 + 48),
                     panel.getMeasuredHeight());
+
+            // Active suggestion content may occupy exactly 38dp, never the old
+            // 42dp spacer. The idle state above remains fully collapsed.
+            Method showSuggestions = MayMiImeService.class.getDeclaredMethod(
+                    "setCandidatesStripVisible", boolean.class);
+            showSuggestions.setAccessible(true);
+            showSuggestions.invoke(service, true);
+            root.measure(View.MeasureSpec.makeMeasureSpec(width, View.MeasureSpec.EXACTLY),
+                    View.MeasureSpec.makeMeasureSpec(height, View.MeasureSpec.AT_MOST));
+            root.layout(0, 0, root.getMeasuredWidth(), root.getMeasuredHeight());
+            assertEquals(View.VISIBLE, suggestions.getVisibility());
+            assertEquals(dp(root, 38), suggestions.getMeasuredHeight());
         } finally {
             controller.destroy();
         }
