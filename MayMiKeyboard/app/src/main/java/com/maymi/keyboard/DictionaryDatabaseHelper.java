@@ -18,7 +18,7 @@ import java.util.concurrent.ExecutorService;
 /** Indexed offline importer for Pali/Myanmar words and Myanmar spelling assets. */
 public final class DictionaryDatabaseHelper extends SQLiteOpenHelper {
     private static final String DB_NAME = "maymi_assets.db";
-    private static final int DB_VERSION = 5;
+    private static final int DB_VERSION = 6;
     private final Context appContext;
     private static volatile DictionaryDatabaseHelper instance;
 
@@ -68,6 +68,10 @@ public final class DictionaryDatabaseHelper extends SQLiteOpenHelper {
             db.execSQL("CREATE INDEX IF NOT EXISTS dictionary_category_word_frequency_idx ON dictionary(category,word COLLATE NOCASE,frequency DESC)");
         }
         if (oldVersion < 5) db.execSQL("DROP TABLE IF EXISTS myanglish");
+        if (oldVersion < 6) {
+            db.execSQL("CREATE TABLE IF NOT EXISTS dictionary (id INTEGER PRIMARY KEY, category TEXT NOT NULL, word TEXT NOT NULL, frequency INTEGER NOT NULL, UNIQUE(category,word))");
+            db.execSQL("CREATE INDEX IF NOT EXISTS dictionary_category_word_frequency_idx ON dictionary(category,word COLLATE NOCASE,frequency DESC)");
+        }
     }
 
     /** Imports base assets once and refreshes the expandable spelling asset each launch. */
@@ -177,8 +181,12 @@ public final class DictionaryDatabaseHelper extends SQLiteOpenHelper {
         values.put("unstacked_key", unstackedKey(word));
         values.put("frequency", 1);
         long id = db.insertWithOnConflict("myanmar_words", null, values, SQLiteDatabase.CONFLICT_IGNORE);
-        if (id != -1) return 1;
+        if (id != -1) {
+            insertDictionaryWord(db, "MYANMAR", word, 1);
+            return 1;
+        }
         db.execSQL("UPDATE myanmar_words SET frequency=frequency+1 WHERE word=?", new Object[]{word});
+        db.execSQL("UPDATE dictionary SET frequency=frequency+1 WHERE category='MYANMAR' AND word=?", new Object[]{word});
         return 0;
     }
 
@@ -228,6 +236,7 @@ public final class DictionaryDatabaseHelper extends SQLiteOpenHelper {
                     wordValues.put("unstacked_key", unstackedKey(correctedWord));
                     wordValues.put("frequency", 1);
                     db.insertWithOnConflict("myanmar_words", null, wordValues, SQLiteDatabase.CONFLICT_IGNORE);
+                    insertDictionaryWord(db, "MYANMAR", correctedWord, 1);
                 }
             }
         }
@@ -311,18 +320,112 @@ public final class DictionaryDatabaseHelper extends SQLiteOpenHelper {
 
     /** Case-insensitive prefix lookup, frequency ranked; call only from the suggestion worker. */
     public List<String> englishPrefix(String prefix, int limit) {
+        return dictionaryPrefix(prefix, "ENGLISH", "USER_EN", limit);
+    }
+
+    /** Prefix lookup for the Myanmar lexicon and learned personal entries. */
+    public List<String> myanmarDictionaryPrefix(String prefix, int limit) {
+        return dictionaryPrefix(prefix, "MYANMAR", "USER_MY", limit);
+    }
+
+    private List<String> dictionaryPrefix(String prefix, String baseCategory, String userCategory, int limit) {
         List<String> result = new ArrayList<>();
         if (prefix == null || prefix.isEmpty() || limit < 1) return result;
+        String normalizedPrefix = baseCategory.equals("ENGLISH")
+                ? prefix.toLowerCase(Locale.ROOT) : Normalizer.normalize(prefix, Normalizer.Form.NFC);
         try (Cursor c = getReadableDatabase().rawQuery(
-                "SELECT word FROM dictionary WHERE category='ENGLISH' AND word LIKE ? COLLATE NOCASE "
+                "SELECT word FROM dictionary WHERE category IN (?,?) AND word LIKE ? COLLATE NOCASE "
                         + "ORDER BY frequency DESC LIMIT ?",
-                new String[]{prefix + "%", String.valueOf(Math.min(limit, 3))})) {
+                new String[]{baseCategory, userCategory, normalizedPrefix + "%",
+                        String.valueOf(Math.min(limit, 3))})) {
             while (c.moveToNext()) {
                 String word = c.getString(0);
                 if (word != null && !result.contains(word)) result.add(word);
             }
         }
         return result;
+    }
+
+    private static void insertDictionaryWord(SQLiteDatabase db, String category, String word, int frequency) {
+        if (word == null || word.trim().isEmpty()) return;
+        ContentValues values = new ContentValues();
+        values.put("category", category);
+        values.put("word", word);
+        values.put("frequency", frequency);
+        db.insertWithOnConflict("dictionary", null, values, SQLiteDatabase.CONFLICT_IGNORE);
+    }
+
+    /** Learns a word/phrase without duplicating an entry already present in the base lexicon. */
+    public boolean learnWordOrPhrase(String word, boolean english) {
+        String value = normalizePersonalEntry(word, english);
+        if (!isValidPersonalEntry(value, english)) return false;
+        String base = english ? "ENGLISH" : "MYANMAR";
+        String user = english ? "USER_EN" : "USER_MY";
+        SQLiteDatabase db = getWritableDatabase();
+        db.beginTransaction();
+        try {
+            try (Cursor c = db.query("dictionary", new String[]{"id"}, "category=? AND word=?",
+                    new String[]{base, value}, null, null, null, "1")) {
+                if (c.moveToFirst()) { db.setTransactionSuccessful(); return false; }
+            }
+            upsertPersonalEntry(db, value, user);
+            db.setTransactionSuccessful();
+            return true;
+        } finally {
+            db.endTransaction();
+        }
+    }
+
+    /** Adds a manually entered personal word or phrase. */
+    public boolean addPersonalEntry(String word, boolean english) {
+        String value = normalizePersonalEntry(word, english);
+        if (!isValidPersonalEntry(value, english)) return false;
+        SQLiteDatabase db = getWritableDatabase();
+        String category = english ? "USER_EN" : "USER_MY";
+        db.beginTransaction();
+        try {
+            upsertPersonalEntry(db, value, category);
+            db.setTransactionSuccessful();
+        } finally { db.endTransaction(); }
+        return true;
+    }
+
+    private static void upsertPersonalEntry(SQLiteDatabase db, String word, String category) {
+        ContentValues values = new ContentValues();
+        values.put("category", category);
+        values.put("word", word);
+        values.put("frequency", 150);
+        db.insertWithOnConflict("dictionary", null, values, SQLiteDatabase.CONFLICT_IGNORE);
+        db.execSQL("UPDATE dictionary SET frequency=frequency+5 WHERE word=? AND category=?",
+                new Object[]{word, category});
+    }
+
+    public int deletePersonalEntry(String word) {
+        return getWritableDatabase().delete("dictionary", "word=? AND category LIKE 'USER_%'",
+                new String[]{word});
+    }
+
+    public List<String> getPersonalEntries(boolean english) {
+        List<String> result = new ArrayList<>();
+        String category = english ? "USER_EN" : "USER_MY";
+        try (Cursor c = getReadableDatabase().query("dictionary", new String[]{"word"},
+                "category=?", new String[]{category}, null, null, "frequency DESC, word COLLATE NOCASE ASC")) {
+            while (c.moveToNext()) result.add(c.getString(0));
+        }
+        return result;
+    }
+
+    public static String normalizePersonalEntry(String word, boolean english) {
+        if (word == null) return "";
+        String value = Normalizer.normalize(word.trim(), Normalizer.Form.NFC).replaceAll("\\s+", " ");
+        return english ? value.toLowerCase(Locale.ROOT) : value;
+    }
+
+    public static boolean isValidPersonalEntry(String word, boolean english) {
+        if (word == null || word.trim().isEmpty() || word.length() > 32) return false;
+        if (word.codePointCount(0, word.length()) < 2 || word.matches("[0-9]+")) return false;
+        return english ? word.matches("[A-Za-z]+(?: [A-Za-z]+)?")
+                : !word.matches(".*[A-Za-z].*");
     }
 
     /** Run from the dictionary ExecutorService, never the UI thread. */
