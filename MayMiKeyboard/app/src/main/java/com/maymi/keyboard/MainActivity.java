@@ -45,6 +45,7 @@ public class MainActivity extends Activity {
 
     @Override public void onCreate(Bundle b) {
         super.onCreate(b);
+        SmsOtpStore.clearLegacyDiskCache(this);
         HandwritingModelUpdateScheduler.schedule(this);
         SharedPreferences prefs=getSharedPreferences(PREFS,MODE_PRIVATE);
         if(!prefs.contains("app_ui_lang")){
