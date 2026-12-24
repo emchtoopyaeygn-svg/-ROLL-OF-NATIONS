@@ -1799,7 +1799,7 @@ public class MayMiImeService extends InputMethodService {
             },display);
             v.setOnLongClickListener(w->{showAlternates(v,value);return true;});
         }
-        keyboardBodyContainer.addView(row,new LinearLayout.LayoutParams(-1,0,1f));
+        keyboardBodyContainer.addView(row,new LinearLayout.LayoutParams(-1,dp(isLandscape()?36:52)));
     }
     private void addBottom(LinearLayout row,String label,float weight,Runnable action){
         TextView v=key(label,true,label.length()>4?12:15);
