@@ -196,7 +196,6 @@ public class MayMiImeService extends InputMethodService {
         addEnglishBottom(bottom,".",.75f,()->finishWith("."));
         addEnglishBottom(bottom,"↵",.9f,this::enterAction);
         LinearLayout.LayoutParams bottomLp=new LinearLayout.LayoutParams(-1,dp(48));
-        bottomLp.topMargin=dp(2);
         panel.addView(bottom,bottomLp);
     }
 
