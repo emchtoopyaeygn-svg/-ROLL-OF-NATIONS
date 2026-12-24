@@ -1244,54 +1244,111 @@ public class MayMiImeService extends InputMethodService {
         int keyRowsHeight=dp((isLandscape()?landscapeCharacterHeightDp():52)*3+
                 (isLandscape()?landscapeBottomHeightDp():48));
         int available=Math.max(dp(68),fixedBodyHeightPx-keyRowsHeight);
+
+        final int fill=liquidGlassTheme?0xD91B2A40:
+                (ink==Color.WHITE?0xE92A3546:0xF2F8FAFE);
+        final int stroke=liquidGlassTheme?0x668FCBFF:
+                (ink==Color.WHITE?0x555F7897:0x668B9AB0);
+        final int primary=liquidGlassTheme?0xFF72B8FF:accent;
+
         LinearLayout card=new LinearLayout(this);
         card.setOrientation(LinearLayout.VERTICAL);
         card.setGravity(Gravity.CENTER_VERTICAL);
-        card.setPadding(dp(5),dp(2),dp(5),dp(2));
-        GradientDrawable glass=liquidGlassTheme
-                ?new GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM,
-                    new int[]{0xD96A7D9C,0xD92B3C57,0xE619263B})
-                :new GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM,
-                    new int[]{0xD94B5870,0xD91C293D});
-        glass.setCornerRadius(dp(12));
-        glass.setStroke(Math.max(1,dp(1)),0x66DCEBFF);
+        card.setPadding(dp(7),dp(2),dp(7),dp(2));
+        GradientDrawable glass=new GradientDrawable(
+                GradientDrawable.Orientation.TL_BR,
+                new int[]{fill,liquidGlassTheme?0xE51C304A:fill});
+        glass.setCornerRadius(dp(13));
+        glass.setStroke(Math.max(1,dp(1)),stroke);
         card.setBackground(glass);
         if(liquidGlassTheme)card.setElevation(dp(3));
 
+        LinearLayout header=new LinearLayout(this);
+        header.setGravity(Gravity.CENTER_VERTICAL);
+        TextView mark=new TextView(this);
+        mark.setText("文");
+        mark.setTextColor(primary);
+        mark.setTextSize(14);
+        mark.setTypeface(Typeface.DEFAULT,Typeface.BOLD);
+        mark.setGravity(Gravity.CENTER);
+        header.addView(mark,new LinearLayout.LayoutParams(dp(22),dp(20)));
+
+        TextView title=new TextView(this);
+        title.setText(isEnUi?"Translate":"ဘာသာပြန်");
+        title.setTextColor(ink);
+        title.setTextSize(11);
+        title.setTypeface(Typeface.DEFAULT,Typeface.BOLD);
+        title.setGravity(Gravity.CENTER_VERTICAL);
+        LinearLayout.LayoutParams titleParams=new LinearLayout.LayoutParams(0,dp(20),1f);
+        titleParams.leftMargin=dp(3);
+        header.addView(title,titleParams);
+
+        TextView direction=new TextView(this);
+        direction.setText(english?"EN  →  MY":"MY  →  EN");
+        direction.setTextColor(muted);
+        direction.setTextSize(8);
+        direction.setGravity(Gravity.CENTER);
+        GradientDrawable directionBg=new GradientDrawable();
+        directionBg.setColor(liquidGlassTheme?0x334F9CEB:(ink==Color.WHITE?0x334F83C7:0x223D62A8));
+        directionBg.setCornerRadius(dp(7));
+        direction.setBackground(directionBg);
+        direction.setPadding(dp(7),0,dp(7),0);
+        header.addView(direction,new LinearLayout.LayoutParams(-2,dp(19)));
+        card.addView(header,new LinearLayout.LayoutParams(-1,dp(21)));
+
+        LinearLayout inputRow=new LinearLayout(this);
+        inputRow.setGravity(Gravity.CENTER_VERTICAL);
         smartQuickInput=new EditText(this);
         smartQuickInput.setSingleLine(true);
-        smartQuickInput.setTextColor(Color.WHITE);
-        smartQuickInput.setHintTextColor(0xFFCFD8E8);
-        smartQuickInput.setTextSize(11);
-        smartQuickInput.setHint(isEnUi?"Type text for AI / GIF search…":"AI / GIF အတွက် စာသားရိုက်ပါ…");
+        smartQuickInput.setTextColor(ink);
+        smartQuickInput.setHintTextColor(muted);
+        smartQuickInput.setTextSize(10);
+        smartQuickInput.setHint(isEnUi?"Type or paste text…":"ဘာသာပြန်မယ့်စာသား ရိုက်ထည့်ပါ…");
         smartQuickInput.setInputType(InputType.TYPE_CLASS_TEXT|InputType.TYPE_TEXT_FLAG_CAP_SENTENCES);
-        smartQuickInput.setPadding(dp(9),0,dp(9),0);
+        smartQuickInput.setPadding(dp(8),0,dp(8),0);
         GradientDrawable inputBg=new GradientDrawable();
-        inputBg.setColor(0x553D4B63);inputBg.setCornerRadius(dp(8));
-        inputBg.setStroke(Math.max(1,dp(1)),0x55FFFFFF);
+        inputBg.setColor(liquidGlassTheme?0x443E5877:(ink==Color.WHITE?0x553D4B63:Color.WHITE));
+        inputBg.setCornerRadius(dp(9));
+        inputBg.setStroke(Math.max(1,dp(1)),liquidGlassTheme?0x557FC5FF:(ink==Color.WHITE?0x445D6B80:0x558A96AA));
         smartQuickInput.setBackground(inputBg);
-        card.addView(smartQuickInput,new LinearLayout.LayoutParams(-1,dp(27)));
+        inputRow.addView(smartQuickInput,new LinearLayout.LayoutParams(0,dp(30),1f));
 
-        LinearLayout first=new LinearLayout(this);
-        first.setGravity(Gravity.CENTER_VERTICAL);
-        first.addView(compactSmartQuickAction("🌐 Translate",()->runSmartAi("translate")));
-        first.addView(compactSmartQuickAction("✨ Rewrite",()->runSmartAi("rewrite")));
-        first.addView(compactSmartQuickAction("😀 Emoji",()->showEmojiPicker()));
-        card.addView(first,new LinearLayout.LayoutParams(-1,0,1f));
+        TextView translate=new TextView(this);
+        translate.setText(isEnUi?"Translate  ↗":"ဘာသာပြန်  ↗");
+        translate.setTextColor(Color.WHITE);
+        translate.setTextSize(10);
+        translate.setTypeface(Typeface.DEFAULT,Typeface.BOLD);
+        translate.setGravity(Gravity.CENTER);
+        translate.setContentDescription(isEnUi?"Translate entered text":"ထည့်ထားသောစာသားကို ဘာသာပြန်ရန်");
+        GradientDrawable actionBg=new GradientDrawable(
+                GradientDrawable.Orientation.LEFT_RIGHT,
+                new int[]{liquidGlassTheme?0xFF438DE0:0xFF526FAE,
+                        liquidGlassTheme?0xFF69B9F4:0xFF718DD0});
+        actionBg.setCornerRadius(dp(9));
+        actionBg.setStroke(Math.max(1,dp(1)),0x55FFFFFF);
+        translate.setBackground(actionBg);
+        translate.setElevation(dp(1));
+        LinearLayout.LayoutParams actionParams=new LinearLayout.LayoutParams(dp(100),dp(30));
+        actionParams.leftMargin=dp(5);
+        inputRow.addView(translate,actionParams);
+        bindActionKey(translate,()->runSmartAi("translate"));
+        LinearLayout.LayoutParams rowParams=new LinearLayout.LayoutParams(-1,dp(32));
+        rowParams.topMargin=dp(2);
+        card.addView(inputRow,rowParams);
 
-        LinearLayout second=new LinearLayout(this);
-        second.setGravity(Gravity.CENTER_VERTICAL);
-        second.addView(compactSmartQuickAction("🎬 GIF",()->searchGiphy(false)));
-        second.addView(compactSmartQuickAction("🎭 Sticker",()->searchGiphy(true)));
-        second.addView(compactSmartQuickAction("🔤 Shortcuts",this::showSmartShortcutsDialog));
-        card.addView(second,new LinearLayout.LayoutParams(-1,0,1f));
         smartQuickStatus=new TextView(this);
-        smartQuickStatus.setTextColor(0xFFD5DEED);smartQuickStatus.setTextSize(8);
+        smartQuickStatus.setTextColor(muted);
+        smartQuickStatus.setTextSize(8);
         smartQuickStatus.setSingleLine(true);
-        smartQuickStatus.setText(isEnUi?"Ready":"အသင့်ဖြစ်ပါပြီ");
-        card.addView(smartQuickStatus,new LinearLayout.LayoutParams(-1,dp(10)));
+        smartQuickStatus.setGravity(Gravity.CENTER_VERTICAL);
+        smartQuickStatus.setText(isEnUi?"Ready • tap result to insert":
+                "အသင့်ဖြစ်ပါပြီ • ရလဒ်ကိုနှိပ်ပြီး စာထည့်ပါ");
+        card.addView(smartQuickStatus,new LinearLayout.LayoutParams(-1,dp(12)));
+        smartQuickResults=null;
+
         keyboardBodyContainer.addView(card,new LinearLayout.LayoutParams(-1,available));
     }
+
     private TextView compactSmartQuickAction(String label,Runnable action){
         TextView button=new TextView(this);
         button.setText(label);button.setTextColor(Color.WHITE);button.setTextSize(10);
