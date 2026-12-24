@@ -22,12 +22,30 @@ public class MayMiOtpSuggestionTest {
         assertNull(OtpCodeParser.extract("Messages","Balance 123456"));
     }
 
-    @Test public void rejectsPhoneNumbersAndCurrencyAmounts(){
-        assertNull(OtpCodeParser.extract("SMS","Your verification code is 123456. Call 09123456789"));
+    @Test public void acceptsKbzPaySmsCodeFormat(){
+        assertEquals("209274", OtpCodeParser.extract("KBZPay",
+                "(KBZPay) Your SMS Code is 209274. DO NOT! share it to anyone, in order to prevent fraud. This SMS Code is for your KBZPay login only."));
+    }
+
+    @Test public void phoneNumbersAreBlockedWithoutDiscardingTheOtp(){
+        assertEquals("482910",OtpCodeParser.extract("SMS",
+                "Your OTP code is 482910 for 09791234567"));
+        assertEquals("123456",OtpCodeParser.extract("SMS",
+                "Your verification code is 123456. Call 09123456789"));
+        assertNull(OtpCodeParser.extract("SMS",
+                "Your phone number is 09123456789"));
         assertNull(OtpCodeParser.extract("Bank","OTP payment amount Ks 123456"));
         assertNull(OtpCodeParser.extract("Bank","Your security code is MMK 12345"));
         assertNull(OtpCodeParser.extract("SMS","OTP date: 2026-12-24"));
         assertNull(OtpCodeParser.extract("Bank","ကုဒ် 123456 ကျပ်"));
+    }
+
+    @Test public void recognizesExpandedOtpContextTerms(){
+        assertEquals("445566", OtpCodeParser.extract("SMS", "Your passcode is 445566"));
+        assertEquals("112233", OtpCodeParser.extract("SMS", "Your confirmation code is 112233"));
+        assertEquals("654321", OtpCodeParser.extract("SMS", "Your 2fa code is 654321"));
+        assertEquals("778899", OtpCodeParser.extract("SMS", "Your PIN is 778899"));
+        assertEquals("334455", OtpCodeParser.extract("SMS", "သင့်အတည်ပြု ကုတ် 334455"));
     }
 
     @Test public void ignoresNumbersWithoutStrongContext(){
