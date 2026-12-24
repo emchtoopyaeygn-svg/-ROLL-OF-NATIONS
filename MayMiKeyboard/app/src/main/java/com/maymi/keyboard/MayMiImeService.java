@@ -336,7 +336,7 @@ public class MayMiImeService extends InputMethodService {
             bg=Color.rgb(209,211,217);keyBg=Color.WHITE;functionBg=Color.rgb(245,246,249);
             ink=Color.rgb(35,36,42);muted=Color.rgb(78,81,92);accent=Color.rgb(88,101,164);
         }
-        if(panel!=null)panel.setBackground(liquidGlassTheme?liquidPanelBackground():new ColorDrawable(bg));
+        if(panel!=null)applyPanelFrame();
         if(keyboardRoot!=null)keyboardRoot.setBackground(liquidGlassTheme?liquidPanelBackground():new ColorDrawable(bg));
         if(handwritingCanvas!=null)handwritingCanvas.setThemeColors(ink,liquidGlassTheme?0x1FFFFFFF:bg);
         if(previewPopup!=null){try{previewPopup.dismiss();}catch(Exception ignored){}previewPopup=null;initializePreviewPopup();}
@@ -525,7 +525,7 @@ public class MayMiImeService extends InputMethodService {
         }
     }
     private void rebuildInternal(){
-        if(panel==null)return; panel.removeAllViews(); panel.setBackground(liquidGlassTheme?liquidPanelBackground():new ColorDrawable(bg));
+        if(panel==null)return; panel.removeAllViews(); applyPanelFrame();
         if(keyboardRoot!=null)keyboardRoot.setBackground(liquidGlassTheme?liquidPanelBackground():new ColorDrawable(bg));
         if(handwriting){buildHandwritingPanel();return;}
         if(paliMode){buildPaliPanel();return;}
@@ -660,7 +660,7 @@ public class MayMiImeService extends InputMethodService {
                             ?getResources().getConfiguration().screenWidthDp:520,520));
                 fixed.gravity=Gravity.CENTER;panel.setLayoutParams(fixed);}
         }
-        panel.setBackground(liquidGlassTheme?liquidPanelBackground():new ColorDrawable(bg));
+        applyPanelFrame();
         emojiRecyclerView=new RecyclerView(this);
         emojiRecyclerView.setLayoutManager(new GridLayoutManager(this,7));
         emojiRecyclerView.setHasFixedSize(true);
@@ -1411,16 +1411,17 @@ public class MayMiImeService extends InputMethodService {
         final int faceTop=lightMode?0xFFFFFFFF:(actionKey?0xFF35445F:0xFF34363E);
         final int faceBottom=lightMode?0xFFF2F4F8:(actionKey?0xFF26344B:0xFF252830);
 
-        // One dark depth shell, with no outline, sits beneath the raised glass face.
+        // The depth lip has no stroke. The face alone owns one high-contrast rim.
         GradientDrawable depth=new GradientDrawable();
         depth.setColor(base);
         depth.setCornerRadius(radius);
 
-        // The face has the only rim in the entire keycap: a very fine translucent edge.
         GradientDrawable face=new GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM,
                 new int[]{faceTop,faceBottom});
         face.setCornerRadius(radius);
-        face.setStroke(Math.max(1,dp(0.65f)),0x2EFFFFFF);
+        final int borderWidth=Math.max(2,Math.round(1.2f*getResources().getDisplayMetrics().density));
+        final int borderColor=liquidGlassTheme?0x73FFFFFF:(lightMode?0xFF64748B:0xFF5B677D);
+        face.setStroke(borderWidth,borderColor);
 
         LayerDrawable layers=new LayerDrawable(new android.graphics.drawable.Drawable[]{depth,face});
         if(pressed){
@@ -1428,7 +1429,7 @@ public class MayMiImeService extends InputMethodService {
             layers.setLayerInset(1,0,dp(2.5f),0,dp(1));
         }else{
             layers.setLayerInset(0,0,0,0,0);
-            layers.setLayerInset(1,0,0,0,dp(2.5f));
+            layers.setLayerInset(1,0,0,0,dp(3.5f));
         }
         return layers;
     }
@@ -1466,10 +1467,24 @@ public class MayMiImeService extends InputMethodService {
         GradientDrawable glass=new GradientDrawable();
         // Opaque-enough smoked tint prevents chat text beneath the IME from
         // competing with key legends while retaining a translucent glass look.
-        glass.setColor(0xCC121622);
-        glass.setCornerRadius(dp(12));
-        glass.setStroke(dp(1),0x66FFFFFF);
+        glass.setColor(0xCC121724);
+        glass.setCornerRadius(dp(16));
+        glass.setStroke(Math.max(2,Math.round(1.5f*getResources().getDisplayMetrics().density)),0x80FFFFFF);
         return glass;
+    }
+    /** Rounded keyboard shell with a single crisp outer frame for every theme. */
+    private void applyPanelFrame(){
+        if(panel==null)return;
+        final boolean lightMode=ink!=Color.WHITE&&!liquidGlassTheme;
+        final int fill=liquidGlassTheme?0xCC121724:(lightMode?0xFFE2E8F0:0xFF111622);
+        final int stroke=liquidGlassTheme?0x80FFFFFF:(lightMode?0xFF94A3B8:0xFF475569);
+        GradientDrawable frame=new GradientDrawable();
+        frame.setColor(fill);
+        float r=dp(16);
+        frame.setCornerRadii(new float[]{r,r,r,r,r,r,r,r});
+        frame.setStroke(Math.max(2,Math.round(1.5f*getResources().getDisplayMetrics().density)),stroke);
+        panel.setBackground(frame);
+        panel.setClipToOutline(true);
     }
     private GradientDrawable round(int color,int radius){
         if(liquidGlassTheme&&(color==functionBg||color==Color.rgb(75,101,160)
