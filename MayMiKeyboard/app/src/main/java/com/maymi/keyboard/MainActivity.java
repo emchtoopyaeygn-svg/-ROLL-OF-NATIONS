@@ -35,7 +35,7 @@ public class MainActivity extends Activity {
     private EditText unlockCodeInput;
     private LinearLayout premiumCard;
     private TextView keyboardEnabledStatus, keyboardSelectedStatus;
-    private Button enableKeyboardButton, selectKeyboardButton, smsOtpPermissionButton;
+    private Button enableKeyboardButton, selectKeyboardButton, smsOtpPermissionButton, notificationAccessButton;
     private static final int SMS_PERMISSION_REQUEST=2417;
     private TextView premiumStatus;
     private static final String PREMIUM_CODE="PeaceOverEverything25101997";
@@ -110,6 +110,15 @@ public class MainActivity extends Activity {
                 if(missing.isEmpty()){refreshSmsOtpPermissionButton();Toast.makeText(this,"SMS OTP ခွင့်ပြုချက် ရရှိပြီးပါပြီ",Toast.LENGTH_SHORT).show();}
                 else requestPermissions(missing.toArray(new String[0]),SMS_PERMISSION_REQUEST);
             }else refreshSmsOtpPermissionButton();
+        });
+
+        notificationAccessButton=makeButton("");
+        refreshNotificationAccessButton();
+        LinearLayout notificationAccessParams=match();notificationAccessParams.topMargin=dp(8);
+        setup.addView(notificationAccessButton,notificationAccessParams);
+        notificationAccessButton.setOnClickListener(v->{
+            try{startActivity(new Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS));}
+            catch(Exception ignored){Toast.makeText(this,"Notification Access Settings ကို ဖွင့်လို့မရပါ",Toast.LENGTH_SHORT).show();}
         });
 
         root.addView(sectionTitle(ui(R.string.section_appearance)));
@@ -303,6 +312,20 @@ public class MainActivity extends Activity {
         smsOtpPermissionButton.setBackground(surface(Color.rgb(28,38,32),dp(13),granted?Color.rgb(34,197,94):Color.rgb(83,91,125)));
     }
 
+    private boolean hasOtpNotificationAccess(){
+        String enabled=Settings.Secure.getString(getContentResolver(),"enabled_notification_listeners");
+        String component=new android.content.ComponentName(this,MayMiNotificationOtpService.class).flattenToString();
+        return enabled!=null&&enabled.contains(component);
+    }
+
+    private void refreshNotificationAccessButton(){
+        if(notificationAccessButton==null)return;
+        boolean enabled=hasOtpNotificationAccess();
+        notificationAccessButton.setText(enabled?"✓ OTP Notification Access":"OTP Notification Access");
+        notificationAccessButton.setTextColor(enabled?Color.rgb(34,197,94):Color.WHITE);
+        notificationAccessButton.setBackground(surface(Color.rgb(28,38,32),dp(13),enabled?Color.rgb(34,197,94):Color.rgb(83,91,125)));
+    }
+
     @Override public void onRequestPermissionsResult(int requestCode,String[] permissions,int[] grantResults){
         super.onRequestPermissionsResult(requestCode,permissions,grantResults);
         if(requestCode==SMS_PERMISSION_REQUEST){
@@ -357,6 +380,7 @@ public class MainActivity extends Activity {
         super.onResume();
         updateSetupButtonStates();
         refreshSmsOtpPermissionButton();
+        refreshNotificationAccessButton();
     }
 
     private void addSwitch(LinearLayout root,SharedPreferences prefs,String icon,String title,String burmese,String key,boolean defaultValue){
