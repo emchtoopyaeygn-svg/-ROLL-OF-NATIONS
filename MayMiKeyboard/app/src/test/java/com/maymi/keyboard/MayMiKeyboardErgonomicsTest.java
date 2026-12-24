@@ -85,20 +85,25 @@ public class MayMiKeyboardErgonomicsTest {
             View tab=toolbar.getChildAt(i);
             LinearLayout.LayoutParams tabParams=(LinearLayout.LayoutParams)tab.getLayoutParams();
             assertEquals("Main toolbar tab "+i+" must share equal width",1f,tabParams.weight,0.001f);
-            assertEquals(dp(root,42),tabParams.height);
+            assertEquals("Portrait toolbar tabs are 40dp high",dp(root,40),tabParams.height);
             assertTrue("Toolbar tab label missing: "+toolbarLabels[i],
                     containsText(tab,toolbarLabels[i]));
         }
         View settings=toolbar.getChildAt(2);
         LinearLayout.LayoutParams toolsParams=(LinearLayout.LayoutParams)settings.getLayoutParams();
         assertEquals("Clipboard and settings tools stay compact and unweighted",0f,toolsParams.weight,0.001f);
-        assertEquals("Top-right tools width is 62dp",dp(service,62),toolsParams.width);
-        assertEquals("Top-right tools height is 38dp",dp(service,38),toolsParams.height);
+        assertEquals("Top-right tools width is 74dp",dp(service,74),toolsParams.width);
+        assertEquals("Top-right tools height is 40dp",dp(service,40),toolsParams.height);
         assertEquals("Top-right tools must contain clipboard and settings",2,((ViewGroup)settings).getChildCount());
+        View clipboardButton=((ViewGroup)settings).getChildAt(0);
+        LinearLayout.LayoutParams clipboardParams=(LinearLayout.LayoutParams)clipboardButton.getLayoutParams();
+        assertEquals("Clipboard button width is 36dp",dp(service,36),clipboardParams.width);
+        assertEquals("Clipboard button height is 40dp",dp(service,40),clipboardParams.height);
+        assertEquals("Clipboard/settings gap is 2dp",dp(service,2),clipboardParams.rightMargin);
         View settingsButton=((ViewGroup)settings).getChildAt(1);
         LinearLayout.LayoutParams settingsParams=(LinearLayout.LayoutParams)settingsButton.getLayoutParams();
-        assertEquals("Settings button width is 30dp",dp(service,30),settingsParams.width);
-        assertEquals("Settings button height is 36dp",dp(service,36),settingsParams.height);
+        assertEquals("Settings button width is 36dp",dp(service,36),settingsParams.width);
+        assertEquals("Settings button height is 40dp",dp(service,40),settingsParams.height);
         assertEquals("ကီးဘုတ် ဆက်တင်များ ဖွင့်ရန်",String.valueOf(settingsButton.getContentDescription()));
         int[] rowIndices={2,4,6,8};
         for(int i=0;i<rowIndices.length;i++){
