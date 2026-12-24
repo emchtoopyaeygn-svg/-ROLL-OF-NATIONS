@@ -1,17 +1,22 @@
-name: MayMi Keyboard APK Build
+name: MayMi Keyboard Signed APK Build
 
 on:
-  # APK builds stay manual and require the user's explicit approval.
   workflow_dispatch:
+  push:
+    branches:
+      - feature/maymi-screen-translator
+    paths:
+      - 'MayMiKeyboard/**'
+      - '.github/workflows/maymi-apk-build.yml'
 
 permissions:
   contents: read
 
 jobs:
   test-and-build:
-    name: Test then assemble MayMi Keyboard APK
+    name: Test and assemble signed MayMi Keyboard APKs
     runs-on: ubuntu-latest
-    timeout-minutes: 45
+    timeout-minutes: 60
     steps:
       - name: Check out source
         uses: actions/checkout@v4
@@ -39,51 +44,83 @@ jobs:
 
       - name: Generate Gradle wrapper
         working-directory: MayMiKeyboard
-        run: gradle --no-daemon --max-workers=1 wrapper --gradle-version 8.9 --distribution-type bin
+        run: gradle --no-daemon --max-workers=2 wrapper --gradle-version 8.9 --distribution-type bin
 
       - name: Make Gradle wrapper executable
         working-directory: MayMiKeyboard
         run: chmod +x ./gradlew
 
-      - name: Warm Robolectric SDK 33 cache and run unit tests, then assemble APK
-        working-directory: MayMiKeyboard
+      - name: Prepare release signing key
+        id: signing
+        env:
+          KEYSTORE_BASE64: ${{ secrets.KEYSTORE_BASE64 }}
+          KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
+          KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
+        shell: bash
         run: |
-          for attempt in 1 2 3; do
-            if ./gradlew --no-daemon --max-workers=1 testDebugUnitTest; then
-              break
-            fi
-            if [ "$attempt" -eq 3 ]; then
-              echo "Unit tests failed after 3 attempts"
-              exit 1
-            fi
-            echo "Unit tests failed; retrying in 10 seconds (attempt $((attempt + 1))/3)"
-            sleep 10
-          done
-          ./gradlew --no-daemon --max-workers=1 assembleDebug
+          set -euo pipefail
+          STORE="$RUNNER_TEMP/maymi-release.jks"
+          if [[ -n "$KEYSTORE_BASE64" && -n "$KEYSTORE_PASSWORD" && -n "$KEY_ALIAS" && -n "$KEY_PASSWORD" ]]; then
+            printf '%s' "$KEYSTORE_BASE64" | base64 --decode > "$STORE"
+            keytool -list -keystore "$STORE" -storepass "$KEYSTORE_PASSWORD" -alias "$KEY_ALIAS" >/dev/null
+            STORE_PASSWORD="$KEYSTORE_PASSWORD"
+            SIGNING_ALIAS="$KEY_ALIAS"
+            SIGNING_KEY_PASSWORD="$KEY_PASSWORD"
+            MODE="repository-secrets"
+          elif [[ -z "$KEYSTORE_BASE64" && -z "$KEYSTORE_PASSWORD" && -z "$KEY_ALIAS" && -z "$KEY_PASSWORD" ]]; then
+            STORE_PASSWORD="$(openssl rand -hex 24)"
+            SIGNING_KEY_PASSWORD="$(openssl rand -hex 24)"
+            SIGNING_ALIAS="maymi-release"
+            keytool -genkeypair -v -keystore "$STORE" -storetype JKS \
+              -storepass "$STORE_PASSWORD" -keypass "$SIGNING_KEY_PASSWORD" \
+              -alias "$SIGNING_ALIAS" -keyalg RSA -keysize 3072 -validity 10000 \
+              -dname "CN=MayMi Keyboard Release, OU=Android, O=MayMi, L=Pyin Oo Lwin, ST=Mandalay, C=MM"
+            MODE="ephemeral-runner-key"
+          else
+            echo "Signing secrets are only partially configured; provide all four secrets or none." >&2
+            exit 1
+          fi
+          {
+            echo "RELEASE_STORE_FILE=$STORE"
+            echo "RELEASE_STORE_PASSWORD=$STORE_PASSWORD"
+            echo "RELEASE_KEY_ALIAS=$SIGNING_ALIAS"
+            echo "RELEASE_KEY_PASSWORD=$SIGNING_KEY_PASSWORD"
+            echo "MAYMI_SIGNING_MODE=$MODE"
+          } >> "$GITHUB_ENV"
+          echo "mode=$MODE" >> "$GITHUB_OUTPUT"
 
-      - name: Upload unit test diagnostics
-        if: always()
-        uses: actions/upload-artifact@v4
-        with:
-          name: MayMi-unit-test-reports
-          path: |
-            MayMiKeyboard/app/build/reports/tests/testDebugUnitTest/**
-            MayMiKeyboard/app/build/test-results/testDebugUnitTest/**
-          if-no-files-found: warn
-          retention-days: 7
+      - name: Explain signing-key persistence
+        if: steps.signing.outputs.mode == 'ephemeral-runner-key'
+        run: |
+          {
+            echo "### Release signing key"
+            echo "No repository signing secrets were configured. A valid temporary signing key was generated on this runner."
+            echo "**Important:** this key is not retained after the job. This APK is signed and installable, but future update APKs cannot update it unless the same keystore is securely preserved and configured as the four GitHub secrets."
+          } >> "$GITHUB_STEP_SUMMARY"
 
-      # GitHub Actions runs subsequent steps only after this test step succeeds.
-      # A failing test therefore prevents APK assembly and artifact upload.
-      - name: Verify APK exists
-        if: success()
+      - name: Run tests and assemble release and debug APKs
         working-directory: MayMiKeyboard
-        run: test -s app/build/outputs/apk/debug/app-debug.apk && ls -lh app/build/outputs/apk/debug/app-debug.apk
+        run: ./gradlew --no-daemon --max-workers=2 testDebugUnitTest assembleRelease assembleDebug
 
-      - name: Upload APK
-        if: success()
+      - name: Verify APK outputs
+        run: |
+          test -s MayMiKeyboard/app/build/outputs/apk/release/app-release.apk
+          test -s MayMiKeyboard/app/build/outputs/apk/debug/app-debug.apk
+          ls -lh MayMiKeyboard/app/build/outputs/apk/release/app-release.apk MayMiKeyboard/app/build/outputs/apk/debug/app-debug.apk
+
+      - name: Upload signed release APK
         uses: actions/upload-artifact@v4
         with:
-          name: MayMi-Keyboard-debug
+          name: MayMi-Keyboard-Release-APK
+          path: MayMiKeyboard/app/build/outputs/apk/release/app-release.apk
+          if-no-files-found: error
+          retention-days: 14
+
+      - name: Upload debug APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: MayMi-Keyboard-Debug-APK
           path: MayMiKeyboard/app/build/outputs/apk/debug/app-debug.apk
           if-no-files-found: error
           retention-days: 14
