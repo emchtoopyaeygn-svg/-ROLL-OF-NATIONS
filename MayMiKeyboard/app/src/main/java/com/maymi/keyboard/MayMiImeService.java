@@ -1560,6 +1560,7 @@ public class MayMiImeService extends InputMethodService {
         tools.addView(button,new LinearLayout.LayoutParams(dp(36),dp(38)));
 
         LinearLayout.LayoutParams params=new LinearLayout.LayoutParams(dp(73),dp(38));
+        params.setMargins(0,0,0,0);
         row.addView(tools,params);
         bindActionKey(button,()->{
             try{
