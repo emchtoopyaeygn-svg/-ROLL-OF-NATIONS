@@ -423,9 +423,9 @@ public final class DictionaryDatabaseHelper extends SQLiteOpenHelper {
     }
 
     public static boolean isValidPersonalEntry(String word, boolean english) {
-        if (word == null || word.trim().isEmpty() || word.length() > 32) return false;
+        if (word == null || word.trim().isEmpty()) return false;
         if (word.codePointCount(0, word.length()) < 2 || word.matches("[0-9]+")) return false;
-        if (english) return word.matches("[A-Za-z]+(?: [A-Za-z]+)?");
+        if (english) return word.matches("[A-Za-z]+(?: [A-Za-z]+)*");
         return word.matches(".*[\\u1000-\\u109F].*") && !word.matches(".*[A-Za-z].*");
     }
 
