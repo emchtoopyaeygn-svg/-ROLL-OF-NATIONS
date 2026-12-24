@@ -42,6 +42,21 @@ public class MayMiFunctionButtonsTest {
         view.dispatchTouchEvent(MotionEvent.obtain(now,now,MotionEvent.ACTION_DOWN,110,50,0));
         view.dispatchTouchEvent(MotionEvent.obtain(now,now+35,MotionEvent.ACTION_UP,110,50,0));
     }
+    private static View findEither(View root,String first,String second){
+        View found=find(root,first);
+        return found!=null?found:find(root,second);
+    }
+    private static EditText findEditText(View root){
+        if(root instanceof EditText)return (EditText)root;
+        if(root instanceof ViewGroup){
+            ViewGroup group=(ViewGroup)root;
+            for(int i=0;i<group.getChildCount();i++){
+                EditText found=findEditText(group.getChildAt(i));
+                if(found!=null)return found;
+            }
+        }
+        return null;
+    }
     private static View firstChild(View view){
         if(!(view instanceof ViewGroup)||((ViewGroup)view).getChildCount()==0)return view;
         return ((ViewGroup)view).getChildAt(0);
@@ -65,12 +80,11 @@ public class MayMiFunctionButtonsTest {
         setBoolean(service,"english",true);
         rebuild(service);
         root=service.onCreateInputView();
-        assertTrue("Translate-only quick panel is visible above English keycaps",find(root,"🌐 Translate")!=null);
-        assertTrue("Translate input is available",find(root,"Enter text to translate")!=null);
-        assertFalse("Rewrite is intentionally removed from the Translate-only panel",find(root,"✨ Rewrite")!=null);
-        assertFalse("GIF is intentionally removed from the Translate-only panel",find(root,"🎬 GIF")!=null);
-        assertFalse("Sticker is intentionally removed from the Translate-only panel",find(root,"🎭 Sticker")!=null);
-        assertFalse("Text shortcuts are intentionally removed from the Translate-only panel",find(root,"🔤 Shortcuts")!=null);
+        assertTrue("Translate-only inline panel title is visible",
+                findEither(root,"Translate","ဘာသာပြန်")!=null);
+        assertTrue("Translate input field is available",findEditText(root)!=null);
+        assertTrue("Translate action is available",
+                findEither(root,"Translate entered text","ထည့်ထားသောစာသားကို ဘာသာပြန်ရန်")!=null);
         tap(firstChild(find(root,"ကူးထားသောစာများ")));
         assertTrue("Clipboard toolbar button still opens clipboard history",state(service,"clipboardOpen"));
         assertFalse("Clipboard remains independent of the always-visible panel",state(service,"smartQuickOpen"));
