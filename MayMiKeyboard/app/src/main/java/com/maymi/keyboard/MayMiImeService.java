@@ -1551,7 +1551,7 @@ public class MayMiImeService extends InputMethodService {
         title.setPadding(dp(2),0,0,dp(8));
         heading.addView(title,new LinearLayout.LayoutParams(0,dp(34),1f));
         TextView close=new TextView(this);
-        close.setText("\\u2715");
+        close.setText("✕");
         close.setTextColor(0xFFDAE1EF);
         close.setTextSize(18f);
         close.setGravity(Gravity.CENTER);
