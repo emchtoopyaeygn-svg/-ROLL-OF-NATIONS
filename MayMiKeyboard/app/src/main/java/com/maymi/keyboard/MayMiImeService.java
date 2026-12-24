@@ -1518,6 +1518,7 @@ public class MayMiImeService extends InputMethodService {
         @Override public int getIntrinsicHeight(){return size;}
     }
 
+    // One shared premium tab renderer keeps Burmese and English UI modes visually identical.
     private void configureToolbarTab(LinearLayout tab,TextView label,boolean selected,boolean handwritingIcon){
         tab.setGravity(Gravity.CENTER);
         tab.setOrientation(LinearLayout.HORIZONTAL);
@@ -1582,7 +1583,7 @@ public class MayMiImeService extends InputMethodService {
         bindActionKey(clipboardButton,this::showClipboardHistory);
 
         View divider=new View(this);
-        divider.setBackgroundColor(isDarkToolbarTheme()?0x80FFFFFF:0xFF94A3B8);
+        divider.setBackgroundColor(isDarkToolbarTheme()?0x38FFFFFF:0xFF94A3B8);
         tools.addView(divider,new LinearLayout.LayoutParams(Math.max(1,dp(0.8f)),dp(20)));
 
         FrameLayout button=new FrameLayout(this);
