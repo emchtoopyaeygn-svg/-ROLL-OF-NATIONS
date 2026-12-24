@@ -140,8 +140,8 @@ public class MayMiKeyboardErgonomicsTest {
         assertFalse("Landscape must not enable Android extracted-text UI",service.onEvaluateFullscreenMode());
         FrameLayout root=(FrameLayout)service.onCreateInputView();
         LinearLayout panel=(LinearLayout)field(service,"panel");
-        assertEquals("Landscape panel keeps a balanced 4dp inner inset",dp(root,4),panel.getPaddingLeft());
-        assertEquals("Landscape panel keeps a balanced 4dp inner inset",dp(root,4),panel.getPaddingRight());
+        assertEquals("Landscape panel keeps the 18dp safe side inset",dp(root,18),panel.getPaddingLeft());
+        assertEquals("Landscape panel keeps the 18dp safe side inset",dp(root,18),panel.getPaddingRight());
         assertEquals("Landscape bottom padding must be 2dp",dp(root,2),root.getPaddingBottom());
         LinearLayout toolbar=(LinearLayout)panel.getChildAt(0);
         assertEquals(dp(root,50),((LinearLayout.LayoutParams)toolbar.getLayoutParams()).height);
