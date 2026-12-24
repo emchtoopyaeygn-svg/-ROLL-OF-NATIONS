@@ -4,6 +4,7 @@ import static org.junit.Assert.*;
 
 import android.view.View;
 import android.view.ViewGroup;
+import android.view.Gravity;
 import android.widget.FrameLayout;
 import android.widget.LinearLayout;
 import android.widget.TextView;
@@ -50,6 +51,8 @@ public class MayMiEnglishLayoutTest {
             assertEquals("English rows live inside the fixed body",4,body.getChildCount());
             assertEquals("English mode reserves the same body height as Myanmar",dp(root,284),
                     ((LinearLayout.LayoutParams)body.getLayoutParams()).height);
+            assertEquals("Three-row modes align their fixed-height rows to the bottom",
+                    Gravity.BOTTOM|Gravity.CENTER_HORIZONTAL,body.getGravity());
 
             View toolbar = panel.getChildAt(0);
             assertEquals(View.VISIBLE, toolbar.getVisibility());
@@ -72,9 +75,11 @@ public class MayMiEnglishLayoutTest {
             int row1Height=row1.getMeasuredHeight();
             int row2Height=row2.getMeasuredHeight();
             int row3Height=row3.getMeasuredHeight();
-            assertTrue("Weighted English rows may differ by at most one pixel from integer rounding",
-                    Math.abs(row1Height-row2Height)<=1 && Math.abs(row2Height-row3Height)<=1
-                            && Math.abs(row1Height-row3Height)<=1);
+            assertEquals("Portrait English row 1 keeps natural 52dp height",dp(root,52),row1Height);
+            assertEquals("Portrait English row 2 keeps natural 52dp height",dp(root,52),row2Height);
+            assertEquals("Portrait English row 3 keeps natural 52dp height",dp(root,52),row3Height);
+            assertEquals("English rows leave unused space above instead of stretching",
+                    dp(root,80),row1.getTop());
             assertEquals("Third row contains Shift, seven letters, and Backspace",
                     9, row3.getChildCount());
             assertEquals(View.VISIBLE, row3.getChildAt(0).getVisibility());
@@ -102,8 +107,8 @@ public class MayMiEnglishLayoutTest {
                 assertTrue("English row " + index + " must be measured", row.getMeasuredHeight() > 0);
             }
             assertEquals("English bottom navigation remains fixed at 48dp",dp(root,48),bottom.getMeasuredHeight());
-            assertEquals("Weighted English rows plus bottom navigation fill the reserved body",
-                    body.getMeasuredHeight(),
+            assertEquals("Natural-height English rows and bottom navigation do not stretch to fill the body",
+                    dp(root,204),
                     row1.getMeasuredHeight()+row2.getMeasuredHeight()+row3.getMeasuredHeight()+bottom.getMeasuredHeight());
 
             // Activating suggestions changes only alpha, never the fixed strip height.
