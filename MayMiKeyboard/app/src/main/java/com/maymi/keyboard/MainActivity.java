@@ -204,6 +204,21 @@ public class MainActivity extends Activity {
         addSwitch(typing,prefs,"✧",ui(R.string.word_suggestions),ui(R.string.word_suggestions),"word_suggestions",true);
         addSwitch(typing,prefs,"✓",ui(R.string.myanmar_auto_correction),ui(R.string.myanmar_auto_correction),"auto_correct",true);
 
+        LinearLayout personalDictionaryCard=card(root);
+        LinearLayout personalDictionaryRow=new LinearLayout(this);
+        personalDictionaryRow.setOrientation(LinearLayout.HORIZONTAL);
+        personalDictionaryRow.setGravity(android.view.Gravity.CENTER_VERTICAL);
+        TextView personalDictionaryTitle=label(
+                "en".equals(prefs.getString("ui_language","my"))?"Personal Dictionary":"ကိုယ်ပိုင်စကားစု အဘိဓာန်",
+                15,Color.WHITE,true);
+        personalDictionaryRow.addView(personalDictionaryTitle,new LinearLayout.LayoutParams(0,dp(48),1f));
+        TextView personalDictionaryArrow=label("›",25,Color.rgb(171,181,255),true);
+        personalDictionaryArrow.setGravity(android.view.Gravity.CENTER);
+        personalDictionaryRow.addView(personalDictionaryArrow,new LinearLayout.LayoutParams(dp(28),dp(48)));
+        personalDictionaryCard.addView(personalDictionaryRow,new LinearLayout.LayoutParams(-1,dp(48)));
+        personalDictionaryCard.setOnClickListener(v->startActivity(
+                new Intent(MainActivity.this,PersonalDictionaryActivity.class)));
+
         TextView note=label(ui(R.string.pending_validation_note),12,Color.rgb(155,162,178),false);
         note.setPadding(0,dp(18),0,0);root.addView(note);
         setContentView(settingsScroll);
