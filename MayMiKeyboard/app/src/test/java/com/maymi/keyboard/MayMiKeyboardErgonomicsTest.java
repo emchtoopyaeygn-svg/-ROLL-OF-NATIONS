@@ -130,8 +130,8 @@ public class MayMiKeyboardErgonomicsTest {
         assertTrue("Landscape must enable Android extracted-text OK bar",service.onEvaluateFullscreenMode());
         FrameLayout root=(FrameLayout)service.onCreateInputView();
         LinearLayout panel=(LinearLayout)field(service,"panel");
-        assertEquals("Landscape side margins must be 14dp",dp(root,14),panel.getPaddingLeft());
-        assertEquals("Landscape side margins must be 14dp",dp(root,14),panel.getPaddingRight());
+        assertEquals("Landscape side margins must be 18dp",dp(root,18),panel.getPaddingLeft());
+        assertEquals("Landscape side margins must be 18dp",dp(root,18),panel.getPaddingRight());
         assertEquals("Landscape bottom padding must be 2dp",dp(root,2),root.getPaddingBottom());
         LinearLayout toolbar=(LinearLayout)panel.getChildAt(0);
         assertEquals(dp(root,50),((LinearLayout.LayoutParams)toolbar.getLayoutParams()).height);
@@ -139,11 +139,11 @@ public class MayMiKeyboardErgonomicsTest {
         int[] rowIndices={3,5,7,9};
         for(int rowIndex:rowIndices){
             LinearLayout row=(LinearLayout)panel.getChildAt(rowIndex);
-            int expectedRowHeight=rowIndex==3?37:33; // First Myanmar row reserves its existing 4dp top inset.
+            int expectedRowHeight=rowIndex==3?40:36; // First Myanmar number row reserves its existing 4dp top inset.
             assertEquals(dp(root,expectedRowHeight),((LinearLayout.LayoutParams)row.getLayoutParams()).height);
-            assertEquals(dp(root,33),((LinearLayout.LayoutParams)row.getChildAt(0).getLayoutParams()).height);
+            assertEquals(dp(root,36),((LinearLayout.LayoutParams)row.getChildAt(0).getLayoutParams()).height);
         }
-        assertEquals(dp(root,33),((LinearLayout.LayoutParams)panel.getChildAt(panel.getChildCount()-1).getLayoutParams()).height);
+        assertEquals(dp(root,36),((LinearLayout.LayoutParams)panel.getChildAt(panel.getChildCount()-1).getLayoutParams()).height);
     }
 
     @Test public void handwritingAndEmojiPanelsKeepSameHeight()throws Exception{
