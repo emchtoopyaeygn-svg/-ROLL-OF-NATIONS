@@ -2013,27 +2013,117 @@ public class MayMiImeService extends InputMethodService {
      * Builds a low-cost, three-layer mechanical keycap. The drawable is created
      * once per view/background assignment; no per-frame drawing or animation is used.
      */
+    /**
+     * Premium-only glass keycap. The face uses layered translucent gradients,
+     * a cool spectral rim and a curved specular reflection to create real depth
+     * without changing key geometry or adding per-frame animation.
+     */
+    private final class PremiumLiquidGlassKeyDrawable extends Drawable{
+        private final boolean actionKey,pressed;
+        private final android.graphics.Paint paint=new android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG);
+        private final android.graphics.RectF rect=new android.graphics.RectF();
+        PremiumLiquidGlassKeyDrawable(boolean actionKey,boolean pressed){
+            this.actionKey=actionKey;this.pressed=pressed;
+            paint.setStrokeJoin(android.graphics.Paint.Join.ROUND);
+            paint.setStrokeCap(android.graphics.Paint.Cap.ROUND);
+        }
+        private void fill(Canvas c,int color,android.graphics.Shader shader,float radius){
+            paint.setStyle(android.graphics.Paint.Style.FILL);paint.setColor(color);
+            paint.setShader(shader);c.drawRoundRect(rect,radius,radius,paint);paint.setShader(null);
+        }
+        @Override public void draw(Canvas canvas){
+            android.graphics.Rect b=getBounds();if(b.isEmpty())return;
+            int save=canvas.save();
+            float density=getResources().getDisplayMetrics().density;
+            float inset=Math.max(1f,density*.7f),radius=8f*density;
+            float pressY=pressed?1.2f*density:0f;
+            rect.set(b.left+inset,b.top+inset+pressY,b.right-inset,b.bottom-inset);
+            canvas.save();
+            android.graphics.Path clip=new android.graphics.Path();
+            clip.addRoundRect(rect,radius,radius,android.graphics.Path.Direction.CW);
+            canvas.clipPath(clip);
+            // Dark sapphire depth beneath the translucent face.
+            android.graphics.RectF depth=new android.graphics.RectF(rect);
+            depth.offset(0,pressed?1f*density:3.2f*density);
+            paint.setStyle(android.graphics.Paint.Style.FILL);
+            paint.setShader(new android.graphics.LinearGradient(0,depth.top,0,depth.bottom,
+                    new int[]{0xFF24334D,0xFF080D18},null,android.graphics.Shader.TileMode.CLAMP));
+            canvas.drawRoundRect(depth,radius,radius,paint);paint.setShader(null);
+            // Transparent smoked glass, tinted differently for action keys.
+            int top=actionKey?0xA85B9CEB:0x8CFFFFFF;
+            int mid=actionKey?0x665C8DCE:0x4A9CCBFF;
+            int bottom=actionKey?0x66313D68:0x553A5277;
+            fill(canvas,Color.WHITE,new android.graphics.LinearGradient(0,rect.top,0,rect.bottom,
+                    new int[]{top,mid,bottom},new float[]{0f,.48f,1f},android.graphics.Shader.TileMode.CLAMP),radius);
+            // Subtle lavender/cyan refraction passing through the lower glass.
+            android.graphics.RectF spectral=new android.graphics.RectF(rect);
+            spectral.inset(1f*density,rect.height()*.53f);
+            paint.setStyle(android.graphics.Paint.Style.FILL);
+            paint.setShader(new android.graphics.LinearGradient(spectral.left,spectral.top,
+                    spectral.right,spectral.bottom,new int[]{0x183E8BFF,0x365F75C9,0x1838D9E8},
+                    null,android.graphics.Shader.TileMode.CLAMP));
+            canvas.drawRoundRect(spectral,radius*.65f,radius*.65f,paint);paint.setShader(null);
+            // Bright upper rim and restrained silver inner edge.
+            paint.setStyle(android.graphics.Paint.Style.STROKE);
+            paint.setStrokeWidth(Math.max(1f,density));
+            paint.setShader(new android.graphics.LinearGradient(rect.left,rect.top,rect.right,rect.top,
+                    new int[]{0x66FFFFFF,0xE8FFFFFF,0x6A9DDFFF,0xA8FFFFFF},
+                    null,android.graphics.Shader.TileMode.CLAMP));
+            canvas.drawRoundRect(rect,radius,radius,paint);paint.setShader(null);
+            android.graphics.RectF inner=new android.graphics.RectF(rect);
+            inner.inset(1.6f*density,1.6f*density);
+            paint.setStrokeWidth(Math.max(.6f,density*.55f));paint.setColor(0x38FFFFFF);
+            canvas.drawRoundRect(inner,radius*.78f,radius*.78f,paint);
+            // Curved glossy reflection near the top, like a polished glass lens.
+            android.graphics.Path shine=new android.graphics.Path();
+            shine.moveTo(rect.left+radius*.8f,rect.top+2f*density);
+            shine.cubicTo(rect.left+rect.width()*.28f,rect.top-1f*density,
+                    rect.right-rect.width()*.25f,rect.top+rect.height()*.12f,
+                    rect.right-radius*.65f,rect.top+rect.height()*.27f);
+            paint.setStyle(android.graphics.Paint.Style.STROKE);
+            paint.setStrokeWidth(1.15f*density);
+            paint.setShader(new android.graphics.LinearGradient(rect.left,rect.top,rect.right,rect.top,
+                    new int[]{0x00FFFFFF,0xD9FFFFFF,0x48DDF5FF,0x00FFFFFF},
+                    null,android.graphics.Shader.TileMode.CLAMP));
+            canvas.drawPath(shine,paint);paint.setShader(null);
+            // Small cool glints on opposing corners complete the premium glass finish.
+            paint.setStyle(android.graphics.Paint.Style.FILL);
+            paint.setColor(0x88DDF7FF);
+            canvas.drawCircle(rect.left+radius*.7f,rect.top+radius*.55f,Math.max(1f,density*.65f),paint);
+            paint.setColor(0x5598BFFF);
+            canvas.drawCircle(rect.right-radius*.65f,rect.bottom-radius*.7f,Math.max(1f,density*.55f),paint);
+            canvas.restore();
+            // Outer lower edge makes the keycap read as a raised glass object.
+            paint.setShader(null);paint.setStyle(android.graphics.Paint.Style.STROKE);
+            paint.setStrokeWidth(Math.max(1f,density));
+            paint.setColor(0x884C638B);
+            android.graphics.RectF outer=new android.graphics.RectF(rect);
+            outer.offset(0,pressed?0:1.5f*density);
+            canvas.drawRoundRect(outer,radius,radius,paint);
+            canvas.restoreToCount(save);
+        }
+        @Override public void setAlpha(int alpha){paint.setAlpha(alpha);invalidateSelf();}
+        @Override public void setColorFilter(android.graphics.ColorFilter filter){paint.setColorFilter(filter);invalidateSelf();}
+        @Override public int getOpacity(){return android.graphics.PixelFormat.TRANSLUCENT;}
+    }
     private android.graphics.drawable.Drawable create3DKeyBackground(
             int baseColor,int lipColor,int topHighlightColor,boolean pressed){
+        if(liquidGlassTheme)return new PremiumLiquidGlassKeyDrawable(baseColor==functionBg,pressed);
         final int radius=dp(8);
         final boolean lightMode=ink!=Color.WHITE&&!liquidGlassTheme;
         final boolean actionKey=baseColor==functionBg;
         final int base=lightMode?0xFFA3A8B5:0xFF0D0F14;
         final int faceTop=lightMode?0xFFFFFFFF:(actionKey?0xFF35445F:0xFF34363E);
         final int faceBottom=lightMode?0xFFF2F4F8:(actionKey?0xFF26344B:0xFF252830);
-
-        // The depth lip has no stroke. The face alone owns one high-contrast rim.
         GradientDrawable depth=new GradientDrawable();
         depth.setColor(base);
         depth.setCornerRadius(radius);
-
         GradientDrawable face=new GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM,
                 new int[]{faceTop,faceBottom});
         face.setCornerRadius(radius);
         final int borderWidth=Math.max(2,Math.round(1.2f*getResources().getDisplayMetrics().density));
-        final int borderColor=liquidGlassTheme?0x73FFFFFF:(lightMode?0xFF64748B:0xFF5B677D);
+        final int borderColor=lightMode?0xFF64748B:0xFF5B677D;
         face.setStroke(borderWidth,borderColor);
-
         LayerDrawable layers=new LayerDrawable(new android.graphics.drawable.Drawable[]{depth,face});
         if(pressed){
             layers.setLayerInset(0,0,dp(2.5f),0,dp(1));
