@@ -74,17 +74,17 @@ public class DictionaryDatabasePersonalLearningTest {
     }
 
     @Test public void personalEntryCanBeListedAndRemovedWithoutTouchingBaseEntries() {
-        database.addPersonalEntry("my custom word",true);
+        database.addPersonalEntry("custom word",true);
         ContentValues base=new ContentValues();
         base.put("category","ENGLISH");
-        base.put("word","my custom word");
+        base.put("word","custom word");
         base.put("frequency",900);
         database.getWritableDatabase().insertOrThrow("dictionary",null,base);
 
-        assertTrue(database.getPersonalEntries(true).contains("my custom word"));
-        assertEquals(1,database.deletePersonalEntry("my custom word"));
+        assertTrue(database.getPersonalEntries(true).contains("custom word"));
+        assertEquals(1,database.deletePersonalEntry("custom word"));
         try(Cursor c=database.getReadableDatabase().rawQuery(
-                "SELECT COUNT(*) FROM dictionary WHERE word='my custom word' AND category='ENGLISH'",null)) {
+                "SELECT COUNT(*) FROM dictionary WHERE word='custom word' AND category='ENGLISH'",null)) {
             assertTrue(c.moveToFirst());
             assertEquals(1,c.getInt(0));
         }
