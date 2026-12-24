@@ -2945,8 +2945,18 @@ public class MayMiImeService extends InputMethodService {
         if(privateInputField||(mode!=LanguageMode.MYANMAR&&mode!=LanguageMode.ENGLISH))return;
         if(mode==LanguageMode.MYANMAR&&typedBuffer!=null&&typedBuffer.endsWith("္"))return;
         DictionaryDatabaseHelper database=assetDictionaryDb;
+        if(database==null){
+            try{
+                database=DictionaryDatabaseHelper.getInstance(this);
+                assetDictionaryDb=database;
+                database.importAssetsAsync(dictionaryExecutor,null);
+            }catch(Throwable error){
+                android.util.Log.w("MayMiImeService","Could not initialize personal dictionary",error);
+                return;
+            }
+        }
         InputConnection connection=getCurrentInputConnection();
-        if(database==null||connection==null)return;
+        if(connection==null)return;
         final boolean englishMode=mode==LanguageMode.ENGLISH;
         try {
             CharSequence before=connection.getTextBeforeCursor(128,0);
