@@ -267,6 +267,14 @@ public class MayMiImeService extends InputMethodService {
         "ဗ္ဗျ","ဗ္ဘျ","မ္ဗျ","မ္ဘျ","မ္မျ","ဿျ","္"
     };
 
+    @Override
+    public void onConfigureWindow(android.view.Window win, boolean isFullscreen, boolean isTouchable) {
+        super.onConfigureWindow(win, isFullscreen, isTouchable);
+        if (win != null && isFullscreen) {
+            win.setLayout(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        }
+    }
+
     @Override public boolean onEvaluateFullscreenMode(){
         return getResources().getConfiguration().orientation==android.content.res.Configuration.ORIENTATION_LANDSCAPE;
     }
