@@ -617,6 +617,11 @@ public class MayMiImeService extends InputMethodService {
             CharSequence b=editor.getTextBeforeCursor(1,0), a=editor.getTextAfterCursor(1,0);
             editorHasText=(b!=null&&b.length()>0)||(a!=null&&a.length()>0);
         }
+        if(english && !symbols && typedBuffer.isEmpty() && !editorHasText){
+            candidates.setVisibility(View.GONE);
+            return;
+        }
+        candidates.setVisibility(View.VISIBLE);
         if(editorHasText){
             TextView selectAll=new TextView(this); selectAll.setText("အားလုံးရွေး");
             selectAll.setTextSize(12); selectAll.setTextColor(accent); selectAll.setGravity(Gravity.CENTER);
