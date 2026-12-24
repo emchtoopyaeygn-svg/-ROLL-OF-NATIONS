@@ -125,7 +125,8 @@ public class MayMiImeService extends InputMethodService {
     private ClipboardManager clipboardManager;
     private ClipboardManager.OnPrimaryClipChangedListener clipboardListener;
     private final List<String> clipboardHistory=new ArrayList<>();
-    private PopupWindow clipboardPopup;
+    private boolean clipboardOpen=false;
+    private LinearLayout clipboardBodyView;
     private String clipboardOtpCode=null;
     private String smsOtpCode=null;
     private long smsOtpTimestamp=0L;
@@ -873,6 +874,7 @@ public class MayMiImeService extends InputMethodService {
         }
         addBottomIcon(bottom,R.drawable.ic_keyboard_enter,isEnUi?"Enter":"ရိုက်သွင်းရန်",1.5f,this::enterAction);
         keyboardBodyContainer.addView(bottom,new LinearLayout.LayoutParams(-1,dp(isLandscape()?33:48)));
+        if(clipboardOpen)renderClipboardInlinePanel();
     }
     private void addMainRowGap(){
         View gap=new View(this);
@@ -1576,77 +1578,107 @@ public class MayMiImeService extends InputMethodService {
     }
 
     private void showClipboardHistory(){
-        if(keyboardRoot==null)return;
-        if(clipboardPopup!=null&&clipboardPopup.isShowing()){clipboardPopup.dismiss();return;}
+        if(keyboardBodyContainer==null)return;
+        clipboardOpen=!clipboardOpen;
+        if(clipboardOpen){
+            renderClipboardInlinePanel();
+        }else{
+            closeClipboardInlinePanel();
+        }
+    }
+
+    private void renderClipboardInlinePanel(){
+        if(keyboardBodyContainer==null)return;
+        if(clipboardBodyView!=null&&clipboardBodyView.getParent()==keyboardBodyContainer){
+            keyboardBodyContainer.removeView(clipboardBodyView);
+        }
+        for(int i=0;i<keyboardBodyContainer.getChildCount();i++){
+            View child=keyboardBodyContainer.getChildAt(i);
+            child.setVisibility(View.GONE);
+        }
         LinearLayout card=new LinearLayout(this);
+        clipboardBodyView=card;
         card.setOrientation(LinearLayout.VERTICAL);
-        card.setPadding(dp(14),dp(12),dp(14),dp(12));
-        GradientDrawable cardBackground=new GradientDrawable();
-        cardBackground.setColor(0xF2151B28);
-        cardBackground.setCornerRadius(dp(18));
-        cardBackground.setStroke(Math.max(1,dp(1)),0x55FFFFFF);
-        card.setBackground(cardBackground);
-        card.setElevation(dp(16));
+        card.setGravity(Gravity.FILL);
+        card.setPadding(dp(14),dp(10),dp(14),dp(10));
+        GradientDrawable background=new GradientDrawable();
+        background.setColor(0xF2151B28);
+        background.setCornerRadius(dp(14));
+        background.setStroke(Math.max(1,dp(1)),0x35FFFFFF);
+        card.setBackground(background);
 
         LinearLayout heading=new LinearLayout(this);
         heading.setGravity(Gravity.CENTER_VERTICAL);
         TextView title=new TextView(this);
         title.setText(isEnUi?"Clipboard History":"ကလစ်ဘုတ် မှတ်တမ်း");
-        title.setTextColor(Color.WHITE);title.setTextSize(15);title.setTypeface(Typeface.DEFAULT,Typeface.BOLD);
-        title.setPadding(dp(2),0,0,dp(8));
-        heading.addView(title,new LinearLayout.LayoutParams(0,dp(34),1f));
+        title.setTextColor(Color.WHITE);
+        title.setTextSize(15);
+        title.setTypeface(Typeface.DEFAULT,Typeface.BOLD);
+        heading.addView(title,new LinearLayout.LayoutParams(0,dp(38),1f));
         TextView close=new TextView(this);
         close.setText("✕");
         close.setTextColor(0xFFDAE1EF);
         close.setTextSize(18f);
         close.setGravity(Gravity.CENTER);
-        close.setTextAlignment(View.TEXT_ALIGNMENT_CENTER);
         close.setIncludeFontPadding(false);
-        close.setPadding(0,0,0,0);
-        close.setMinWidth(0);
-        close.setMinHeight(0);
         close.setBackground(createKeyBackground(true));
-        heading.addView(close,new LinearLayout.LayoutParams(dp(32),dp(32)));
-        card.addView(heading);
+        heading.addView(close,new LinearLayout.LayoutParams(dp(38),dp(34)));
+        close.setOnClickListener(v->closeClipboardInlinePanel());
+        card.addView(heading,new LinearLayout.LayoutParams(-1,dp(40)));
+
         ScrollView scroll=new ScrollView(this);
-        LinearLayout items=new LinearLayout(this);items.setOrientation(LinearLayout.VERTICAL);
+        scroll.setFillViewport(false);
+        LinearLayout items=new LinearLayout(this);
+        items.setOrientation(LinearLayout.VERTICAL);
         List<String> snapshot;
         synchronized(clipboardHistory){snapshot=new ArrayList<>(clipboardHistory);}
         if(snapshot.isEmpty()){
             TextView empty=new TextView(this);
-            empty.setText(isEnUi?"No copied text yet":"Copy ကူးထားသော စာသား မရှိသေးပါ");
-            empty.setTextColor(0xFFCBD2DF);empty.setTextSize(13);empty.setGravity(Gravity.CENTER);
-            empty.setPadding(dp(8),dp(22),dp(8),dp(22));items.addView(empty);
+            empty.setText(isEnUi?"No copied text yet":"ကူးထားသော စာသား မရှိသေးပါ");
+            empty.setTextColor(0xFFCBD2DF);
+            empty.setTextSize(13);
+            empty.setGravity(Gravity.CENTER);
+            empty.setPadding(dp(8),dp(18),dp(8),dp(18));
+            items.addView(empty,new LinearLayout.LayoutParams(-1,-2));
         }else{
             for(String snippet:snapshot){
                 TextView item=new TextView(this);
-                item.setText(snippet);item.setTextColor(Color.WHITE);item.setTextSize(13);
-                item.setMaxLines(3);item.setEllipsize(android.text.TextUtils.TruncateAt.END);
-                item.setPadding(dp(11),dp(10),dp(11),dp(10));
-                GradientDrawable itemBackground=new GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM,
-                        new int[]{0x553F4B60,0x33242C3A});
-                itemBackground.setCornerRadius(dp(11));
-                itemBackground.setStroke(Math.max(1,dp(0.6f)),0x35FFFFFF);
-                item.setBackground(itemBackground);item.setElevation(dp(3));
+                item.setText(snippet);
+                item.setTextColor(Color.WHITE);
+                item.setTextSize(13);
+                item.setMaxLines(3);
+                item.setEllipsize(android.text.TextUtils.TruncateAt.END);
+                item.setPadding(dp(11),dp(8),dp(11),dp(8));
+                GradientDrawable itemBackground=new GradientDrawable();
+                itemBackground.setColor(0x443F4B60);
+                itemBackground.setCornerRadius(dp(10));
+                itemBackground.setStroke(Math.max(1,dp(1)),0x25FFFFFF);
+                item.setBackground(itemBackground);
                 LinearLayout.LayoutParams itemParams=new LinearLayout.LayoutParams(-1,-2);
-                itemParams.setMargins(0,dp(3),0,dp(3));items.addView(item,itemParams);
+                itemParams.setMargins(0,dp(3),0,dp(3));
+                items.addView(item,itemParams);
                 item.setOnClickListener(v->{
                     InputConnection ic=getCurrentInputConnection();
-                    if(ic!=null)safeCommitText(ic,snippet,1);
-                    if(clipboardPopup!=null)clipboardPopup.dismiss();
+                    if(ic!=null)ic.commitText(snippet,1);
+                    closeClipboardInlinePanel();
                 });
             }
         }
-        scroll.addView(items);
-        card.addView(scroll,new LinearLayout.LayoutParams(-1,dp(Math.min(260,Math.max(80,snapshot.size()*58)))));
-        int width=Math.min(getResources().getDisplayMetrics().widthPixels-dp(24),dp(360));
-        clipboardPopup=new PopupWindow(card,width,-2,true);
-        clipboardPopup.setBackgroundDrawable(new ColorDrawable(Color.TRANSPARENT));
-        clipboardPopup.setOutsideTouchable(true);
-        clipboardPopup.setElevation(dp(18));
-        close.setOnClickListener(v->{if(clipboardPopup!=null)clipboardPopup.dismiss();});
-        clipboardPopup.setOnDismissListener(()->clipboardPopup=null);
-        clipboardPopup.showAtLocation(keyboardRoot,Gravity.TOP|Gravity.CENTER_HORIZONTAL,0,dp(8));
+        scroll.addView(items,new ScrollView.LayoutParams(-1,-2));
+        card.addView(scroll,new LinearLayout.LayoutParams(-1,0,1f));
+        keyboardBodyContainer.addView(card,new LinearLayout.LayoutParams(-1,fixedBodyHeightPx));
+    }
+
+    private void closeClipboardInlinePanel(){
+        clipboardOpen=false;
+        if(keyboardBodyContainer==null)return;
+        if(clipboardBodyView!=null&&clipboardBodyView.getParent()==keyboardBodyContainer){
+            keyboardBodyContainer.removeView(clipboardBodyView);
+        }
+        clipboardBodyView=null;
+        for(int i=0;i<keyboardBodyContainer.getChildCount();i++){
+            keyboardBodyContainer.getChildAt(i).setVisibility(View.VISIBLE);
+        }
     }
 
     private void addIconFunction(LinearLayout row,int iconResource,String description,Runnable action,float weight){
