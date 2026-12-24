@@ -32,6 +32,10 @@ public class MayMiFunctionButtonsTest {
         }
         return null;
     }
+    private static View findEither(View root,String myanmar,String english){
+        View found=find(root,myanmar);
+        return found!=null?found:find(root,english);
+    }
     private static void tap(View view){
         if(view==null)throw new AssertionError("Missing expected function key");
         view.layout(0,0,220,100);
@@ -68,14 +72,14 @@ public class MayMiFunctionButtonsTest {
     @Test public void paliHandwritingAndSettingsRespond()throws Exception{
         MayMiImeService service=Robolectric.buildService(MayMiImeService.class).create().get();
         View root=service.onCreateInputView();
-        tap(find(root,"ကီးဘုတ် ဆက်တင်များ ဖွင့်ရန်"));
-        tap(find(root,"ပါဠ်ဆင့်စာလုံးများ ဖွင့်ရန်"));
+        tap(findEither(root,"ကီးဘုတ် ဆက်တင်များ ဖွင့်ရန်","Open keyboard settings"));
+        tap(findEither(root,"ပါဠ်ဆင့်စာလုံးများ ဖွင့်ရန်","Open stacked conjuncts"));
         assertTrue("Pali toolbar action must open Pali panel",state(service,"paliMode"));
 
-        View back=find(root,"စာရိုက်ရန် ကီးဘုတ်သို့ ပြန်သွားရန်");
+        View back=findEither(root,"စာရိုက်ရန် ကီးဘုတ်သို့ ပြန်သွားရန်","Return to keyboard");
         tap(back);
         root=service.onCreateInputView();
-        tap(find(root,"လက်ရေးထည့်သွင်းမှု"));
+        tap(findEither(root,"လက်ရေးထည့်သွင်းမှု","Handwriting input"));
         assertTrue("Handwriting toolbar action must open handwriting panel",state(service,"handwriting"));
 
         root=service.onCreateInputView();
