@@ -69,14 +69,19 @@ public final class PersonalDictionaryActivity extends Activity {
         root.addView(addCard,cardParams);
 
         entryInput=new EditText(this);
-        entryInput.setSingleLine(true);
+        entryInput.setSingleLine(false);
+        entryInput.setMinLines(2);
+        entryInput.setGravity(Gravity.TOP|Gravity.START);
+        entryInput.setInputType(android.text.InputType.TYPE_CLASS_TEXT
+                |android.text.InputType.TYPE_TEXT_FLAG_MULTI_LINE
+                |android.text.InputType.TYPE_TEXT_FLAG_CAP_SENTENCES);
         entryInput.setTextSize(15);
         entryInput.setTextColor(Color.WHITE);
         entryInput.setHintTextColor(Color.rgb(145,148,158));
         entryInput.setHint(englishUi?"Add a word or two-word phrase":"စကားလုံး သို့မဟုတ် စကားစု ထည့်ရန်");
         entryInput.setPadding(dp(12),0,dp(12),0);
         entryInput.setBackground(surface(Color.rgb(19,19,22),dp(10),Color.rgb(65,65,74)));
-        addCard.addView(entryInput,new LinearLayout.LayoutParams(-1,dp(48)));
+        addCard.addView(entryInput,new LinearLayout.LayoutParams(-1,dp(80)));
 
         Button add=button(englishUi?"Add":"ထည့်မည်",true);
         LinearLayout.LayoutParams addParams=new LinearLayout.LayoutParams(-1,dp(44));
@@ -112,7 +117,7 @@ public final class PersonalDictionaryActivity extends Activity {
     private void addEntry() {
         String value=entryInput.getText()==null?"":entryInput.getText().toString();
         if(!database.addPersonalEntry(value,englishEntries)) {
-            Toast.makeText(this,englishUi?"Enter a valid word or phrase (max 32 characters).":"မှန်ကန်သော စကားလုံး သို့မဟုတ် စကားစု ထည့်ပါ (အများဆုံး ၃၂ လုံး)",Toast.LENGTH_SHORT).show();
+            Toast.makeText(this,englishUi?"Enter a valid word or phrase.":"မှန်ကန်သော စကားလုံး သို့မဟုတ် စကားစု ထည့်ပါ။",Toast.LENGTH_SHORT).show();
             return;
         }
         entryInput.setText("");
