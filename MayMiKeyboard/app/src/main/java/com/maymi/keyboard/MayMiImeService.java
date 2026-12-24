@@ -2553,37 +2553,44 @@ public class MayMiImeService extends InputMethodService {
     }
     static int cursorDeleteCodePointCount(CharSequence before){
         if(before==null||before.length()==0)return 0;
-        String text=before.toString();int end=text.length();
+        String text=before.toString(); int end=text.length();
         int last=Character.codePointBefore(text,end);
         if(end>=3&&text.substring(end-3).equals("\u1004\u103A\u1039"))return 3;
-        int start=end-Character.charCount(last);
-        if(start>0&&Character.codePointBefore(text,start)==0x1039)return 2;
-        BreakIterator iterator=BreakIterator.getCharacterInstance(Locale.ROOT);
-        iterator.setText(text);
-        int boundary=iterator.preceding(end);
-        if(boundary==BreakIterator.DONE)boundary=0;
+        int stackStart=end-Character.charCount(last);
+        if(stackStart>0&&Character.codePointBefore(text,stackStart)==0x1039)return 2;
         int cursor=end;
-        while(cursor>boundary){
-            int cp=Character.codePointBefore(text,cursor);
-            int cpStart=cursor-Character.charCount(cp);
-            if(cp==0x200D||cp==0xFE0F||cp==0xFE0E||(cp>=0x1F3FB&&cp<=0x1F3FF)){
-                cursor=cpStart;
-                if(cp==0x200D&&cursor>0){int prev=Character.codePointBefore(text,cursor);cursor-=Character.charCount(prev);}
-                boundary=Math.min(boundary,cursor);continue;
-            }
-            if(cpStart>0&&Character.codePointBefore(text,cpStart)==0x200D){
-                cursor=cpStart-1;
-                if(cursor>0){int prev=Character.codePointBefore(text,cursor);cursor-=Character.charCount(prev);}
-                boundary=Math.min(boundary,cursor);continue;
-            }
-            break;
+        if(last>=0x1F1E6&&last<=0x1F1FF){
+            cursor-=Character.charCount(last);
+            if(cursor>0){int previous=Character.codePointBefore(text,cursor);
+                if(previous>=0x1F1E6&&previous<=0x1F1FF)cursor-=Character.charCount(previous);}
+            return Character.codePointCount(text,cursor,end);
         }
-        int count=Character.codePointCount(text,boundary,end);
-        if(last>=0x1F1E6&&last<=0x1F1FF&&count==1&&boundary>0){
-            int prev=Character.codePointBefore(text,boundary);
-            if(prev>=0x1F1E6&&prev<=0x1F1FF)count++;
+        cursor=consumeGraphemeExtensions(text,cursor);
+        if(cursor>0){
+            int cp=Character.codePointBefore(text,cursor); cursor-=Character.charCount(cp);
+            while(cursor>0&&Character.codePointBefore(text,cursor)==0x200D){
+                cursor-=Character.charCount(0x200D); if(cursor<=0)break;
+                cp=Character.codePointBefore(text,cursor); cursor-=Character.charCount(cp);
+                cursor=consumeGraphemeExtensions(text,cursor);
+            }
+            if(isGraphemeExtension(cp))cursor=consumeGraphemeExtensions(text,cursor);
         }
-        return Math.max(1,count);
+        if(cursor<end&&last>=0x1F000)return Character.codePointCount(text,cursor,end);
+        BreakIterator iterator=BreakIterator.getCharacterInstance(Locale.ROOT);
+        iterator.setText(text); int boundary=iterator.preceding(end);
+        if(boundary==BreakIterator.DONE)boundary=0;
+        return Math.max(1,Character.codePointCount(text,boundary,end));
+    }
+    private static int consumeGraphemeExtensions(String text,int cursor){
+        while(cursor>0){int cp=Character.codePointBefore(text,cursor);
+            if(!isGraphemeExtension(cp))break; cursor-=Character.charCount(cp);}
+        return cursor;
+    }
+    private static boolean isGraphemeExtension(int cp){
+        int type=Character.getType(cp);
+        return cp==0xFE0E||cp==0xFE0F||(cp>=0x1F3FB&&cp<=0x1F3FF)
+                ||type==Character.NON_SPACING_MARK||type==Character.COMBINING_SPACING_MARK
+                ||type==Character.ENCLOSING_MARK;
     }
     private void backspace(){
         try{backspaceInternal();}catch(Throwable t){logImeFailure("backspace",t);safeRebuildAfterFailure();}
