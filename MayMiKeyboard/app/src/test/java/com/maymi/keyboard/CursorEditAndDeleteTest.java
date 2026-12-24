@@ -53,7 +53,9 @@ public class CursorEditAndDeleteTest {
     @Test public void typingAtMiddleCursorPreservesTextOnBothSides(){
         EditText editor=new EditText(org.robolectric.RuntimeEnvironment.getApplication());
         editor.setText("မင်္ဂလာပါ");
-        BaseInputConnection ic=new BaseInputConnection(editor,true);
+        editor.setFocusable(true);
+        editor.setFocusableInTouchMode(true);
+        InputConnection ic=editor.onCreateInputConnection(new EditorInfo());
         editor.setSelection("မင်္ဂလာ".length());
         ic.beginBatchEdit();
         try{ic.commitText("နေကောင်းလား",1);}finally{ic.endBatchEdit();}
