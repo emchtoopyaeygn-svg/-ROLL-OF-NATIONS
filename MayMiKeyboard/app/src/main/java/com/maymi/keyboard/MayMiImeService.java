@@ -139,6 +139,8 @@ public class MayMiImeService extends InputMethodService {
     private boolean soundEnabled=true, vibrationEnabled=true, popupEnabled=true, suggestionsEnabled=true, liquidGlassTheme=false;
     private volatile boolean isEnUi=false;
     private LinearLayout panel, candidates;
+    private final TextView[] candidateSlots=new TextView[3];
+    private final List<TextView> englishLetterViews=new ArrayList<>(26);
     private volatile String rebuildStage="idle";
     private volatile String lastImeFailure="";
     private boolean emojiPicker=false;
@@ -644,28 +646,12 @@ public class MayMiImeService extends InputMethodService {
 
     private void renderSmsOtpChip(String activeCode){
         if(candidates==null||activeCode==null)return;
-        final String code=activeCode;
-        String key="SMS_OTP:"+code;
-        if(key.equals(lastRenderedSuggestionKey)&&candidates.getChildCount()>0)return;
-        lastRenderedSuggestionKey=key;candidates.removeAllViews();
-        TextView chip=new TextView(this);
-        chip.setText("🔑 "+code);chip.setTextSize(13);chip.setTextColor(Color.WHITE);
-        chip.setGravity(Gravity.CENTER);chip.setSingleLine(true);chip.setIncludeFontPadding(false);
-        chip.setPadding(dp(16),0,dp(16),0);
-        GradientDrawable pill=new GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM,
-                new int[]{0xFF526A91,0xFF293A58});
-        pill.setCornerRadius(dp(12));pill.setStroke(Math.max(1,dp(1)),0x66FFFFFF);
-        chip.setBackground(pill);chip.setElevation(dp(5));chip.setShadowLayer(dp(1.5f),0,dp(1),0x99000000);
-        LinearLayout.LayoutParams params=new LinearLayout.LayoutParams(-2,dp(32));
-        params.setMargins(dp(3),dp(2),dp(3),dp(2));candidates.addView(chip,params);
+        String key="SMS_OTP:"+activeCode;
+        if(key.equals(lastRenderedSuggestionKey))return;
+        lastRenderedSuggestionKey=key;
+        setCandidateSlot(0,"🔑 "+activeCode,"__MAYMI_OTP__:"+activeCode,true);
+        setCandidateSlot(1,"",null,false);setCandidateSlot(2,"",null,false);
         setCandidatesStripVisible(true);
-        bindActionKey(chip,()->{
-            if(!code.equals(smsOtpCode)||!isSmsOtpActive())return;
-            InputConnection ic=getCurrentInputConnection();
-            if(ic!=null){try{ic.commitText(code,1);}catch(RuntimeException ignored){return;}}
-            typedBuffer="";activeWordBuffer.setLength(0);activeSyllableBuilder.setLength(0);
-            clearSmsOtp();lastRenderedSuggestionKey="";updateSuggestions();
-        });
     }
 
     private boolean isOtpEligibleInput(android.view.inputmethod.EditorInfo info){
@@ -714,40 +700,15 @@ public class MayMiImeService extends InputMethodService {
     }
 
     private void renderClipboardOtpChip(){
-        if(enforceOtpSuggestionLock())return;
-        if(candidates==null||!isClipboardOtpActive())return;
+        if(enforceOtpSuggestionLock()||candidates==null||!isClipboardOtpActive())return;
         String key="CLIPBOARD_OTP:"+clipboardOtpCode;
-        if(key.equals(lastRenderedSuggestionKey)&&candidates.getChildCount()==1)return;
+        if(key.equals(lastRenderedSuggestionKey))return;
         lastRenderedSuggestionKey=key;
-        candidates.removeAllViews();
-        TextView chip=new TextView(this);
-        chip.setText("🔑 "+clipboardOtpCode);
-        chip.setTextSize(13);chip.setTextColor(Color.WHITE);
-        chip.setGravity(Gravity.CENTER);chip.setSingleLine(true);
-        chip.setIncludeFontPadding(false);chip.setPadding(dp(16),0,dp(16),0);
-        GradientDrawable pill=new GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM,
-                new int[]{0xFF526A91,0xFF293A58});
-        pill.setCornerRadius(dp(12));pill.setStroke(Math.max(1,dp(1)),0x66FFFFFF);
-        chip.setBackground(pill);chip.setElevation(dp(5));
-        chip.setShadowLayer(dp(1.5f),0,dp(1),0x99000000);
-        LinearLayout.LayoutParams params=new LinearLayout.LayoutParams(-2,dp(32));
-        params.setMargins(dp(3),dp(2),dp(3),dp(2));
-        candidates.addView(chip,params);
+        setCandidateSlot(0,"🔑 "+clipboardOtpCode,"__MAYMI_OTP__:"+clipboardOtpCode,true);
+        setCandidateSlot(1,"",null,false);setCandidateSlot(2,"",null,false);
         setCandidatesStripVisible(true);
-        final String code=clipboardOtpCode;
-        bindActionKey(chip,()->{
-            if(!code.equals(clipboardOtpCode))return;
-            InputConnection ic=getCurrentInputConnection();
-            if(ic!=null)safeCommitText(ic,code,1);
-            typedBuffer="";activeWordBuffer.setLength(0);activeSyllableBuilder.setLength(0);
-            clearClipboardOtp();lastRenderedSuggestionKey="";
-            refreshCandidates();
-        });
     }
 
-    @Override public void onStartInputView(android.view.inputmethod.EditorInfo info,boolean restarting){
-        try{onStartInputViewInternal(info,restarting);}catch(Throwable t){logImeFailure("onStartInputView",t);safeRebuildAfterFailure();}
-    }
     private void onStartInputViewInternal(android.view.inputmethod.EditorInfo info,boolean restarting){
         super.onStartInputView(info,restarting);
         // Keep the visible keyboard available even when a game editor exposes a
@@ -782,7 +743,7 @@ public class MayMiImeService extends InputMethodService {
         // rebuild() has its own guarded fallback. Keep candidate refresh separate:
         // some third-party game chat editors do not implement all cursor APIs.
         rebuild();
-        if(privateInputField&&candidates!=null)candidates.removeAllViews();
+        if(privateInputField&&candidates!=null)hideCandidateSlots();
         try{refreshCandidates();}
         catch(Throwable t){logImeFailure("refresh candidates on input start",t);}
         if(!pendingInlineSuggestions.isEmpty())renderInlineSuggestions();
@@ -868,7 +829,7 @@ public class MayMiImeService extends InputMethodService {
         }
     }
     private void rebuildInternal(){
-        if(panel==null)return; panel.removeAllViews(); applyPanelFrame();
+        if(panel==null)return; panel.removeAllViews(); englishLetterViews.clear(); applyPanelFrame();
         if(keyboardRoot!=null)keyboardRoot.setBackground(liquidGlassTheme?liquidPanelBackground():new ColorDrawable(bg));
         if(handwriting){buildHandwritingPanel();return;}
         if(paliMode){buildPaliPanel();return;}
@@ -897,10 +858,10 @@ public class MayMiImeService extends InputMethodService {
         candidates.setPadding(0,dp(2),0,dp(2));
         candidates.setClipToPadding(false);
         candidates.setClipChildren(false);
-        // Start collapsed. refreshCandidates() expands this only when real
-        // suggestions/quick phrases are available; English idle mode stays 0dp.
-        candidates.setVisibility(View.GONE);
-        panel.addView(candidates,new LinearLayout.LayoutParams(-1,0));
+        createCandidateSlots();
+        // Keep a stable strip height; unused slots are INVISIBLE, never removed.
+        candidates.setVisibility(View.INVISIBLE);
+        panel.addView(candidates,new LinearLayout.LayoutParams(-1,dp(isLandscape()?32:38)));
         refreshCandidates();
 
         rebuildStage="building character rows";
@@ -1842,11 +1803,12 @@ public class MayMiImeService extends InputMethodService {
             TextView v=key(display,false,latin?17:19);
             LinearLayout.LayoutParams p=new LinearLayout.LayoutParams(0,dp(isLandscape()?33:52),1);
             p.setMargins(dp(isLandscape()?2:1.5f),0,dp(isLandscape()?2:1.5f),0); row.addView(v,p);
+            if(latin&&value.length()==1&&englishLetterViews.size()<26)englishLetterViews.add(v);
             bindCharacterKey(v,()->{
                 String out=value;
                 if(latin&&(shift||englishCapsLock)&&out.length()==1)out=out.toUpperCase(java.util.Locale.ROOT);
                 typeText(out);
-                if(latin&&shift&&!englishCapsLock){shift=false;lastEnglishShiftTap=0;rebuild();}
+                if(latin&&shift&&!englishCapsLock){shift=false;lastEnglishShiftTap=0;updateEnglishLetterCase();}
             },display);
             v.setOnLongClickListener(w->{showAlternates(v,value);return true;});
         }
@@ -2223,6 +2185,7 @@ public class MayMiImeService extends InputMethodService {
         candidates.setClipToPadding(false);
         candidates.setClipChildren(false);
         candidates.setBackgroundColor(Color.TRANSPARENT);
+        createCandidateSlots();
         panel.addView(candidates,new LinearLayout.LayoutParams(-1,dp(34)));
 
         RecyclerView grid=new RecyclerView(this);
@@ -3525,11 +3488,11 @@ public class MayMiImeService extends InputMethodService {
         final LanguageMode mode=currentLanguageMode();
         final String prefix=typedBuffer;
         if(!suggestionsEnabled||privateInputField){
-            if(candidates.getChildCount()>0){candidates.removeAllViews();lastRenderedSuggestionKey="";}
+            hideCandidateSlots();lastRenderedSuggestionKey="";
             return;
         }
         if(prefix.isEmpty()){
-            if(candidates.getChildCount()>0){candidates.removeAllViews();lastRenderedSuggestionKey="";}
+            hideCandidateSlots();lastRenderedSuggestionKey="";
             if(isLandscape()){
                 setCandidatesStripVisible(false);
                 return;
@@ -3785,127 +3748,129 @@ public class MayMiImeService extends InputMethodService {
 
 
 
+    private void createCandidateSlots(){
+        if(candidates==null)return;
+        for(int i=0;i<candidateSlots.length;i++){
+            final TextView slot=new TextView(this);
+            slot.setTextSize(13);
+            slot.setTextColor(liquidGlassTheme?Color.WHITE:ink);
+            slot.setGravity(Gravity.CENTER);
+            slot.setSingleLine(true);
+            slot.setIncludeFontPadding(false);
+            slot.setEllipsize(android.text.TextUtils.TruncateAt.END);
+            slot.setPadding(dp(6),0,dp(6),0);
+            slot.setBackground(createKeyBackground(true));
+            slot.setVisibility(View.INVISIBLE);
+            slot.setTag(null);
+            slot.setOnClickListener(v->{
+                Object value=v.getTag();
+                if(value==null)return;
+                if("__MAYMI_SELECT_ALL__".equals(value)){selectAllText();return;}
+                if(String.valueOf(value).startsWith("__MAYMI_OTP__:")){
+                    String code=String.valueOf(value).substring("__MAYMI_OTP__:".length());
+                    InputConnection ic=getCurrentInputConnection();
+                    if(ic!=null)safeCommitText(ic,code,1);
+                    typedBuffer="";activeWordBuffer.setLength(0);activeSyllableBuilder.setLength(0);
+                    if(code.equals(smsOtpCode))clearSmsOtp();
+                    if(code.equals(clipboardOtpCode))clearClipboardOtp();
+                    lastRenderedSuggestionKey="";refreshCandidates();return;
+                }
+                chooseCandidate(String.valueOf(value));
+            });
+            slot.setOnLongClickListener(v->{
+                Object value=v.getTag();
+                if(value==null||String.valueOf(value).startsWith("__MAYMI_"))return true;
+                forgetPersonalSuggestion(String.valueOf(value));
+                return true;
+            });
+            LinearLayout.LayoutParams params=new LinearLayout.LayoutParams(0,dp(31),1f);
+            params.setMargins(dp(2),dp(2),dp(2),dp(2));
+            candidates.addView(slot,params);
+            candidateSlots[i]=slot;
+        }
+    }
+    private void setCandidateSlot(int index,String text,Object actionTag,boolean visible){
+        if(index<0||index>=candidateSlots.length)return;
+        TextView slot=candidateSlots[index];
+        if(slot==null)return;
+        if(visible){
+            if(!android.text.TextUtils.equals(slot.getText(),text))slot.setText(text);
+            slot.setTag(actionTag);
+            slot.setVisibility(View.VISIBLE);
+        }else{
+            slot.setTag(null);
+            slot.setVisibility(View.INVISIBLE);
+        }
+    }
+    private void hideCandidateSlots(){
+        for(int i=0;i<candidateSlots.length;i++)setCandidateSlot(i,"",null,false);
+    }
+    private void updateEnglishLetterCase(){
+        final boolean upper=shift||englishCapsLock;
+        for(int i=0;i<englishLetterViews.size();i++){
+            TextView tv=englishLetterViews.get(i);
+            if(tv==null)continue;
+            CharSequence label=tv.getText();
+            if(label!=null&&label.length()==1){
+                char c=label.charAt(0);
+                char next=upper?Character.toUpperCase(c):Character.toLowerCase(c);
+                if(c!=next)tv.setText(String.valueOf(next));
+            }
+        }
+    }
     private void setCandidatesStripVisible(boolean visible){
         if(candidates==null)return;
-        int targetHeight=visible?dp(isLandscape()?32:38):0;
-        ViewGroup.LayoutParams params=candidates.getLayoutParams();
-        if(params!=null&&params.height!=targetHeight){
-            params.height=targetHeight;
-            candidates.setLayoutParams(params);
-        }
         candidates.setAlpha(visible?1f:0f);
-        candidates.setVisibility(visible?View.VISIBLE:View.GONE);
+        candidates.setVisibility(visible?View.VISIBLE:View.INVISIBLE);
     }
 
     private void renderSelectAllChip(){
-        if(enforceOtpSuggestionLock())return;
-        if(candidates==null)return;
+        if(enforceOtpSuggestionLock()||candidates==null)return;
         lastRenderedSuggestionKey="SELECT_ALL:"+currentLanguageMode().name()+":"+isEnUi;
-        candidates.removeAllViews();
-        TextView chip=new TextView(this);
-        chip.setText(isEnUi?"Select All":"အားလုံးရွေး");chip.setTextSize(12);chip.setTextColor(ink);
-        chip.setGravity(Gravity.CENTER);chip.setSingleLine(true);chip.setIncludeFontPadding(false);
-        chip.setBackground(createKeyBackground(true));
-        LinearLayout.LayoutParams params=new LinearLayout.LayoutParams(-1,dp(31));
-        params.setMargins(dp(2),dp(2),dp(2),dp(2));
-        candidates.addView(chip,params);
-        bindActionKey(chip,()->selectAllText());
+        setCandidateSlot(0,isEnUi?"Select All":"အားလုံးရွေး","__MAYMI_SELECT_ALL__",true);
+        setCandidateSlot(1,"",null,false);setCandidateSlot(2,"",null,false);
     }
 
     private void renderQuickPhraseChips(){
-        if(enforceOtpSuggestionLock())return;
-        if(candidates==null)return;
+        if(enforceOtpSuggestionLock()||candidates==null)return;
         boolean showSelectAll=editorHasText(getCurrentInputConnection());
-        final String selectAllLabel=isEnUi?"Select All":"အားလုံးရွေး";
-        final String[] base=isEnUi?new String[]{"Hello","Thank you","Okay"}:new String[]{"မင်္ဂလာပါ","ကျေးဇူးပါ","ဟုတ်ကဲ့"};
-        final String[] chips=showSelectAll?new String[]{selectAllLabel,base[0],base[1],base[2]}:base;
-        final String cacheKey="QUICK_PHRASES:"+currentLanguageMode().name()+":"+showSelectAll+":"+isEnUi;
-        if(cacheKey.equals(lastRenderedSuggestionKey)&&candidates.getChildCount()==chips.length)return;
-        lastRenderedSuggestionKey=cacheKey;
-        candidates.removeAllViews();
-        for(String value:chips){
-            TextView chip=new TextView(this);applyKeyboardFont(chip);
-            chip.setText(value);
-            chip.setTextSize(12);
-            chip.setTextColor(liquidGlassTheme?Color.WHITE:ink);
-            chip.setGravity(Gravity.CENTER);
-            chip.setSingleLine(true);
-            chip.setIncludeFontPadding(false);
-            chip.setEllipsize(android.text.TextUtils.TruncateAt.END);
-            chip.setPadding(dp(2),0,dp(2),0);
-            GradientDrawable glassChip=new GradientDrawable(
-                    GradientDrawable.Orientation.TOP_BOTTOM,
-                    liquidGlassTheme
-                            ?new int[]{0x443E5275,0x33212A3B}
-                            :new int[]{0x553D5B88,0x332A3C59});
-            glassChip.setCornerRadius(dp(9));
-            glassChip.setStroke(Math.max(1,dp(0.55f)),0x2EFFFFFF);
-            chip.setBackground(glassChip);
-            if(chip.getCurrentTextColor()==Color.WHITE)
-                chip.setShadowLayer(dp(1.2f),0,dp(1),0xB3000000);
-            LinearLayout.LayoutParams params=new LinearLayout.LayoutParams(0,dp(31),1f);
-            params.setMargins(dp(2),dp(2),dp(2),dp(2));
-            candidates.addView(chip,params);
-            bindActionKey(chip,()->{
-                if(selectAllLabel.equals(value)){selectAllText();return;}
-                if("၊".equals(value)||"။".equals(value))finishWith(value);
-                else chooseCandidate(value);
-            });
+        String[] base=isEnUi?new String[]{"Hello","Thank you","Okay"}:new String[]{"မင်္ဂလာပါ","ကျေးဇူးပါ","ဟုတ်ကဲ့"};
+        int slot=0;
+        if(showSelectAll){
+            setCandidateSlot(slot++,isEnUi?"Select All":"အားလုံးရွေး","__MAYMI_SELECT_ALL__",true);
         }
+        for(int i=0;i<base.length&&slot<3;i++){
+            setCandidateSlot(slot,base[i],base[i],true);slot++;
+        }
+        while(slot<3)setCandidateSlot(slot++,"",null,false);
+        lastRenderedSuggestionKey="QUICK_PHRASES:"+currentLanguageMode().name()+":"+showSelectAll+":"+isEnUi;
     }
 
     private void renderCandidateWords(List<String> words){
-        if(enforceOtpSuggestionLock())return;
-        if(candidates==null)return;
-        List<String> display=words;
-        StringBuilder renderKeyBuilder=new StringBuilder(currentLanguageMode().name()).append("|ui:").append(isEnUi);
-        for(String value:display)renderKeyBuilder.append('|').append(value);
-        String renderKey=renderKeyBuilder.toString();
-        if(renderKey.equals(lastRenderedSuggestionKey))return;
-        lastRenderedSuggestionKey=renderKey;
-        candidates.removeAllViews();
-        if(currentLanguageMode()==LanguageMode.MYANMAR&&myanmarSpellChecker!=null){
-            String corrected=myanmarSpellChecker.correct(typedBuffer);
-            if(corrected!=null&&display.contains(corrected)){
-                display=new ArrayList<>(display);
-                display.remove(corrected);
-                int slot=Math.min(1,display.size());
-                display.add(slot,corrected);
+        if(enforceOtpSuggestionLock()||candidates==null)return;
+        String corrected=null;
+        if(currentLanguageMode()==LanguageMode.MYANMAR&&myanmarSpellChecker!=null)
+            corrected=myanmarSpellChecker.correct(typedBuffer);
+        boolean includeSelectAll=editorHasText(getCurrentInputConnection());
+        int slot=0;
+        if(includeSelectAll){
+            setCandidateSlot(slot++,isEnUi?"Select All":"အားလုံးရွေး","__MAYMI_SELECT_ALL__",true);
+        }
+        boolean correctedAdded=false;
+        for(int i=0;i<words.size()&&slot<3;i++){
+            String word=words.get(i);
+            if(corrected!=null&&corrected.equals(word)){
+                if(!correctedAdded){
+                    setCandidateSlot(slot++,"✓ "+word,word,true);correctedAdded=true;
+                }
+                continue;
             }
+            setCandidateSlot(slot++,word,word,true);
         }
-        if(editorHasText(getCurrentInputConnection())){
-            TextView selectAll=new TextView(this);
-            selectAll.setText(isEnUi?"Select All":"အားလုံးရွေး");selectAll.setTextSize(11);
-            selectAll.setTextColor(ink);selectAll.setGravity(Gravity.CENTER);
-            selectAll.setSingleLine(true);selectAll.setIncludeFontPadding(false);
-            selectAll.setBackground(createKeyBackground(true));
-            LinearLayout.LayoutParams selectParams=new LinearLayout.LayoutParams(0,dp(31),1f);
-            selectParams.setMargins(dp(2),dp(2),dp(2),dp(2));
-            candidates.addView(selectAll,selectParams);
-            bindActionKey(selectAll,()->selectAllText());
+        if(corrected!=null&&!correctedAdded&&slot<3){
+            setCandidateSlot(slot,"✓ "+corrected,corrected,true);slot++;
         }
-        for(int i=0;i<display.size();i++){
-            String word=display.get(i);
-            boolean primary=i==display.size()/2;
-            TextView t=new TextView(this);
-            boolean orthographyMatch=currentLanguageMode()==LanguageMode.MYANMAR&&myanmarSpellChecker!=null
-                    &&word.equals(myanmarSpellChecker.correct(typedBuffer));
-            t.setText((orthographyMatch?"✓ ":"")+word);t.setTextSize(13);
-            t.setTextColor(liquidGlassTheme?Color.WHITE:(primary?Color.WHITE:ink));
-            if(liquidGlassTheme){applyKeyboardFont(t);t.setShadowLayer(dp(3),0,dp(1),0xCC000000);}
-            if(orthographyMatch)t.setBackground(round(Color.rgb(65,91,76),dp(7)));
-            t.setGravity(Gravity.CENTER);t.setSingleLine(true);t.setEllipsize(android.text.TextUtils.TruncateAt.END);
-            t.setPadding(dp(6),0,dp(6),0);
-            if(liquidGlassTheme){
-                t.setBackground(createKeyBackground(true));
-            }else{
-                t.setBackgroundResource(primary
-                        ?R.drawable.bg_suggestion_key_primary
-                        :R.drawable.bg_suggestion_key);
-            }
-            LinearLayout.LayoutParams p=new LinearLayout.LayoutParams(0,dp(31),1);
-            p.setMargins(dp(2),dp(2),dp(2),dp(2));candidates.addView(t,p);
-            bindSuggestionChip(t,word);
-        }
+        while(slot<3)setCandidateSlot(slot++,"",null,false);
+        lastRenderedSuggestionKey="SLOTS:"+currentLanguageMode().name()+":"+isEnUi+":"+typedBuffer;
     }
 }
