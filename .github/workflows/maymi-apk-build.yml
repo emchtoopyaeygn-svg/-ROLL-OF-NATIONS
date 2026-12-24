@@ -1,13 +1,8 @@
 name: MayMi Keyboard Signed APK Build
 
 on:
+  # APK builds are manual-only and require explicit user approval.
   workflow_dispatch:
-  push:
-    branches:
-      - feature/maymi-screen-translator
-    paths:
-      - 'MayMiKeyboard/**'
-      - '.github/workflows/maymi-apk-build.yml'
 
 permissions:
   contents: read

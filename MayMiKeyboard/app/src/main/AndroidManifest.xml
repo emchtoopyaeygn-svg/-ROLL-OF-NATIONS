@@ -20,5 +20,6 @@
             <intent-filter><action android:name="android.view.InputMethod"/></intent-filter>
             <meta-data android:name="android.view.im" android:resource="@xml/method"/>
         </service>
+        <provider android:name=".MayMiMediaContentProvider" android:authorities="com.htookeyboard.media" android:exported="false" android:grantUriPermissions="true"/>
     </application>
 </manifest>

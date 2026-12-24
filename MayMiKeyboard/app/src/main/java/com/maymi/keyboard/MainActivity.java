@@ -84,6 +84,7 @@ public class MainActivity extends Activity {
 
         premiumCard=card(root);
         buildPremiumCard(prefs);
+        buildSmartServicesCard(root,prefs);
 
         TextView setupHeading=sectionTitle(ui(R.string.section_getting_started));
         root.addView(setupHeading);
@@ -272,6 +273,48 @@ public class MainActivity extends Activity {
                 .putString("app_ui_lang",language)
                 .apply();
         renderSettingsScreen();
+    }
+
+
+    private EditText smartServiceField(String value,String hint,boolean secret){
+        EditText field=new EditText(this);field.setSingleLine(true);field.setTextSize(13);
+        field.setTextColor(Color.WHITE);field.setHintTextColor(Color.rgb(145,148,158));
+        field.setHint(hint);field.setText(value==null?"":value);field.setPadding(dp(12),0,dp(12),0);
+        field.setInputType(secret?android.text.InputType.TYPE_CLASS_TEXT|android.text.InputType.TYPE_TEXT_VARIATION_PASSWORD:
+                android.text.InputType.TYPE_CLASS_TEXT);
+        field.setBackground(surface(Color.rgb(27,27,31),dp(10),Color.rgb(65,65,72)));
+        return field;
+    }
+    private void buildSmartServicesCard(LinearLayout root,SharedPreferences prefs){
+        root.addView(sectionTitle("Smart Quick Panel • Online Services"));
+        LinearLayout services=card(root);
+        TextView note=label("AI Translate / AI Writing use an OpenAI-compatible API. GIF / Sticker search uses GIPHY. Keys stay on this device and are not included in the APK.",12,Color.rgb(175,185,204),false);
+        note.setPadding(0,0,0,dp(8));services.addView(note);
+        TextView endpointLabel=label("AI API endpoint",12,Color.rgb(171,181,255),true);
+        services.addView(endpointLabel);
+        EditText endpoint=smartServiceField(prefs.getString("smart_ai_endpoint","https://api.openai.com/v1/chat/completions"),"https://api.openai.com/v1/chat/completions",false);
+        services.addView(endpoint,new LinearLayout.LayoutParams(-1,dp(46)));
+        TextView modelLabel=label("AI model",12,Color.rgb(171,181,255),true);
+        modelLabel.setPadding(0,dp(7),0,0);services.addView(modelLabel);
+        EditText model=smartServiceField(prefs.getString("smart_ai_model","gpt-4o-mini"),"gpt-4o-mini",false);
+        services.addView(model,new LinearLayout.LayoutParams(-1,dp(46)));
+        TextView aiKeyLabel=label("AI API Key",12,Color.rgb(171,181,255),true);
+        aiKeyLabel.setPadding(0,dp(7),0,0);services.addView(aiKeyLabel);
+        EditText aiKey=smartServiceField(prefs.getString("smart_ai_api_key",""),"Paste your AI API key",true);
+        services.addView(aiKey,new LinearLayout.LayoutParams(-1,dp(46)));
+        TextView giphyLabel=label("GIPHY API Key",12,Color.rgb(171,181,255),true);
+        giphyLabel.setPadding(0,dp(7),0,0);services.addView(giphyLabel);
+        EditText giphyKey=smartServiceField(prefs.getString("giphy_api_key",""),"Paste your GIPHY API key",true);
+        services.addView(giphyKey,new LinearLayout.LayoutParams(-1,dp(46)));
+        Button save=makeButton("Save Smart Services");
+        LinearLayout.LayoutParams saveParams=match();saveParams.topMargin=dp(9);services.addView(save,saveParams);
+        save.setOnClickListener(v->{
+            prefs.edit().putString("smart_ai_endpoint",endpoint.getText().toString().trim())
+                    .putString("smart_ai_model",model.getText().toString().trim())
+                    .putString("smart_ai_api_key",aiKey.getText().toString().trim())
+                    .putString("giphy_api_key",giphyKey.getText().toString().trim()).apply();
+            Toast.makeText(this,"Smart Services settings saved",Toast.LENGTH_SHORT).show();
+        });
     }
 
     private void buildPremiumCard(SharedPreferences prefs){

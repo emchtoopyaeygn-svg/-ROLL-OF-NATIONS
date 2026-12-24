@@ -47,6 +47,21 @@ import android.content.pm.PackageManager;
 import android.content.Intent;
 import android.content.ClipboardManager;
 import android.content.ClipData;
+import android.content.ClipDescription;
+import android.net.Uri;
+import android.view.inputmethod.InputContentInfo;
+import android.os.Build;
+import android.app.AlertDialog;
+import android.widget.EditText;
+import android.text.InputType;
+import org.json.JSONArray;
+import java.net.HttpURLConnection;
+import java.net.URL;
+import java.net.URLEncoder;
+import java.io.File;
+import java.io.FileOutputStream;
+import java.io.InputStream;
+import java.util.UUID;
 import android.content.SharedPreferences;
 import android.media.AudioManager;
 import android.os.Vibrator;
@@ -127,6 +142,11 @@ public class MayMiImeService extends InputMethodService {
     private final List<String> clipboardHistory=new ArrayList<>();
     private boolean clipboardOpen=false;
     private LinearLayout clipboardBodyView;
+    private boolean smartQuickOpen=false;
+    private LinearLayout smartQuickBodyView,smartQuickResults;
+    private EditText smartQuickInput;
+    private TextView smartQuickStatus;
+    private final ExecutorService smartQuickExecutor=Executors.newSingleThreadExecutor();
     private String clipboardOtpCode=null;
     private String smsOtpCode=null;
     private long smsOtpTimestamp=0L;
@@ -944,6 +964,7 @@ public class MayMiImeService extends InputMethodService {
 
     private void showEmojiPicker(){
         
+        smartQuickOpen=false;
         emojiPicker=true;
         selectedEmojiCategory=selectedEmojiCategory<0?1:selectedEmojiCategory;
         exitHandwritingMode();
@@ -1590,7 +1611,8 @@ public class MayMiImeService extends InputMethodService {
         clipboard.setScaleType(ImageView.ScaleType.CENTER_INSIDE);
         clipboardButton.addView(clipboard,new FrameLayout.LayoutParams(dp(20),dp(20),Gravity.CENTER));
         tools.addView(clipboardButton,new LinearLayout.LayoutParams(dp(38),dp(40)));
-        bindActionKey(clipboardButton,this::showClipboardHistory);
+        clipboardButton.setContentDescription(isEnUi?"Smart Quick Panel":"Smart Quick Panel ဖွင့်ရန်");
+        bindActionKey(clipboardButton,this::showSmartQuickPanel);
 
         View divider=new View(this);
         divider.setBackgroundColor(isDarkToolbarTheme()?0x38FFFFFF:0xFF94A3B8);
@@ -1745,6 +1767,290 @@ public class MayMiImeService extends InputMethodService {
         for(int i=0;i<keyboardBodyContainer.getChildCount();i++){
             keyboardBodyContainer.getChildAt(i).setVisibility(View.VISIBLE);
         }
+    }
+
+
+    private void showSmartQuickPanel(){
+        if(keyboardBodyContainer==null)return;
+        if(smartQuickOpen){closeSmartQuickPanel();return;}
+        if(clipboardOpen)closeClipboardInlinePanel();
+        smartQuickOpen=true;
+        renderSmartQuickPanel();
+    }
+    private void closeSmartQuickPanel(){
+        smartQuickOpen=false;
+        if(keyboardBodyContainer==null)return;
+        if(smartQuickBodyView!=null&&smartQuickBodyView.getParent()==keyboardBodyContainer)
+            keyboardBodyContainer.removeView(smartQuickBodyView);
+        smartQuickBodyView=null;smartQuickInput=null;smartQuickResults=null;smartQuickStatus=null;
+        for(int i=0;i<keyboardBodyContainer.getChildCount();i++)
+            keyboardBodyContainer.getChildAt(i).setVisibility(View.VISIBLE);
+    }
+    private TextView smartQuickAction(String text,Runnable action){
+        TextView button=new TextView(this);
+        button.setText(text);button.setTextColor(Color.WHITE);button.setTextSize(12);
+        button.setGravity(Gravity.CENTER);button.setSingleLine(true);
+        button.setBackground(createKeyBackground(true));
+        button.setContentDescription(text);
+        LinearLayout.LayoutParams p=new LinearLayout.LayoutParams(0,dp(36),1f);
+        p.setMargins(dp(2),dp(2),dp(2),dp(2));
+        bindActionKey(button,action);
+        return button;
+    }
+    private void addSmartQuickRow(LinearLayout parent,String[] labels,Runnable[] actions){
+        LinearLayout row=new LinearLayout(this);row.setGravity(Gravity.CENTER_VERTICAL);
+        for(int i=0;i<labels.length;i++)row.addView(smartQuickAction(labels[i],actions[i]));
+        parent.addView(row,new LinearLayout.LayoutParams(-1,dp(40)));
+    }
+    private void renderSmartQuickPanel(){
+        if(keyboardBodyContainer==null)return;
+        if(smartQuickBodyView!=null&&smartQuickBodyView.getParent()==keyboardBodyContainer)
+            keyboardBodyContainer.removeView(smartQuickBodyView);
+        for(int i=0;i<keyboardBodyContainer.getChildCount();i++)
+            keyboardBodyContainer.getChildAt(i).setVisibility(View.GONE);
+        LinearLayout card=new LinearLayout(this);smartQuickBodyView=card;
+        card.setOrientation(LinearLayout.VERTICAL);card.setPadding(dp(10),dp(7),dp(10),dp(7));
+        GradientDrawable background=new GradientDrawable();
+        background.setColor(0xF2151B28);background.setCornerRadius(dp(14));
+        background.setStroke(Math.max(1,dp(1)),0x35FFFFFF);card.setBackground(background);
+        LinearLayout header=new LinearLayout(this);header.setGravity(Gravity.CENTER_VERTICAL);
+        TextView title=new TextView(this);title.setText("Smart Quick Panel");
+        title.setTextColor(Color.WHITE);title.setTextSize(15);title.setTypeface(Typeface.DEFAULT,Typeface.BOLD);
+        header.addView(title,new LinearLayout.LayoutParams(0,dp(34),1f));
+        TextView settings=new TextView(this);settings.setText("⚙");
+        settings.setTextColor(0xFFDCE5F5);settings.setTextSize(18);settings.setGravity(Gravity.CENTER);
+        header.addView(settings,new LinearLayout.LayoutParams(dp(38),dp(32)));
+        settings.setOnClickListener(v->{try{Intent i=new Intent(this,MainActivity.class);i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK|Intent.FLAG_ACTIVITY_CLEAR_TOP);startActivity(i);}catch(Exception ignored){}});
+        TextView close=new TextView(this);close.setText("✕");close.setTextColor(0xFFDCE5F5);
+        close.setTextSize(17);close.setGravity(Gravity.CENTER);
+        header.addView(close,new LinearLayout.LayoutParams(dp(36),dp(32)));
+        close.setOnClickListener(v->closeSmartQuickPanel());
+        card.addView(header,new LinearLayout.LayoutParams(-1,dp(36)));
+
+        LinearLayout quickRow1=new LinearLayout(this);quickRow1.setGravity(Gravity.CENTER_VERTICAL);
+        quickRow1.addView(smartQuickAction("📋 Clipboard",()->{closeSmartQuickPanel();showClipboardHistory();}));
+        quickRow1.addView(smartQuickAction("😀 Emoji",()->{closeSmartQuickPanel();showEmojiPicker();}));
+        quickRow1.addView(smartQuickAction("🔤 Shortcuts",this::renderSmartShortcuts));
+        card.addView(quickRow1,new LinearLayout.LayoutParams(-1,dp(40)));
+        LinearLayout quickRow2=new LinearLayout(this);quickRow2.setGravity(Gravity.CENTER_VERTICAL);
+        quickRow2.addView(smartQuickAction("🌐 Translate",()->runSmartAi("translate")));
+        quickRow2.addView(smartQuickAction("✨ AI Rewrite",()->runSmartAi("rewrite")));
+        card.addView(quickRow2,new LinearLayout.LayoutParams(-1,dp(40)));
+        LinearLayout quickRow3=new LinearLayout(this);quickRow3.setGravity(Gravity.CENTER_VERTICAL);
+        quickRow3.addView(smartQuickAction("🎬 GIF",()->searchGiphy(false)));
+        quickRow3.addView(smartQuickAction("🎭 Sticker",()->searchGiphy(true)));
+        card.addView(quickRow3,new LinearLayout.LayoutParams(-1,dp(40)));
+
+        smartQuickInput=new EditText(this);
+        smartQuickInput.setTextColor(Color.WHITE);smartQuickInput.setHintTextColor(0xFF9AA7BA);
+        smartQuickInput.setTextSize(13);smartQuickInput.setHint(isEnUi?"Type text or a GIF search term…":"စာသား သို့မဟုတ် GIF ရှာဖွေရန် စာရိုက်ပါ…");
+        smartQuickInput.setInputType(InputType.TYPE_CLASS_TEXT|InputType.TYPE_TEXT_FLAG_MULTI_LINE);
+        smartQuickInput.setMinLines(1);smartQuickInput.setMaxLines(2);
+        smartQuickInput.setPadding(dp(10),dp(5),dp(10),dp(5));
+        GradientDrawable inputBg=new GradientDrawable();inputBg.setColor(0x443D4B63);
+        inputBg.setCornerRadius(dp(9));inputBg.setStroke(dp(1),0x44FFFFFF);
+        smartQuickInput.setBackground(inputBg);
+        LinearLayout.LayoutParams inputParams=new LinearLayout.LayoutParams(-1,dp(48));
+        inputParams.setMargins(0,dp(3),0,dp(3));card.addView(smartQuickInput,inputParams);
+
+        smartQuickStatus=new TextView(this);smartQuickStatus.setTextColor(0xFFCBD5E1);
+        smartQuickStatus.setTextSize(11);smartQuickStatus.setText(isEnUi?"Ready • configure online services in Settings":"အသင့်ဖြစ်ပါပြီ • အွန်လိုင်းဝန်ဆောင်မှုများကို Settings တွင် သတ်မှတ်ပါ");
+        card.addView(smartQuickStatus,new LinearLayout.LayoutParams(-1,dp(22)));
+        ScrollView scroll=new ScrollView(this);scroll.setFillViewport(false);
+        smartQuickResults=new LinearLayout(this);smartQuickResults.setOrientation(LinearLayout.VERTICAL);
+        scroll.addView(smartQuickResults,new ScrollView.LayoutParams(-1,-2));
+        card.addView(scroll,new LinearLayout.LayoutParams(-1,0,1f));
+        keyboardBodyContainer.addView(card,new LinearLayout.LayoutParams(-1,fixedBodyHeightPx));
+    }
+    private void setSmartQuickStatus(String text){
+        if(smartQuickStatus!=null)smartQuickStatus.setText(text);
+    }
+    private void addSmartQuickResult(String title,String value,Runnable action){
+        if(smartQuickResults==null)return;
+        TextView item=new TextView(this);item.setText(title);item.setTextColor(Color.WHITE);
+        item.setTextSize(12);item.setMaxLines(2);item.setPadding(dp(9),dp(7),dp(9),dp(7));
+        GradientDrawable bg=new GradientDrawable();bg.setColor(0x443F4B60);
+        bg.setCornerRadius(dp(9));bg.setStroke(dp(1),0x25FFFFFF);item.setBackground(bg);
+        LinearLayout.LayoutParams p=new LinearLayout.LayoutParams(-1,-2);
+        p.setMargins(0,dp(2),0,dp(2));smartQuickResults.addView(item,p);
+        item.setOnClickListener(v->{if(action!=null)action.run();else insertSmartText(value);});
+    }
+    private void insertSmartText(String text){
+        InputConnection ic=getCurrentInputConnection();if(ic==null||text==null)return;
+        clearPendingPreposed(ic);ic.finishComposingText();safeCommitText(ic,text,1);
+        typedBuffer="";playKeySound(AudioManager.FX_KEYPRESS_STANDARD);
+    }
+    private JSONArray readSmartShortcuts(){
+        JSONArray list=new JSONArray();
+        try{String raw=keyboardPrefs==null?"[]":keyboardPrefs.getString("smart_text_shortcuts","[]");
+            list=new JSONArray(raw==null?"[]":raw);}catch(Exception ignored){}
+        return list;
+    }
+    private void renderSmartShortcuts(){
+        if(smartQuickResults==null)return;
+        smartQuickResults.removeAllViews();
+        JSONArray list=readSmartShortcuts();
+        TextView add=new TextView(this);add.setText("＋ Add a text shortcut");
+        add.setTextColor(0xFFB8C8FF);add.setTextSize(13);add.setPadding(dp(8),dp(7),dp(8),dp(7));
+        smartQuickResults.addView(add,new LinearLayout.LayoutParams(-1,-2));
+        add.setOnClickListener(v->showSmartShortcutEditor());
+        if(list.length()==0){addSmartQuickResult("No shortcuts saved yet. Tap + to add one.","",null);return;}
+        for(int i=0;i<list.length();i++){
+            JSONObject item=list.optJSONObject(i);if(item==null)continue;
+            String trigger=item.optString("trigger",""),phrase=item.optString("phrase","");
+            if(phrase.isEmpty())continue;
+            TextView row=new TextView(this);row.setText((trigger.isEmpty()?"":trigger+"  →  ")+phrase);
+            row.setTextColor(Color.WHITE);row.setTextSize(12);row.setMaxLines(2);
+            row.setPadding(dp(9),dp(7),dp(9),dp(7));
+            GradientDrawable bg=new GradientDrawable();bg.setColor(0x443F4B60);bg.setCornerRadius(dp(9));
+            bg.setStroke(dp(1),0x25FFFFFF);row.setBackground(bg);
+            LinearLayout.LayoutParams p=new LinearLayout.LayoutParams(-1,-2);p.setMargins(0,dp(2),0,dp(2));
+            smartQuickResults.addView(row,p);row.setOnClickListener(v->insertSmartText(phrase));
+            row.setOnLongClickListener(v->{new AlertDialog.Builder(this).setMessage("Delete this shortcut?")
+                    .setNegativeButton("Cancel",null).setPositiveButton("Delete",(d,w)->{
+                        JSONArray old=readSmartShortcuts(),next=new JSONArray();
+                        for(int j=0;j<old.length();j++){JSONObject o=old.optJSONObject(j);
+                            if(o!=null&&!(trigger.equals(o.optString("trigger",""))&&phrase.equals(o.optString("phrase",""))))next.put(o);}
+                        keyboardPrefs.edit().putString("smart_text_shortcuts",next.toString()).apply();
+                        renderSmartShortcuts();
+                    }).show();return true;});
+        }
+    }
+    private void showSmartShortcutEditor(){
+        LinearLayout box=new LinearLayout(this);box.setOrientation(LinearLayout.VERTICAL);
+        box.setPadding(dp(8),dp(4),dp(8),0);
+        EditText trigger=new EditText(this);trigger.setSingleLine(true);trigger.setHint("Shortcut (e.g. omw)");
+        EditText phrase=new EditText(this);phrase.setHint("Full text to insert");phrase.setMinLines(2);
+        box.addView(trigger,new LinearLayout.LayoutParams(-1,dp(48)));
+        box.addView(phrase,new LinearLayout.LayoutParams(-1,dp(78)));
+        new AlertDialog.Builder(this).setTitle("New text shortcut").setView(box)
+            .setNegativeButton("Cancel",null).setPositiveButton("Save",(d,w)->{
+                String t=trigger.getText().toString().trim(),p=phrase.getText().toString();
+                if(p.trim().isEmpty())return;
+                JSONArray list=readSmartShortcuts();JSONObject o=new JSONObject();
+                try{o.put("trigger",t);o.put("phrase",p);list.put(o);
+                    keyboardPrefs.edit().putString("smart_text_shortcuts",list.toString()).apply();
+                    renderSmartShortcuts();}catch(Exception ignored){}
+            }).show();
+    }
+    private void runSmartAi(String mode){
+        String prompt=smartQuickInput==null?"":smartQuickInput.getText().toString().trim();
+        if(prompt.isEmpty()){setSmartQuickStatus(isEnUi?"Enter some text first":"အရင်ဆုံး စာသားထည့်ပါ");return;}
+        String key=keyboardPrefs==null?"":keyboardPrefs.getString("smart_ai_api_key","");
+        String endpoint=keyboardPrefs==null?"https://api.openai.com/v1/chat/completions":
+                keyboardPrefs.getString("smart_ai_endpoint","https://api.openai.com/v1/chat/completions");
+        String model=keyboardPrefs==null?"gpt-4o-mini":keyboardPrefs.getString("smart_ai_model","gpt-4o-mini");
+        if(key==null||key.trim().isEmpty()){
+            setSmartQuickStatus(isEnUi?"Add an AI API key in Settings → Smart Services":"Settings → Smart Services မှာ AI API Key ထည့်ပါ");return;
+        }
+        if(endpoint==null||endpoint.trim().isEmpty())endpoint="https://api.openai.com/v1/chat/completions";
+        if(model==null||model.trim().isEmpty())model="gpt-4o-mini";
+        final String apiUrl=endpoint.trim(),apiKey=key.trim(),modelName=model.trim();
+        final String instruction="translate".equals(mode)
+                ?"Translate the user's text into "+(english?"Burmese":"English")+". Return only the translation."
+                :"Rewrite the user's text to be clear, natural and concise. Preserve the original meaning. Return only the rewritten text.";
+        setSmartQuickStatus(isEnUi?"Contacting AI service…":"AI ဝန်ဆောင်မှုကို ချိတ်ဆက်နေပါတယ်…");
+        if(smartQuickResults!=null)smartQuickResults.removeAllViews();
+        smartQuickExecutor.execute(()->{
+            HttpURLConnection connection=null;
+            try{
+                String target=apiUrl.endsWith("/chat/completions")?apiUrl:
+                        (apiUrl.endsWith("/")?apiUrl.substring(0,apiUrl.length()-1):apiUrl)+"/chat/completions";
+                connection=(HttpURLConnection)new URL(target).openConnection();
+                connection.setRequestMethod("POST");connection.setConnectTimeout(12000);connection.setReadTimeout(20000);
+                connection.setDoOutput(true);connection.setRequestProperty("Authorization","Bearer "+apiKey);
+                connection.setRequestProperty("Content-Type","application/json; charset=utf-8");
+                JSONObject body=new JSONObject();body.put("model",modelName);
+                JSONArray messages=new JSONArray();
+                messages.put(new JSONObject().put("role","system").put("content",instruction));
+                messages.put(new JSONObject().put("role","user").put("content",prompt));
+                body.put("messages",messages);body.put("temperature",0.25);
+                connection.getOutputStream().write(body.toString().getBytes(StandardCharsets.UTF_8));
+                int status=connection.getResponseCode();
+                InputStream stream=status>=200&&status<300?connection.getInputStream():connection.getErrorStream();
+                StringBuilder response=new StringBuilder();
+                try(BufferedReader reader=new BufferedReader(new InputStreamReader(stream,StandardCharsets.UTF_8))){
+                    String line;while((line=reader.readLine())!=null)response.append(line);
+                }
+                if(status<200||status>=300)throw new Exception("AI service HTTP "+status);
+                JSONObject root=new JSONObject(response.toString());
+                String answer=root.getJSONArray("choices").getJSONObject(0).getJSONObject("message").optString("content","");
+                if(answer.trim().isEmpty())throw new Exception("Empty AI response");
+                final String result=answer.trim();
+                handler.post(()->{setSmartQuickStatus(isEnUi?"Tap the result to insert it":"ရလဒ်ကိုနှိပ်ပြီး စာထည့်နိုင်ပါတယ်");
+                    addSmartQuickResult(result,result,null);});
+            }catch(Exception e){handler.post(()->setSmartQuickStatus("AI: "+(e.getMessage()==null?"Connection failed":e.getMessage())));}
+            finally{if(connection!=null)connection.disconnect();}
+        });
+    }
+    private void searchGiphy(boolean stickers){
+        String query=smartQuickInput==null?"":smartQuickInput.getText().toString().trim();
+        if(query.isEmpty()){setSmartQuickStatus("Search term ထည့်ပါ");return;}
+        String key=keyboardPrefs==null?"":keyboardPrefs.getString("giphy_api_key","");
+        if(key==null||key.trim().isEmpty()){setSmartQuickStatus("Settings → Smart Services မှာ GIPHY API Key ထည့်ပါ");return;}
+        final String apiKey=key.trim(),term=query;
+        setSmartQuickStatus(stickers?"Searching stickers…":"Searching GIFs…");
+        if(smartQuickResults!=null)smartQuickResults.removeAllViews();
+        smartQuickExecutor.execute(()->{
+            HttpURLConnection connection=null;
+            try{
+                String path=stickers?"stickers/search":"gifs/search";
+                String url="https://api.giphy.com/v1/"+path+"?api_key="+URLEncoder.encode(apiKey,"UTF-8")
+                        +"&q="+URLEncoder.encode(term,"UTF-8")+"&limit=12&rating=pg";
+                connection=(HttpURLConnection)new URL(url).openConnection();
+                connection.setConnectTimeout(10000);connection.setReadTimeout(15000);
+                if(connection.getResponseCode()!=200)throw new Exception("GIPHY HTTP "+connection.getResponseCode());
+                StringBuilder response=new StringBuilder();
+                try(BufferedReader reader=new BufferedReader(new InputStreamReader(connection.getInputStream(),StandardCharsets.UTF_8))){
+                    String line;while((line=reader.readLine())!=null)response.append(line);
+                }
+                JSONArray data=new JSONObject(response.toString()).optJSONArray("data");
+                ArrayList<String[]> results=new ArrayList<>();
+                if(data!=null)for(int i=0;i<data.length();i++){
+                    JSONObject item=data.optJSONObject(i);if(item==null)continue;
+                    JSONObject images=item.optJSONObject("images");if(images==null)continue;
+                    JSONObject fixed=images.optJSONObject("fixed_height");if(fixed==null)fixed=images.optJSONObject("original");
+                    String media=fixed==null?"":fixed.optString("url","");
+                    String title=item.optString("title",stickers?"Sticker":"GIF");
+                    if(!media.isEmpty())results.add(new String[]{title,media});
+                }
+                handler.post(()->{
+                    setSmartQuickStatus(results.isEmpty()?"No results found":"Tap a result to insert the animated image");
+                    for(String[] item:results)addSmartQuickResult(item[0],item[1],()->downloadAndInsertMedia(item[1],item[0]));
+                });
+            }catch(Exception e){handler.post(()->setSmartQuickStatus("GIPHY: "+(e.getMessage()==null?"Search failed":e.getMessage())));}
+            finally{if(connection!=null)connection.disconnect();}
+        });
+    }
+    private void downloadAndInsertMedia(String mediaUrl,String title){
+        setSmartQuickStatus("Downloading media…");
+        smartQuickExecutor.execute(()->{
+            HttpURLConnection connection=null;File saved=null;
+            try{
+                connection=(HttpURLConnection)new URL(mediaUrl).openConnection();
+                connection.setConnectTimeout(10000);connection.setReadTimeout(20000);
+                if(connection.getResponseCode()!=200)throw new Exception("Media download failed");
+                String type=connection.getContentType();String ext=type!=null&&type.contains("webp")?".webp":
+                        (mediaUrl.toLowerCase(Locale.ROOT).contains(".png")?".png":".gif");
+                File dir=new File(getCacheDir(),"maymi_media");if(!dir.exists()&&!dir.mkdirs())throw new Exception("Cache unavailable");
+                saved=new File(dir,UUID.randomUUID().toString()+ext);
+                try(InputStream in=connection.getInputStream();FileOutputStream out=new FileOutputStream(saved)){
+                    byte[] buffer=new byte[8192];int count;while((count=in.read(buffer))!=-1)out.write(buffer,0,count);
+                }
+                if(Build.VERSION.SDK_INT<25)throw new Exception("This Android version cannot insert rich media directly");
+                Uri uri=Uri.parse("content://com.htookeyboard.media/items/"+saved.getName());
+                String mime=ext.equals(".webp")?"image/webp":(ext.equals(".png")?"image/png":"image/gif");
+                InputContentInfo content=new InputContentInfo(uri,new ClipDescription(title,new String[]{mime}),null);
+                InputConnection ic=getCurrentInputConnection();
+                if(ic==null||!ic.commitContent(content,InputConnection.INPUT_CONTENT_GRANT_READ_URI_PERMISSION,Bundle.EMPTY))
+                    throw new Exception("The target app does not accept image/GIF insertion");
+                handler.post(()->setSmartQuickStatus("Media inserted • "+title));
+            }catch(Exception e){
+                final String fallback=mediaUrl;
+                handler.post(()->{setSmartQuickStatus("Media could not be inserted; adding its link instead");
+                    insertSmartText(fallback);});
+            }finally{if(connection!=null)connection.disconnect();}
+        });
     }
 
     private void addIconFunction(LinearLayout row,int iconResource,String description,Runnable action,float weight){
@@ -3065,6 +3371,7 @@ public class MayMiImeService extends InputMethodService {
         suggestionHandler.removeCallbacksAndMessages(null);
         suggestionExecutor.shutdownNow();
         dictionaryExecutor.shutdownNow();
+        smartQuickExecutor.shutdownNow();
         if(assetDictionaryDb!=null){assetDictionaryDb=null;}
         super.onDestroy();
     }

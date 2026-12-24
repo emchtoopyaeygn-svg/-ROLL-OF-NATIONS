@@ -43,6 +43,16 @@ public class MayMiFunctionButtonsTest {
         Field field=MayMiImeService.class.getDeclaredField(name);field.setAccessible(true);return field.getBoolean(service);
     }
 
+    @Test public void smartQuickPanelOpensAndClipboardHistoryRemainsAccessible()throws Exception{
+        MayMiImeService service=Robolectric.buildService(MayMiImeService.class).create().get();
+        View root=service.onCreateInputView();
+        tap(find(root,"Smart Quick Panel ဖွင့်ရန်"));
+        assertTrue("Quick panel must open from the toolbar",state(service,"smartQuickOpen"));
+        tap(find(root,"📋 Clipboard"));
+        assertTrue("Clipboard history remains available from Quick Quick Panel",state(service,"clipboardOpen"));
+        assertFalse("Opening clipboard closes Quick Panel",state(service,"smartQuickOpen"));
+    }
+
     @Test public void globeSwitchesMyanmarToEnglish()throws Exception{
         MayMiImeService service=Robolectric.buildService(MayMiImeService.class).create().get();
         View root=service.onCreateInputView();
