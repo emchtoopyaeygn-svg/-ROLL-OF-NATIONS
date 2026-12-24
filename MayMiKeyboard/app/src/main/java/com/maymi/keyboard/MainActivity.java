@@ -110,7 +110,7 @@ public class MainActivity extends Activity {
                 java.util.ArrayList<String> missing=new java.util.ArrayList<>();
                 if(checkSelfPermission(Manifest.permission.RECEIVE_SMS)!=PackageManager.PERMISSION_GRANTED)missing.add(Manifest.permission.RECEIVE_SMS);
                 if(checkSelfPermission(Manifest.permission.READ_SMS)!=PackageManager.PERMISSION_GRANTED)missing.add(Manifest.permission.READ_SMS);
-                if(missing.isEmpty()){refreshSmsOtpPermissionButton();Toast.makeText(this,"SMS OTP ခွင့်ပြုချက် ရရှိပြီးပါပြီ",Toast.LENGTH_SHORT).show();}
+                if(missing.isEmpty()){refreshSmsOtpPermissionButton();Toast.makeText(this,isEnglishUi()?"SMS OTP permission is already granted":"မက်ဆေ့ချ် အတည်ပြုကုဒ် ဖတ်ရှုခွင့် ရရှိပြီးပါပြီ",Toast.LENGTH_SHORT).show();}
                 else requestPermissions(missing.toArray(new String[0]),SMS_PERMISSION_REQUEST);
             }else refreshSmsOtpPermissionButton();
         });
@@ -118,10 +118,15 @@ public class MainActivity extends Activity {
         LinearLayout notificationAccessRow=new LinearLayout(this);
         notificationAccessRow.setOrientation(LinearLayout.HORIZONTAL);
         notificationAccessRow.setGravity(android.view.Gravity.CENTER_VERTICAL);
+        notificationAccessRow.setMinimumHeight(dp(48));
         notificationAccessRow.setPadding(dp(12),0,dp(8),0);
         notificationAccessRow.setBackground(surface(Color.rgb(28,31,39),dp(13),Color.rgb(65,72,91)));
-        notificationAccessLabel=label("OTP Notification Access",14,Color.WHITE,true);
-        notificationAccessRow.addView(notificationAccessLabel,new LinearLayout.LayoutParams(0,dp(54),1f));
+        notificationAccessLabel=label("",14,Color.WHITE,true);
+        notificationAccessLabel.setGravity(android.view.Gravity.CENTER_VERTICAL);
+        notificationAccessLabel.setIncludeFontPadding(false);
+        LinearLayout.LayoutParams notificationLabelParams=new LinearLayout.LayoutParams(0,LinearLayout.LayoutParams.WRAP_CONTENT,1f);
+        notificationLabelParams.gravity=android.view.Gravity.CENTER_VERTICAL;
+        notificationAccessRow.addView(notificationAccessLabel,notificationLabelParams);
         notificationAccessSwitch=new Switch(this);
         notificationAccessSwitch.setButtonTintList(android.content.res.ColorStateList.valueOf(Color.rgb(171,181,255)));
         notificationAccessRow.addView(notificationAccessSwitch);
@@ -188,8 +193,13 @@ public class MainActivity extends Activity {
         testKeyboardInput.setBackground(surface(Color.rgb(20,20,24),dp(12),Color.rgb(65,65,74)));
         testInputRow.addView(testKeyboardInput,new LinearLayout.LayoutParams(0,dp(112),1f));
         Button clearTestInput=makeButton(ui(R.string.clear));
-        LinearLayout.LayoutParams clearParams=new LinearLayout.LayoutParams(dp(76),dp(46));
+        LinearLayout.LayoutParams clearParams=new LinearLayout.LayoutParams(dp(76),LinearLayout.LayoutParams.WRAP_CONTENT);
         clearParams.leftMargin=dp(8);
+        clearTestInput.setMinHeight(dp(46));
+        clearTestInput.setPadding(dp(12),dp(10),dp(12),dp(10));
+        clearTestInput.setGravity(android.view.Gravity.CENTER);
+        clearTestInput.setMaxLines(1);
+        clearTestInput.setTextSize(13f);
         testInputRow.addView(clearTestInput,clearParams);
         clearTestInput.setOnClickListener(v->testKeyboardInput.setText(""));
         testKeyboardCard.addView(testInputRow);
@@ -327,12 +337,22 @@ public class MainActivity extends Activity {
         updateKeyboardSetupStatus();
     }
 
+    private boolean isEnglishUi(){
+        return "en".equals(getSharedPreferences(PREFS,MODE_PRIVATE).getString("ui_language","my"));
+    }
+
     private void refreshSmsOtpPermissionButton(){
         if(smsOtpPermissionButton==null)return;
         boolean granted=android.os.Build.VERSION.SDK_INT<23
                 ||(checkSelfPermission(Manifest.permission.RECEIVE_SMS)==PackageManager.PERMISSION_GRANTED
                 &&checkSelfPermission(Manifest.permission.READ_SMS)==PackageManager.PERMISSION_GRANTED);
-        smsOtpPermissionButton.setText(granted?"✓ SMS OTP ဖတ်ရှုခွင့် (Auto OTP)":"SMS OTP ဖတ်ရှုခွင့် (Auto OTP)");
+        String text;
+        if(isEnglishUi()){
+            text=granted?"✓ SMS OTP Permission (Granted)":"Grant SMS OTP Permission";
+        }else{
+            text=granted?"✓ မက်ဆေ့ချ် အတည်ပြုကုဒ် ဖတ်ရှုခွင့် (ခွင့်ပြုပြီး)":"မက်ဆေ့ချ် အတည်ပြုကုဒ် ဖတ်ရှုခွင့် ဖွင့်ရန်";
+        }
+        smsOtpPermissionButton.setText(text);
         smsOtpPermissionButton.setTextColor(granted?Color.rgb(34,197,94):Color.WHITE);
         smsOtpPermissionButton.setBackground(surface(Color.rgb(28,38,32),dp(13),granted?Color.rgb(34,197,94):Color.rgb(83,91,125)));
     }
@@ -345,13 +365,15 @@ public class MainActivity extends Activity {
 
     private void openNotificationAccessSettings(){
         try{startActivity(new Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS));}
-        catch(Exception ignored){Toast.makeText(this,"Notification Access Settings ကို ဖွင့်လို့မရပါ",Toast.LENGTH_SHORT).show();}
+        catch(Exception ignored){Toast.makeText(this,isEnglishUi()?"Unable to open Notification Access settings":"အသိပေးချက် ဖတ်ရှုခွင့် ဆက်တင်ကို ဖွင့်မရပါ",Toast.LENGTH_SHORT).show();}
     }
 
     private void refreshNotificationAccessButton(){
         if(notificationAccessSwitch==null||notificationAccessLabel==null)return;
         boolean enabled=hasOtpNotificationAccess();
-        notificationAccessLabel.setText(enabled?"✓ OTP Notification Access":"OTP Notification Access");
+        notificationAccessLabel.setText(isEnglishUi()
+                ?(enabled?"✓ OTP Notification Access":"Enable OTP Notification Access")
+                :(enabled?"✓ အသိပေးချက် အတည်ပြုကုဒ် ဖတ်ရှုခွင့်":"အသိပေးချက် အတည်ပြုကုဒ် ဖတ်ရှုခွင့် ဖွင့်ရန်"));
         notificationAccessLabel.setTextColor(enabled?Color.rgb(34,197,94):Color.WHITE);
         notificationAccessSwitch.setOnCheckedChangeListener(null);
         notificationAccessSwitch.setChecked(enabled);
@@ -365,7 +387,9 @@ public class MainActivity extends Activity {
             boolean all=android.os.Build.VERSION.SDK_INT<23
                     ||(checkSelfPermission(Manifest.permission.RECEIVE_SMS)==PackageManager.PERMISSION_GRANTED
                     &&checkSelfPermission(Manifest.permission.READ_SMS)==PackageManager.PERMISSION_GRANTED);
-            Toast.makeText(this,all?"SMS OTP အလိုအလျောက်ဖတ်ရှုနိုင်ပါပြီ":"SMS OTP အတွက် SMS ခွင့်ပြုချက် ၂ ခုလုံး လိုအပ်ပါတယ်",Toast.LENGTH_LONG).show();
+            Toast.makeText(this,isEnglishUi()
+                    ?(all?"SMS OTP can now be read automatically":"Both SMS permissions are required for OTP reading")
+                    :(all?"မက်ဆေ့ချ် အတည်ပြုကုဒ်ကို အလိုအလျောက် ဖတ်နိုင်ပါပြီ":"အတည်ပြုကုဒ်ဖတ်ရန် မက်ဆေ့ချ်ခွင့်ပြုချက် ၂ ခုလုံး လိုအပ်ပါတယ်"),Toast.LENGTH_LONG).show();
         }
     }
 
