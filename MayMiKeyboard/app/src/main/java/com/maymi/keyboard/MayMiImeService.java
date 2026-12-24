@@ -12,7 +12,6 @@ import android.view.inputmethod.InputConnection;
 import android.view.inputmethod.InlineSuggestion;
 import android.view.inputmethod.InlineSuggestionsResponse;
 import android.view.inputmethod.InlineSuggestionsRequest;
-import android.view.inputmethod.InlineContentView;
 import android.widget.inline.InlinePresentationSpec;
 import android.util.Size;
 import androidx.autofill.inline.UiVersions;
