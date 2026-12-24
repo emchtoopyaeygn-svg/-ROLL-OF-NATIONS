@@ -126,6 +126,42 @@ public class MayMiEnglishLayoutTest {
         }
     }
 
+    @Test public void symbolsModeUsesNaturalKeyHeightsAndBottomAlignment() throws Exception {
+        ServiceController<MayMiImeService> controller =
+                Robolectric.buildService(MayMiImeService.class).create();
+        try {
+            MayMiImeService service=controller.get();
+            FrameLayout root=(FrameLayout)service.onCreateInputView();
+            setBoolean(service,"english",false);
+            setBoolean(service,"symbols",true);
+            setBoolean(service,"shift",false);
+            setBoolean(service,"paliMode",false);
+            invokeRebuild(service);
+            float density=root.getResources().getDisplayMetrics().density;
+            int width=Math.round(360*density);
+            int height=Math.round(720*density);
+            root.measure(View.MeasureSpec.makeMeasureSpec(width,View.MeasureSpec.EXACTLY),
+                    View.MeasureSpec.makeMeasureSpec(height,View.MeasureSpec.AT_MOST));
+            root.layout(0,0,root.getMeasuredWidth(),root.getMeasuredHeight());
+            LinearLayout body=(LinearLayout)getField(service,"keyboardBodyContainer");
+            assertEquals(Gravity.BOTTOM|Gravity.CENTER_HORIZONTAL,body.getGravity());
+            assertEquals(dp(root,284),((LinearLayout.LayoutParams)body.getLayoutParams()).height);
+            assertEquals(4,body.getChildCount());
+            for(int i=0;i<3;i++){
+                LinearLayout row=(LinearLayout)body.getChildAt(i);
+                assertEquals(dp(root,52),row.getMeasuredHeight());
+                for(int k=0;k<row.getChildCount();k++){
+                    View key=row.getChildAt(k);
+                    assertEquals("Every symbol key remains 52dp high",dp(root,52),key.getMeasuredHeight());
+                }
+            }
+            assertEquals(dp(root,80),body.getChildAt(0).getTop());
+            assertEquals(dp(root,48),body.getChildAt(3).getMeasuredHeight());
+        } finally {
+            controller.destroy();
+        }
+    }
+
     private static void assertEnglishRow(LinearLayout row, String letters, View root) {
         assertEquals(View.VISIBLE, row.getVisibility());
         assertTrue("English row has no height", row.getMeasuredHeight() > 0);
