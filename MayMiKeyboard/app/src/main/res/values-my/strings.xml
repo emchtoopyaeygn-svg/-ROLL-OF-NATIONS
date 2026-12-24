@@ -1,17 +1,17 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="app_name">MayMi Keyboard</string>
-    <string name="subtype_myanmar">မြန်မာ (MayMi)</string>
-    <string name="subtype_english">English (MayMi)</string>
+    <string name="app_name">မေမီ ကီးဘုတ်</string>
+    <string name="subtype_myanmar">မြန်မာ ကီးဘုတ်</string>
+    <string name="subtype_english">အင်္ဂလိပ် ကီးဘုတ်</string>
     <string name="header_subtitle">ကီးဘုတ် ဆက်တင်များ</string>
     <string name="section_getting_started">ကီးဘုတ် စတင်အသုံးပြုရန်</string>
     <string name="enable_keyboard">၁။ ကီးဘုတ်ကို ဖွင့်ရန်</string>
     <string name="select_keyboard">၂။ ကီးဘုတ်ကို ရွေးရန်</string>
     <string name="section_appearance">အရောင်အပြင်အဆင်</string>
-    <string name="theme_system">စနစ်အတိုင်း (System Default)</string>
-    <string name="theme_light">iOS အလင်းရောင် (Light Mode)</string>
-    <string name="theme_dark">iOS အမှောင်ရောင် (Dark Mode)</string>
-    <string name="theme_glass">iOS မှန်ကြည်ရောင် (Liquid Glass)</string>
+    <string name="theme_system">စနစ်အတိုင်း</string>
+    <string name="theme_light">အလင်းရောင် ပုံစံ</string>
+    <string name="theme_dark">အမှောင်ရောင် ပုံစံ</string>
+    <string name="theme_glass">မှန်ကြည်ရောင် ပုံစံ</string>
     <string name="section_feedback">ခလုတ်တုံ့ပြန်မှု</string>
     <string name="keypress_sound">ခလုတ်နှိပ်သံ</string>
     <string name="haptic_vibration">တုန်ခါမှု</string>
@@ -22,15 +22,15 @@
     <string name="pending_validation_note">မှတ်ချက် — မြန်မာစာ သတ်ပုံအကြံပြုချက်များကို ထပ်မံစစ်ဆေးရန် ကျန်ရှိနေပါသေးတယ်။</string>
     <string name="test_keyboard_title">စာစမ်းရိုက်ကြည့်ရန်</string>
     <string name="test_keyboard_hint">ဒီနေရာတွင် ကီးဘုတ်ကို စမ်းရိုက်ကြည့်ပါ...</string>
-    <string name="clear">ရှင်းမည်</string>
-    <string name="premium_title">MayMi Premium</string>
-    <string name="premium_subtitle">မှန်ကြည်အပြင်အဆင် · အက်ပ်နှင့် ကီးဘုတ်</string>
-    <string name="premium_active">✨ အထူးအသုံးပြုခွင့် ဖွင့်ပြီးပါပြီ (မှန်ကြည်အပြင်အဆင်)</string>
-    <string name="premium_code_hint">Unlock Code ထည့်ပါ...</string>
+    <string name="clear">ရှင်းလင်းရန်</string>
+    <string name="premium_title">အထူးအသုံးပြုခွင့်</string>
+    <string name="premium_subtitle">မှန်ကြည်ရောင် ပုံစံ · အက်ပ်နှင့် ကီးဘုတ်</string>
+    <string name="premium_active">✨ အထူးအသုံးပြုခွင့် ဖွင့်ပြီးပါပြီ (မှန်ကြည်ရောင် ပုံစံ)</string>
+    <string name="premium_code_hint">ဖွင့်ရန် ကုဒ်ထည့်ပါ...</string>
     <string name="premium_activate">ဖွင့်မည်</string>
     <string name="premium_invalid_code">ကုဒ်မှားယွင်းနေပါသည်</string>
-    <string name="premium_code_prompt">Liquid Glass ဖွင့်ရန် Premium Code ထည့်ပါ။</string>
-    <string name="premium_success">Premium အောင်မြင်စွာ ဖွင့်လှစ်ပြီးပါပြီ! Liquid Glass Theme ရရှိပါပြီ။</string>
+    <string name="premium_code_prompt">မှန်ကြည်ရောင် ပုံစံကို ဖွင့်ရန် အထူးကုဒ်ထည့်ပါ။</string>
+    <string name="premium_success">အထူးအသုံးပြုခွင့် ဖွင့်ပြီးပါပြီ။ မှန်ကြည်ရောင် ပုံစံကို အသုံးပြုနိုင်ပါပြီ။</string>
     <string name="status_enabled">ဖွင့်ပြီးပါပြီ</string>
     <string name="status_not_enabled">မဖွင့်ရသေးပါ</string>
     <string name="status_selected">ရွေးပြီးပါပြီ</string>
