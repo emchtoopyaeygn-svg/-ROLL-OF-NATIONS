@@ -1135,7 +1135,7 @@ public class MayMiImeService extends InputMethodService {
         LinearLayout row=new LinearLayout(this);row.setGravity(Gravity.CENTER);
         for(String value:MM_SHIFT[0]){
             TextView v=key(value,false,18);
-            LinearLayout.LayoutParams p=new LinearLayout.LayoutParams(0,dp(isLandscape()?33:52),1f);
+            LinearLayout.LayoutParams p=new LinearLayout.LayoutParams(0,dp(isLandscape()?36:52),1f);
             p.setMargins(dp(isLandscape()?2:1.5f),0,dp(isLandscape()?2:1.5f),0);row.addView(v,p);
             bindCharacterKey(v,()->typeText(value),value);
             v.setOnLongClickListener(w->{showAlternates(v,value);return true;});
@@ -1146,12 +1146,12 @@ public class MayMiImeService extends InputMethodService {
         LinearLayout row=new LinearLayout(this);row.setGravity(Gravity.CENTER);
         for(String value:values){
             TextView v=key(value,false,19);
-            LinearLayout.LayoutParams p=new LinearLayout.LayoutParams(0,dp(isLandscape()?33:52),1f);
+            LinearLayout.LayoutParams p=new LinearLayout.LayoutParams(0,dp(isLandscape()?36:52),1f);
             p.setMargins(dp(isLandscape()?2:1.5f),0,dp(isLandscape()?2:1.5f),0);row.addView(v,p);
             bindCharacterKey(v,()->typeText(value),value);
             v.setOnLongClickListener(w->{showAlternates(v,value);return true;});
         }
-        panel.addView(row,new LinearLayout.LayoutParams(-1,dp(isLandscape()?33:56)));
+        panel.addView(row,new LinearLayout.LayoutParams(-1,dp(isLandscape()?36:56)));
     }
     private void addCenteredMyanmarRow(String[] values,int rowIndex){
         LinearLayout row=new LinearLayout(this);row.setGravity(Gravity.CENTER);
@@ -1178,7 +1178,7 @@ public class MayMiImeService extends InputMethodService {
             bindCharacterKey(v,()->typeText(value),value);
             v.setOnLongClickListener(w->{showAlternates(v,value);return true;});
         }
-        panel.addView(row,new LinearLayout.LayoutParams(-1,dp(isLandscape()?33:56)));
+        panel.addView(row,new LinearLayout.LayoutParams(-1,dp(isLandscape()?36:56)));
     }
     /**
      * Builds the complete three-row English QWERTY body. Keeping this separate
@@ -1276,58 +1276,58 @@ public class MayMiImeService extends InputMethodService {
             final String value=values[i];
             final String alternate=arabic[i];
             TextView v=key(value,false,17);
-            LinearLayout.LayoutParams p=new LinearLayout.LayoutParams(0,dp(isLandscape()?33:52),1f);
+            LinearLayout.LayoutParams p=new LinearLayout.LayoutParams(0,dp(isLandscape()?36:52),1f);
             p.setMargins(dp(isLandscape()?2:1.5f),0,dp(isLandscape()?2:1.5f),0);row.addView(v,p);
             bindCharacterKey(v,()->typeText(value),value);
             if(!english){
                 v.setOnLongClickListener(w->{typeText(alternate);return true;});
             }
         }
-        panel.addView(row,new LinearLayout.LayoutParams(-1,dp(isLandscape()?33:56)));
+        panel.addView(row,new LinearLayout.LayoutParams(-1,dp(isLandscape()?36:56)));
     }
     private void addSymbolsActionRow(String[] values){
         LinearLayout row=new LinearLayout(this);row.setGravity(Gravity.CENTER);
         int inset=dp(17);row.setPadding(inset,0,inset,0);
         for(String value:values){
             TextView v=key(value,false,17);
-            LinearLayout.LayoutParams p=new LinearLayout.LayoutParams(0,dp(isLandscape()?33:52),1f);
+            LinearLayout.LayoutParams p=new LinearLayout.LayoutParams(0,dp(isLandscape()?36:52),1f);
             p.setMargins(dp(isLandscape()?2:1.5f),0,dp(isLandscape()?2:1.5f),0);row.addView(v,p);
             bindCharacterKey(v,()->typeText(value),value);
             v.setOnLongClickListener(w->{showAlternates(v,value);return true;});
         }
         addActionIconKey(row,R.drawable.ic_keyboard_backspace,"Backspace",1.5f,this::backspace);
-        panel.addView(row,new LinearLayout.LayoutParams(-1,dp(isLandscape()?33:56)));
+        panel.addView(row,new LinearLayout.LayoutParams(-1,dp(isLandscape()?36:56)));
     }
     private void addMyanmarActionRow(){
         LinearLayout row=new LinearLayout(this);row.setGravity(Gravity.CENTER);
         addActionIconKey(row,R.drawable.ic_keyboard_shift,"Shift",1.4f,()->{shift=true;rebuild();});
         for(String value:MM[3]){
             TextView v=key(value,false,19);
-            LinearLayout.LayoutParams p=new LinearLayout.LayoutParams(0,dp(isLandscape()?33:52),1f);
+            LinearLayout.LayoutParams p=new LinearLayout.LayoutParams(0,dp(isLandscape()?36:52),1f);
             p.setMargins(dp(isLandscape()?2:1.5f),0,dp(isLandscape()?2:1.5f),0);row.addView(v,p);
             bindCharacterKey(v,()->typeText(value),value);
             v.setOnLongClickListener(w->{showAlternates(v,value);return true;});
         }
         addActionIconKey(row,R.drawable.ic_keyboard_backspace,"Backspace",1.4f,this::backspace);
-        panel.addView(row,new LinearLayout.LayoutParams(-1,dp(isLandscape()?33:56)));
+        panel.addView(row,new LinearLayout.LayoutParams(-1,dp(isLandscape()?36:56)));
     }
     private void addMyanmarShiftActionRow(){
         LinearLayout row=new LinearLayout(this);row.setGravity(Gravity.CENTER);
         addActionIconKey(row,R.drawable.ic_keyboard_shift,"Shift Active",1.4f,()->{shift=false;rebuild();});
         for(String value:MM_SHIFT[3]){
             TextView v=key(value,false,19);
-            LinearLayout.LayoutParams p=new LinearLayout.LayoutParams(0,dp(isLandscape()?33:52),1f);
+            LinearLayout.LayoutParams p=new LinearLayout.LayoutParams(0,dp(isLandscape()?36:52),1f);
             p.setMargins(dp(isLandscape()?2:1.5f),0,dp(isLandscape()?2:1.5f),0);row.addView(v,p);
             bindCharacterKey(v,()->typeText(value),value);
             v.setOnLongClickListener(w->{showAlternates(v,value);return true;});
         }
         addActionIconKey(row,R.drawable.ic_keyboard_backspace,"Backspace",1.4f,this::backspace);
-        panel.addView(row,new LinearLayout.LayoutParams(-1,dp(isLandscape()?33:56)));
+        panel.addView(row,new LinearLayout.LayoutParams(-1,dp(isLandscape()?36:56)));
     }
     private void addActionIconKey(LinearLayout row,int icon,String description,float weight,Runnable action){
         ImageView v=new ImageView(this);v.setImageResource(icon);v.setColorFilter(ink);
         v.setScaleType(ImageView.ScaleType.CENTER_INSIDE);v.setBackground(createKeyBackground(true));
-        LinearLayout.LayoutParams p=new LinearLayout.LayoutParams(0,dp(isLandscape()?33:52),weight);
+        LinearLayout.LayoutParams p=new LinearLayout.LayoutParams(0,dp(isLandscape()?36:52),weight);
         p.setMargins(dp(isLandscape()?2:1.5f),0,dp(isLandscape()?2:1.5f),0);row.addView(v,p);v.setContentDescription(description);
         if("Backspace".equals(description)){
             v.setOnTouchListener((view,event)->{
@@ -1823,7 +1823,7 @@ public class MayMiImeService extends InputMethodService {
             boolean upper=latin&&(shift||englishCapsLock)&&value.length()==1;
             String display=upper?value.toUpperCase(java.util.Locale.ROOT):value.toLowerCase(java.util.Locale.ROOT);
             TextView v=key(display,false,latin?17:19);
-            LinearLayout.LayoutParams p=new LinearLayout.LayoutParams(0,dp(isLandscape()?33:52),1);
+            LinearLayout.LayoutParams p=new LinearLayout.LayoutParams(0,dp(isLandscape()?36:52),1);
             p.setMargins(dp(isLandscape()?2:1.5f),0,dp(isLandscape()?2:1.5f),0); row.addView(v,p);
             if(latin&&value.length()==1&&englishLetterViews.size()<26){
                 int letterIndex=englishLetterViews.size();
@@ -1839,7 +1839,7 @@ public class MayMiImeService extends InputMethodService {
             },display);
             v.setOnLongClickListener(w->{showAlternates(v,value);return true;});
         }
-        panel.addView(row,new LinearLayout.LayoutParams(-1,dp(isLandscape()?33:56)));
+        panel.addView(row,new LinearLayout.LayoutParams(-1,dp(isLandscape()?36:56)));
     }
     private void addBottom(LinearLayout row,String label,float weight,Runnable action){
         TextView v=key(label,true,label.length()>4?12:15);
