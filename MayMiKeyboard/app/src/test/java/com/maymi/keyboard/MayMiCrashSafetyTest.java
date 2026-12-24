@@ -21,7 +21,7 @@ import java.util.List;
 @Config(sdk = 33)
 public class MayMiCrashSafetyTest {
     private static void collect(View view,List<View> keys){
-        if(view.getVisibility()!=View.VISIBLE)return;
+        if(view.getVisibility()==View.GONE)return;
         if(view.getContentDescription()!=null
                 ||(view instanceof TextView&&((TextView)view).getText()!=null&&((TextView)view).getText().length()>0)){
             keys.add(view);
@@ -38,9 +38,9 @@ public class MayMiCrashSafetyTest {
         view.dispatchTouchEvent(MotionEvent.obtain(now,now+35,MotionEvent.ACTION_UP,110,50,0));
     }
 
-    private static boolean isEffectivelyVisible(View view){
+    private static boolean isEffectivelyVisible(View view,View root){
         View current=view;
-        while(current!=null){
+        while(current!=null&&current!=root){
             if(current.getVisibility()!=View.VISIBLE)return false;
             android.view.ViewParent parent=current.getParent();
             current=parent instanceof View?(View)parent:null;
@@ -58,7 +58,7 @@ public class MayMiCrashSafetyTest {
         collect(root,controls);
         if(controls.isEmpty())throw new AssertionError("No keyboard controls were rendered");
         for(View control:controls){
-            if(!isEffectivelyVisible(control))continue;
+            if(!isEffectivelyVisible(control,root))continue;
             try{tap(control);}
             catch(Throwable failure){
                 String description=String.valueOf(control.getContentDescription());
