@@ -65,11 +65,12 @@ public class MayMiFunctionButtonsTest {
         setBoolean(service,"english",true);
         rebuild(service);
         root=service.onCreateInputView();
-        assertTrue("Quick panel is always visible above English keycaps without a toolbar toggle",find(root,"🌐 Translate")!=null);
-        assertTrue("AI rewrite action is visible in the panel",find(root,"✨ Rewrite")!=null);
-        assertTrue("GIF action is visible in the panel",find(root,"🎬 GIF")!=null);
-        assertTrue("Sticker action is visible in the panel",find(root,"🎭 Sticker")!=null);
-        assertTrue("Text shortcuts action is visible in the panel",find(root,"🔤 Shortcuts")!=null);
+        assertTrue("Translate-only quick panel is visible above English keycaps",find(root,"🌐 Translate")!=null);
+        assertTrue("Translate input is available",find(root,"Enter text to translate")!=null);
+        assertFalse("Rewrite is intentionally removed from the Translate-only panel",find(root,"✨ Rewrite")!=null);
+        assertFalse("GIF is intentionally removed from the Translate-only panel",find(root,"🎬 GIF")!=null);
+        assertFalse("Sticker is intentionally removed from the Translate-only panel",find(root,"🎭 Sticker")!=null);
+        assertFalse("Text shortcuts are intentionally removed from the Translate-only panel",find(root,"🔤 Shortcuts")!=null);
         tap(firstChild(find(root,"ကူးထားသောစာများ")));
         assertTrue("Clipboard toolbar button still opens clipboard history",state(service,"clipboardOpen"));
         assertFalse("Clipboard remains independent of the always-visible panel",state(service,"smartQuickOpen"));
