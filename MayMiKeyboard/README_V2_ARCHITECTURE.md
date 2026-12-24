@@ -26,8 +26,17 @@ Their key maps, ordering, stacking, medial, vowel, and final-consonant behavior
 must be checked against reliable reference implementations and tested with
 real Myanmar typing examples before those modes are exposed to users.
 
-The initial Unicode engine in this commit is only a composing-buffer foundation.
-It is not yet a complete Myanmar keyboard or a replacement for the current IME.
+The initial Unicode engine now includes a code-point-safe composing buffer,
+Myanmar block classification, and two narrowly scoped adjacent-sign ordering
+repairs with unit-test coverage. It is still not a complete Myanmar keyboard or
+a replacement for the current IME. Contextual E-vowel composition, grapheme-aware
+delete, key maps, and the Bagan/သင်ပုန်းကြီး input sequences remain unfinished.
+
+## CI policy
+
+A dedicated GitHub Actions workflow runs JVM/Android unit tests only. It does not
+assemble, sign, publish, or upload an APK. Test status must be checked from the
+actual Actions run; adding the workflow does not itself mean tests have passed.
 
 ## Build policy
 
