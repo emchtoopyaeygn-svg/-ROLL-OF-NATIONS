@@ -1698,7 +1698,7 @@ public class MayMiImeService extends InputMethodService {
         clipboard.setScaleType(ImageView.ScaleType.CENTER_INSIDE);
         clipboardButton.addView(clipboard,new FrameLayout.LayoutParams(dp(20),dp(20),Gravity.CENTER));
         tools.addView(clipboardButton,new LinearLayout.LayoutParams(dp(38),dp(40)));
-        clipboardButton.setContentDescription(isEnUi?"Smart Quick Panel":"Smart Quick Panel ဖွင့်ရန်");
+        clipboardButton.setContentDescription(isEnUi?"Clipboard history":"ကူးထားသောစာများ");
         bindActionKey(clipboardButton,this::showClipboardHistory);
 
         View divider=new View(this);
