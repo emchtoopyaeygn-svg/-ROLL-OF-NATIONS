@@ -1163,16 +1163,18 @@ public class MayMiImeService extends InputMethodService {
         LinearLayout tools=new LinearLayout(this);
         tools.setGravity(Gravity.CENTER);
         tools.setOrientation(LinearLayout.HORIZONTAL);
+        FrameLayout clipboardButton=new FrameLayout(this);
+        clipboardButton.setBackgroundColor(Color.TRANSPARENT);
+        clipboardButton.setContentDescription(isEnUi?"Clipboard history":"ကူးထားသောစာများ");
         ImageView clipboard=new ImageView(this);
         clipboard.setImageResource(R.drawable.ic_clipboard_24);
         clipboard.setColorFilter(ink);
         clipboard.setScaleType(ImageView.ScaleType.CENTER_INSIDE);
-        clipboard.setContentDescription(isEnUi?"Clipboard history":"ကူးထားသောစာများ");
-        clipboard.setPadding(0,0,0,0);
-        LinearLayout.LayoutParams clipboardParams=new LinearLayout.LayoutParams(dp(20),dp(20));
-        clipboardParams.setMargins(0,0,dp(8),0);
-        tools.addView(clipboard,clipboardParams);
-        bindActionKey(clipboard,this::showClipboardHistory);
+        clipboardButton.addView(clipboard,new FrameLayout.LayoutParams(dp(20),dp(20),Gravity.CENTER));
+        LinearLayout.LayoutParams clipboardParams=new LinearLayout.LayoutParams(dp(30),dp(36));
+        clipboardParams.setMargins(0,0,dp(2),0);
+        tools.addView(clipboardButton,clipboardParams);
+        bindActionKey(clipboardButton,this::showClipboardHistory);
 
         FrameLayout button=new FrameLayout(this);
         button.setBackgroundColor(Color.TRANSPARENT);
