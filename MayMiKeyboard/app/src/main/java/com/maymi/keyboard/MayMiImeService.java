@@ -2455,22 +2455,55 @@ public class MayMiImeService extends InputMethodService {
         handwritingContainer.addView(handwritingCanvas,canvasParams);
 
         LinearLayout actions=new LinearLayout(this);
+        actions.setOrientation(LinearLayout.HORIZONTAL);
         actions.setGravity(Gravity.CENTER);
-        addBottom(actions,handwritingClearText(),1f,this::clearHandwritingInput);
-        addHandwritingIconAction(actions,R.drawable.ic_undo_24,0.8f,this::undoHandwritingStroke);
-        addHandwritingIconAction(actions,R.drawable.ic_redo_24,0.8f,this::redoHandwritingStroke);
-        addBottom(actions,isEnUi?"Space":"အကွာအဝေး",1.2f,this::finishHandwritingAndTypeSpace);
-        addHandwritingIconAction(actions,R.drawable.ic_backspace_24,0.8f,this::backspaceHandwriting);
-        addHandwritingIconAction(actions,R.drawable.ic_return_24,0.8f,()->{finishHandwritingInput();enterAction();});
-        handwritingContainer.addView(actions,new LinearLayout.LayoutParams(-1,dp(48)));
+        actions.setClipChildren(false);
+        actions.setClipToPadding(false);
+        addHandwritingTextAction(actions,handwritingClearText(),1.35f,this::clearHandwritingInput);
+        addHandwritingIconAction(actions,R.drawable.ic_undo_24,0.95f,isEnUi?"Undo":"နောက်ပြန်",this::undoHandwritingStroke);
+        addHandwritingIconAction(actions,R.drawable.ic_redo_24,0.95f,isEnUi?"Redo":"ရှေ့ပြန်",this::redoHandwritingStroke);
+        addHandwritingTextAction(actions,isEnUi?"Space":"အကွာအဝေး",1.85f,this::finishHandwritingAndTypeSpace);
+        addHandwritingIconAction(actions,R.drawable.ic_backspace_24,0.95f,isEnUi?"Backspace":"ဖျက်ရန်",this::backspaceHandwriting);
+        addHandwritingIconAction(actions,R.drawable.ic_return_24,0.95f,isEnUi?"Enter":"ရိုက်သွင်းရန်",()->{finishHandwritingInput();enterAction();});
+        handwritingContainer.addView(actions,new LinearLayout.LayoutParams(-1,dp(isLandscape()?34:44)));
         ensureHandwritingRecognizer();
     }
-    private void addHandwritingIconAction(LinearLayout row,int drawable,float weight,Runnable action){
-        ImageView icon=new ImageView(this);icon.setImageResource(drawable);icon.setColorFilter(ink);
-        icon.setScaleType(ImageView.ScaleType.CENTER_INSIDE);icon.setPadding(dp(9),dp(7),dp(9),dp(7));
-        icon.setBackground(createKeyBackground(true));
-        LinearLayout.LayoutParams p=new LinearLayout.LayoutParams(0,dp(isLandscape()?33:48),weight);p.setMargins(dp(isLandscape()?2:1.5f),0,dp(isLandscape()?2:1.5f),0);row.addView(icon,p);
-        bindActionKey(icon,action);
+    private int handwritingActionButtonHeight(){
+        return dp(isLandscape()?34:44);
+    }
+    private void addHandwritingTextAction(LinearLayout row,String label,float weight,Runnable action){
+        TextView button=new TextView(this);
+        button.setText(label);
+        button.setTextColor(ink);
+        applyKeyboardFont(button);
+        button.setTextSize(13f);
+        button.setMaxLines(1);
+        button.setSingleLine(true);
+        button.setIncludeFontPadding(false);
+        button.setEllipsize(null);
+        button.setPadding(dp(4),0,dp(4),0);
+        button.setGravity(Gravity.CENTER);
+        button.setBackground(createKeyBackground(true));
+        button.setContentDescription(label);
+        LinearLayout.LayoutParams params=new LinearLayout.LayoutParams(0,handwritingActionButtonHeight(),weight);
+        params.setMargins(dp(2),0,dp(2),0);
+        row.addView(button,params);
+        bindActionKey(button,action);
+    }
+    private void addHandwritingIconAction(LinearLayout row,int drawable,float weight,String description,Runnable action){
+        FrameLayout key=new FrameLayout(this);
+        key.setBackground(createKeyBackground(true));
+        key.setContentDescription(description);
+        ImageView icon=new ImageView(this);
+        icon.setImageResource(drawable);
+        icon.setColorFilter(ink);
+        icon.setScaleType(ImageView.ScaleType.FIT_CENTER);
+        FrameLayout.LayoutParams iconParams=new FrameLayout.LayoutParams(dp(20),dp(20),Gravity.CENTER);
+        key.addView(icon,iconParams);
+        LinearLayout.LayoutParams params=new LinearLayout.LayoutParams(0,handwritingActionButtonHeight(),weight);
+        params.setMargins(dp(2),0,dp(2),0);
+        row.addView(key,params);
+        bindActionKey(key,action);
     }
     private void setHandwritingStatus(String message){
         if(message!=null&&isEnUi){
