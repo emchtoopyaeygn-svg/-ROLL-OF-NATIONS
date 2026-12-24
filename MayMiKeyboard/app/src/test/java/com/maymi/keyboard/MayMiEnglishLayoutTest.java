@@ -22,7 +22,6 @@ public class MayMiEnglishLayoutTest {
 
     private MayMiImeService createEnglishKeyboard() throws Exception {
         MayMiImeService service = Robolectric.buildService(MayMiImeService.class).create().get();
-        View root = service.onCreateInputView();
         Field english = MayMiImeService.class.getDeclaredField("english");
         english.setAccessible(true);
         english.setBoolean(service, true);
@@ -57,13 +56,20 @@ public class MayMiEnglishLayoutTest {
 
     @Test public void englishModeRendersAllRowsAndBottomWithoutSpacerViews() throws Exception {
         MayMiImeService service = createEnglishKeyboard();
-        LinearLayout panel = (LinearLayout) service.onCreateInputView();
+        Field panelField = MayMiImeService.class.getDeclaredField("panel");
+        panelField.setAccessible(true);
+        LinearLayout panel = (LinearLayout) panelField.get(service);
         // onCreateInputView rebuilds in the service's current English mode.
         int width = 1080;
         panel.measure(
                 View.MeasureSpec.makeMeasureSpec(width, View.MeasureSpec.EXACTLY),
                 View.MeasureSpec.makeMeasureSpec(2000, View.MeasureSpec.AT_MOST));
         panel.layout(0, 0, panel.getMeasuredWidth(), panel.getMeasuredHeight());
+
+        View toolbar = findRow(panel, "keyboard-top-toolbar");
+        assertNotNull("Top toolbar must be present", toolbar);
+        assertEquals(View.VISIBLE, toolbar.getVisibility());
+        assertTrue(toolbar.getMeasuredHeight() > 0);
 
         View row1 = findRow(panel, "english-row-1");
         View row2 = findRow(panel, "english-row-2");
