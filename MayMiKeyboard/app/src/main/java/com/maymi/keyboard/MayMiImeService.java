@@ -141,6 +141,8 @@ public class MayMiImeService extends InputMethodService {
     private LinearLayout panel, candidates;
     private final TextView[] candidateSlots=new TextView[3];
     private final List<TextView> englishLetterViews=new ArrayList<>(26);
+    private final String[] englishLowerLabels=new String[26];
+    private final String[] englishUpperLabels=new String[26];
     private volatile String rebuildStage="idle";
     private volatile String lastImeFailure="";
     private boolean emojiPicker=false;
@@ -1803,7 +1805,12 @@ public class MayMiImeService extends InputMethodService {
             TextView v=key(display,false,latin?17:19);
             LinearLayout.LayoutParams p=new LinearLayout.LayoutParams(0,dp(isLandscape()?33:52),1);
             p.setMargins(dp(isLandscape()?2:1.5f),0,dp(isLandscape()?2:1.5f),0); row.addView(v,p);
-            if(latin&&value.length()==1&&englishLetterViews.size()<26)englishLetterViews.add(v);
+            if(latin&&value.length()==1&&englishLetterViews.size()<26){
+                int letterIndex=englishLetterViews.size();
+                englishLetterViews.add(v);
+                englishLowerLabels[letterIndex]=value.toLowerCase(java.util.Locale.ROOT);
+                englishUpperLabels[letterIndex]=value.toUpperCase(java.util.Locale.ROOT);
+            }
             bindCharacterKey(v,()->{
                 String out=value;
                 if(latin&&(shift||englishCapsLock)&&out.length()==1)out=out.toUpperCase(java.util.Locale.ROOT);
@@ -3819,13 +3826,7 @@ public class MayMiImeService extends InputMethodService {
         final boolean upper=shift||englishCapsLock;
         for(int i=0;i<englishLetterViews.size();i++){
             TextView tv=englishLetterViews.get(i);
-            if(tv==null)continue;
-            CharSequence label=tv.getText();
-            if(label!=null&&label.length()==1){
-                char c=label.charAt(0);
-                char next=upper?Character.toUpperCase(c):Character.toLowerCase(c);
-                if(c!=next)tv.setText(String.valueOf(next));
-            }
+            if(tv!=null)tv.setText(upper?englishUpperLabels[i]:englishLowerLabels[i]);
         }
     }
     private void setCandidatesStripVisible(boolean visible){
@@ -3881,6 +3882,6 @@ public class MayMiImeService extends InputMethodService {
             setCandidateSlot(slot,"✓ "+corrected,corrected,true);slot++;
         }
         while(slot<3)setCandidateSlot(slot++,"",null,false);
-        lastRenderedSuggestionKey="SLOTS:"+currentLanguageMode().name()+":"+isEnUi+":"+typedBuffer;
+        lastRenderedSuggestionKey="SLOTS";
     }
 }
