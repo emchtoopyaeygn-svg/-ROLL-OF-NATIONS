@@ -3,6 +3,7 @@ package com.maymi.keyboard;
 import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertTrue;
 
+import android.content.Intent;
 import android.view.MotionEvent;
 import android.view.View;
 import android.view.ViewGroup;
@@ -12,6 +13,8 @@ import org.junit.Test;
 import org.junit.runner.RunWith;
 import org.robolectric.Robolectric;
 import org.robolectric.RobolectricTestRunner;
+import org.robolectric.RuntimeEnvironment;
+import org.robolectric.Shadows;
 import org.robolectric.annotation.Config;
 
 import java.lang.reflect.Field;
@@ -89,6 +92,10 @@ public class MayMiFunctionButtonsTest {
         MayMiImeService service=Robolectric.buildService(MayMiImeService.class).create().get();
         View root=service.onCreateInputView();
         tap(find(root,"ကီးဘုတ် ဆက်တင်များ ဖွင့်ရန်"));
+        Intent settingsIntent=Shadows.shadowOf(RuntimeEnvironment.getApplication()).getNextStartedActivity();
+        assertTrue("Settings toolbar button must launch MainActivity",
+                settingsIntent!=null&&settingsIntent.getComponent()!=null
+                        &&MainActivity.class.getName().equals(settingsIntent.getComponent().getClassName()));
         tap(find(root,"ပါဠ်ဆင့်စာလုံးများ ဖွင့်ရန်"));
         assertTrue("Pali toolbar action must open Pali panel",state(service,"paliMode"));
 
