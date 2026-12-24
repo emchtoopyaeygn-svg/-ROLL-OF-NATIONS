@@ -80,8 +80,8 @@ public class MayMiEnglishLayoutTest {
             assertEquals("Portrait English row 1 keeps natural 52dp height",dp(root,52),row1Height);
             assertEquals("Portrait English row 2 keeps natural 52dp height",dp(root,52),row2Height);
             assertEquals("Portrait English row 3 keeps natural 52dp height",dp(root,52),row3Height);
-            assertEquals("English rows leave unused space above instead of stretching",
-                    dp(root,0),row1.getTop());
+            assertEquals("Smart Quick Panel occupies the reserved area above the original English key rows",
+                    body.getChildAt(0).getMeasuredHeight(),row1.getTop());
             assertEquals("Third row contains Shift, seven letters, and Backspace",
                     9, row3.getChildCount());
             assertEquals(View.VISIBLE, row3.getChildAt(0).getVisibility());
