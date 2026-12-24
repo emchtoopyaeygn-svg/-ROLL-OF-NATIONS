@@ -128,8 +128,9 @@ public class MayMiKeyboardErgonomicsTest {
         assertTrue("Landscape must enable Android extracted-text OK bar",service.onEvaluateFullscreenMode());
         FrameLayout root=(FrameLayout)service.onCreateInputView();
         LinearLayout panel=(LinearLayout)field(service,"panel");
-        assertEquals(dp(root,42),panel.getPaddingLeft());
-        assertEquals(dp(root,42),panel.getPaddingRight());
+        assertEquals("Landscape side margins must be 14dp",dp(root,14),panel.getPaddingLeft());
+        assertEquals("Landscape side margins must be 14dp",dp(root,14),panel.getPaddingRight());
+        assertEquals("Landscape bottom padding must be 2dp",dp(root,2),root.getPaddingBottom());
         LinearLayout toolbar=(LinearLayout)panel.getChildAt(0);
         assertEquals(dp(root,32),((LinearLayout.LayoutParams)toolbar.getLayoutParams()).height);
         assertEquals(3,toolbar.getChildCount());
