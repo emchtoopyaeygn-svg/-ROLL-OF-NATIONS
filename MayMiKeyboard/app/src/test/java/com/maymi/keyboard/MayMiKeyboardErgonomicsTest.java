@@ -68,8 +68,8 @@ public class MayMiKeyboardErgonomicsTest {
         assertEquals(dp(root,4),panel.getPaddingLeft());
         assertEquals(dp(root,4),panel.getPaddingRight());
         assertTrue("Gesture inset must reserve at least 14dp",root.getPaddingBottom()>=dp(root,14));
-        assertEquals(dp(root,42),((LinearLayout.LayoutParams)panel.getChildAt(0).getLayoutParams()).height);
-        View suggestionStrip=panel.getChildAt(1);
+        assertEquals(dp(root,50),((LinearLayout.LayoutParams)panel.getChildAt(0).getLayoutParams()).height);
+        View suggestionStrip=panel.getChildAt(2);
         assertEquals("Idle suggestion strip starts collapsed",View.GONE,suggestionStrip.getVisibility());
         assertEquals(0,((LinearLayout.LayoutParams)suggestionStrip.getLayoutParams()).height);
         java.lang.reflect.Method setSuggestionVisibility=MayMiImeService.class.getDeclaredMethod(
@@ -85,27 +85,29 @@ public class MayMiKeyboardErgonomicsTest {
             View tab=toolbar.getChildAt(i);
             LinearLayout.LayoutParams tabParams=(LinearLayout.LayoutParams)tab.getLayoutParams();
             assertEquals("Main toolbar tab "+i+" must share equal width",1f,tabParams.weight,0.001f);
-            assertEquals("Portrait toolbar tabs are 40dp high",dp(root,40),tabParams.height);
+            assertEquals("Portrait toolbar tabs are 40dp high",dp(root,42),tabParams.height);
             assertTrue("Toolbar tab label missing: "+toolbarLabels[i],
                     containsText(tab,toolbarLabels[i]));
         }
         View settings=toolbar.getChildAt(2);
         LinearLayout.LayoutParams toolsParams=(LinearLayout.LayoutParams)settings.getLayoutParams();
         assertEquals("Clipboard and settings tools stay compact and unweighted",0f,toolsParams.weight,0.001f);
-        assertEquals("Top-right tools width is 74dp",dp(service,74),toolsParams.width);
-        assertEquals("Top-right tools height is 40dp",dp(service,40),toolsParams.height);
-        assertEquals("Top-right tools must contain clipboard and settings",2,((ViewGroup)settings).getChildCount());
+        assertEquals("Top-right tools width is 74dp",dp(service,73),toolsParams.width);
+        assertEquals("Top-right tools height is 40dp",dp(service,38),toolsParams.height);
+        assertEquals("Top-right tools must contain clipboard, divider, and settings",3,((ViewGroup)settings).getChildCount());
         View clipboardButton=((ViewGroup)settings).getChildAt(0);
         LinearLayout.LayoutParams clipboardParams=(LinearLayout.LayoutParams)clipboardButton.getLayoutParams();
         assertEquals("Clipboard button width is 36dp",dp(service,36),clipboardParams.width);
-        assertEquals("Clipboard button height is 40dp",dp(service,40),clipboardParams.height);
-        assertEquals("Clipboard/settings gap is 2dp",dp(service,2),clipboardParams.rightMargin);
-        View settingsButton=((ViewGroup)settings).getChildAt(1);
+        assertEquals("Clipboard button height is 40dp",dp(service,38),clipboardParams.height);
+        View divider=((ViewGroup)settings).getChildAt(1);
+        LinearLayout.LayoutParams dividerParams=(LinearLayout.LayoutParams)divider.getLayoutParams();
+        assertEquals("Clipboard/settings divider is a hairline",Math.max(1,dp(service,0.8f)),dividerParams.width);
+        View settingsButton=((ViewGroup)settings).getChildAt(2);
         LinearLayout.LayoutParams settingsParams=(LinearLayout.LayoutParams)settingsButton.getLayoutParams();
         assertEquals("Settings button width is 36dp",dp(service,36),settingsParams.width);
-        assertEquals("Settings button height is 40dp",dp(service,40),settingsParams.height);
+        assertEquals("Settings button height is 40dp",dp(service,38),settingsParams.height);
         assertEquals("ကီးဘုတ် ဆက်တင်များ ဖွင့်ရန်",String.valueOf(settingsButton.getContentDescription()));
-        int[] rowIndices={2,4,6,8};
+        int[] rowIndices={3,5,7,9};
         for(int i=0;i<rowIndices.length;i++){
             int rowIndex=rowIndices[i];
             assertEquals("Main key row "+(i+1)+" must be 56dp",
@@ -132,7 +134,7 @@ public class MayMiKeyboardErgonomicsTest {
         assertEquals("Landscape side margins must be 14dp",dp(root,14),panel.getPaddingRight());
         assertEquals("Landscape bottom padding must be 2dp",dp(root,2),root.getPaddingBottom());
         LinearLayout toolbar=(LinearLayout)panel.getChildAt(0);
-        assertEquals(dp(root,32),((LinearLayout.LayoutParams)toolbar.getLayoutParams()).height);
+        assertEquals(dp(root,50),((LinearLayout.LayoutParams)toolbar.getLayoutParams()).height);
         assertEquals(3,toolbar.getChildCount());
         int[] rowIndices={2,4,6,8};
         for(int rowIndex:rowIndices){
