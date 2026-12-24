@@ -46,11 +46,14 @@ public class MayMiFunctionButtonsTest {
     @Test public void smartQuickPanelOpensAndClipboardHistoryRemainsAccessible()throws Exception{
         MayMiImeService service=Robolectric.buildService(MayMiImeService.class).create().get();
         View root=service.onCreateInputView();
-        tap(find(root,"Smart Quick Panel ဖွင့်ရန်"));
-        assertTrue("Quick panel must open from the toolbar",state(service,"smartQuickOpen"));
+        assertTrue("Quick panel is always visible without a toolbar toggle",find(root,"🌐 Translate")!=null);
+        assertTrue("AI rewrite action is visible in the panel",find(root,"✨ Rewrite")!=null);
+        assertTrue("GIF action is visible in the panel",find(root,"🎬 GIF")!=null);
+        assertTrue("Sticker action is visible in the panel",find(root,"🎭 Sticker")!=null);
+        assertTrue("Text shortcuts action is visible in the panel",find(root,"🔤 Shortcuts")!=null);
         tap(find(root,"📋 Clipboard"));
-        assertTrue("Clipboard history remains available from Quick Quick Panel",state(service,"clipboardOpen"));
-        assertFalse("Opening clipboard closes Quick Panel",state(service,"smartQuickOpen"));
+        assertTrue("Clipboard toolbar button still opens clipboard history",state(service,"clipboardOpen"));
+        assertFalse("Clipboard remains independent of the always-visible panel",state(service,"smartQuickOpen"));
     }
 
     @Test public void globeSwitchesMyanmarToEnglish()throws Exception{
