@@ -145,6 +145,10 @@ public class MayMiImeService extends InputMethodService {
     private volatile String rebuildStage="idle";
     private volatile String lastImeFailure="";
     private boolean emojiPicker=false;
+    // One cached StateListDrawable per toolbar/handwriting control and resolved theme.
+    private final java.util.Map<String,StateListDrawable> toolbarKeycapCache=new java.util.HashMap<>();
+    private String toolbarKeycapThemeSignature="";
+    private View clipboardToolbarButton;
     private int selectedEmojiCategory=1;
     private RecyclerView emojiRecyclerView;
     private EmojiGridAdapter emojiGridAdapter;
@@ -1573,20 +1577,21 @@ public class MayMiImeService extends InputMethodService {
     private void configureToolbarTab(LinearLayout tab,TextView label,boolean selected,boolean handwritingIcon){
         tab.setGravity(Gravity.CENTER);
         tab.setOrientation(LinearLayout.HORIZONTAL);
-        tab.setBackground(toolbarGlassBackground(selected,false));
-        tab.setElevation(dp(selected?3:1.5f));
-        tab.setClipToOutline(true);
+        tab.setBackground(toolbarKeycapDrawable(handwritingIcon?"toolbar_handwriting":"toolbar_pali"));
+        tab.setSelected(selected);
+        tab.setElevation(0f);
+        tab.setClipToOutline(false);
         tab.setPadding(dp(8),0,dp(8),0);
         label.setGravity(Gravity.CENTER);
         label.setIncludeFontPadding(false);
         label.setTextSize(13.5f);
         label.setMaxLines(1);
         label.setSingleLine(true);
-        label.setTextColor(ink);
+        label.setTextColor(selected&&ink!=Color.WHITE?0xFF1D4ED8:ink);
         if(handwritingIcon)label.setTypeface(Typeface.create("sans-serif-medium",Typeface.NORMAL));
         else applyKeyboardFont(label);
         ImageView icon=new ImageView(this);
-        icon.setImageDrawable(toolbarGlyphDrawable(handwritingIcon,ink==Color.WHITE?0xFFE2E8F0:0xFF475569));
+        icon.setImageDrawable(toolbarGlyphDrawable(handwritingIcon,selected&&ink!=Color.WHITE?0xFF1D4ED8:(ink==Color.WHITE?0xFFE2E8F0:0xFF475569)));
         icon.setScaleType(ImageView.ScaleType.CENTER_INSIDE);
         LinearLayout.LayoutParams iconParams=new LinearLayout.LayoutParams(dp(16),dp(16));
         iconParams.setMargins(0,0,dp(6),0);
@@ -1614,42 +1619,33 @@ public class MayMiImeService extends InputMethodService {
             handwritingLanguage=english?"en-US":"my";rebuild();});
     }
     private void addSettingsShortcut(LinearLayout row){
-        LinearLayout tools=new LinearLayout(this);
-        tools.setGravity(Gravity.CENTER);
-        tools.setOrientation(LinearLayout.HORIZONTAL);
-        tools.setBackground(toolbarGlassBackground(false,true));
-        tools.setElevation(dp(1.5f));
-        tools.setClipToOutline(true);
-
-        int toolbarIconTint=ink==Color.WHITE?0xFFE2E8F0:0xFF475569;
+        final int toolbarIconTint=ink==Color.WHITE?0xFFE2E8F0:0xFF475569;
         FrameLayout clipboardButton=new FrameLayout(this);
-        clipboardButton.setBackgroundColor(Color.TRANSPARENT);
+        clipboardToolbarButton=clipboardButton;
+        clipboardButton.setBackground(toolbarKeycapDrawable("toolbar_clipboard"));
+        clipboardButton.setSelected(isClipboardPopupOpen());
         clipboardButton.setContentDescription(isEnUi?"Clipboard history":"ကူးထားသောစာများ");
         ImageView clipboard=new ImageView(this);
         clipboard.setImageResource(R.drawable.ic_clipboard_24);
         clipboard.setColorFilter(toolbarIconTint);
         clipboard.setScaleType(ImageView.ScaleType.CENTER_INSIDE);
         clipboardButton.addView(clipboard,new FrameLayout.LayoutParams(dp(20),dp(20),Gravity.CENTER));
-        tools.addView(clipboardButton,new LinearLayout.LayoutParams(dp(36),dp(38)));
+        LinearLayout.LayoutParams clipboardParams=new LinearLayout.LayoutParams(dp(38),dp(40));
+        clipboardParams.setMargins(dp(2),0,dp(4),0);
+        row.addView(clipboardButton,clipboardParams);
         bindActionKey(clipboardButton,this::showClipboardHistory);
 
-        View divider=new View(this);
-        divider.setBackgroundColor(isDarkToolbarTheme()?0x38FFFFFF:0xFF94A3B8);
-        tools.addView(divider,new LinearLayout.LayoutParams(Math.max(1,dp(0.8f)),dp(20)));
-
         FrameLayout button=new FrameLayout(this);
-        button.setBackgroundColor(Color.TRANSPARENT);
+        button.setBackground(toolbarKeycapDrawable("toolbar_settings"));
         button.setContentDescription(isEnUi?"Open keyboard settings":"ကီးဘုတ် ဆက်တင်များ ဖွင့်ရန်");
         ImageView gear=new ImageView(this);
         gear.setImageResource(R.drawable.ic_settings_24);
         gear.setColorFilter(toolbarIconTint);
         gear.setScaleType(ImageView.ScaleType.CENTER_INSIDE);
         button.addView(gear,new FrameLayout.LayoutParams(dp(20),dp(20),Gravity.CENTER));
-        tools.addView(button,new LinearLayout.LayoutParams(dp(36),dp(38)));
-
-        LinearLayout.LayoutParams params=new LinearLayout.LayoutParams(dp(73),dp(38));
-        params.setMargins(0,0,0,0);
-        row.addView(tools,params);
+        LinearLayout.LayoutParams settingsParams=new LinearLayout.LayoutParams(dp(38),dp(40));
+        settingsParams.setMargins(0,0,0,0);
+        row.addView(button,settingsParams);
         bindActionKey(button,()->{
             try{
                 Intent intent=new Intent(this,MainActivity.class);
@@ -1754,8 +1750,9 @@ public class MayMiImeService extends InputMethodService {
         clipboardPopup.setOutsideTouchable(true);
         clipboardPopup.setElevation(dp(18));
         close.setOnClickListener(v->{if(clipboardPopup!=null)clipboardPopup.dismiss();});
-        clipboardPopup.setOnDismissListener(()->clipboardPopup=null);
+        clipboardPopup.setOnDismissListener(()->{clipboardPopup=null;refreshClipboardToolbarState();});
         clipboardPopup.showAtLocation(keyboardRoot,Gravity.TOP|Gravity.CENTER_HORIZONTAL,0,dp(8));
+        refreshClipboardToolbarState();
     }
 
     private void addIconFunction(LinearLayout row,int iconResource,String description,Runnable action,float weight){
@@ -2085,6 +2082,74 @@ public class MayMiImeService extends InputMethodService {
         states.addState(new int[]{},create3DKeyBackground(base,lip,highlight,false));
         return states;
     }
+    /**
+     * Active sapphire face with the same layered 3D geometry as the main keycaps.
+     * The original overload remains unchanged so existing keyboard keys are untouched.
+     */
+    private Drawable create3DKeyBackground(int baseColor,int lipColor,int topHighlightColor,
+            boolean pressed,int faceTopOverride,int faceBottomOverride,int borderOverride){
+        final int radius=dp(8);
+        GradientDrawable depth=new GradientDrawable();
+        depth.setColor(lipColor);
+        depth.setCornerRadius(radius);
+        GradientDrawable face=new GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM,
+                new int[]{faceTopOverride,faceBottomOverride});
+        face.setCornerRadius(radius);
+        face.setStroke(Math.max(2,Math.round(1.2f*getResources().getDisplayMetrics().density)),borderOverride);
+        LayerDrawable layers=new LayerDrawable(new Drawable[]{depth,face});
+        if(pressed){
+            layers.setLayerInset(0,0,dp(2.5f),0,dp(1));
+            layers.setLayerInset(1,0,dp(2.5f),0,dp(1));
+        }else{
+            layers.setLayerInset(0,0,0,0,0);
+            layers.setLayerInset(1,0,0,0,dp(3.5f));
+        }
+        return layers;
+    }
+
+    private String toolbarKeycapThemeSignature(){
+        return (liquidGlassTheme?"glass":(ink==Color.WHITE?"dark":"light"))
+                +":"+ink+":"+functionBg+":"+bg;
+    }
+    private void ensureToolbarKeycapCache(){
+        String signature=toolbarKeycapThemeSignature();
+        if(signature.equals(toolbarKeycapThemeSignature)&&!toolbarKeycapCache.isEmpty())return;
+        toolbarKeycapCache.clear();
+        toolbarKeycapThemeSignature=signature;
+        String[] roles={"toolbar_pali","toolbar_handwriting","toolbar_clipboard","toolbar_settings",
+                "handwriting_my","handwriting_en","handwriting_pali","handwriting_back"};
+        for(String role:roles)toolbarKeycapCache.put(role,buildToolbarKeycapStateList());
+    }
+    private StateListDrawable buildToolbarKeycapStateList(){
+        final boolean light=ink!=Color.WHITE&&!liquidGlassTheme;
+        final int lip=liquidGlassTheme?0x660B101D:(light?0xFF9EA3B0:0xFF0D0F14);
+        final int idleBase=functionBg;
+        final int idleHighlight=liquidGlassTheme?0x8CFFFFFF:(light?Color.WHITE:0x33FFFFFF);
+        final int activeTop=light?0xFFDBEAFE:0xFF3B82F6;
+        final int activeBottom=light?0xFFBFDBFE:0xFF2563EB;
+        final int activeBorder=0xFF2563EB;
+        StateListDrawable states=new StateListDrawable();
+        states.addState(new int[]{android.R.attr.state_pressed,android.R.attr.state_selected},
+                create3DKeyBackground(idleBase,lip,idleHighlight,true,activeTop,activeBottom,activeBorder));
+        states.addState(new int[]{android.R.attr.state_pressed},
+                create3DKeyBackground(idleBase,lip,idleHighlight,true));
+        states.addState(new int[]{android.R.attr.state_selected},
+                create3DKeyBackground(idleBase,lip,idleHighlight,false,activeTop,activeBottom,activeBorder));
+        states.addState(new int[]{},createKeyBackground(true));
+        return states;
+    }
+    private Drawable toolbarKeycapDrawable(String role){
+        ensureToolbarKeycapCache();
+        StateListDrawable drawable=toolbarKeycapCache.get(role);
+        return drawable!=null?drawable:toolbarKeycapCache.get("toolbar_settings");
+    }
+    private boolean isClipboardPopupOpen(){
+        return clipboardPopup!=null&&clipboardPopup.isShowing();
+    }
+    private void refreshClipboardToolbarState(){
+        if(clipboardToolbarButton!=null)clipboardToolbarButton.setSelected(isClipboardPopupOpen());
+    }
+
     private GradientDrawable liquidPanelBackground(){
         GradientDrawable glass=new GradientDrawable();
         // Opaque-enough smoked tint prevents chat text beneath the IME from
@@ -2446,10 +2511,11 @@ public class MayMiImeService extends InputMethodService {
         if(panel!=null)rebuild();
     }
 
-    private TextView handwritingModeButton(String label,boolean selected,Runnable action){
+    private TextView handwritingModeButton(String label,String cacheRole,boolean selected,Runnable action){
         TextView button=key(label,true,13);
-        button.setBackground(round(selected?Color.rgb(75,101,160):functionBg,dp(8)));
-        button.setTextColor(ink);
+        button.setBackground(toolbarKeycapDrawable(cacheRole));
+        button.setSelected(selected);
+        button.setTextColor(selected&&ink!=Color.WHITE?0xFF1D4ED8:ink);
         bindActionKey(button,action);
         return button;
     }
@@ -2460,9 +2526,9 @@ public class MayMiImeService extends InputMethodService {
         modes.setGravity(Gravity.CENTER);
         modes.setOrientation(LinearLayout.HORIZONTAL);
         String current=handwritingLanguage;
-        TextView mm=handwritingModeButton(isEnUi?"Burmese":"မြန်မာ","my".equals(current),()->setHandwritingLanguage("my"));
-        TextView en=handwritingModeButton("English","en-US".equals(current),()->setHandwritingLanguage("en-US"));
-        TextView pali=handwritingModeButton(isEnUi?"Pali":"ပါဠိ","pali".equals(current),()->setHandwritingLanguage("pali"));
+        TextView mm=handwritingModeButton(isEnUi?"Burmese":"မြန်မာ","handwriting_my","my".equals(current),()->setHandwritingLanguage("my"));
+        TextView en=handwritingModeButton("English","handwriting_en","en-US".equals(current),()->setHandwritingLanguage("en-US"));
+        TextView pali=handwritingModeButton(isEnUi?"Pali":"ပါဠိ","handwriting_pali","pali".equals(current),()->setHandwritingLanguage("pali"));
         for(TextView v:new TextView[]{mm,en,pali}){
             LinearLayout.LayoutParams p=new LinearLayout.LayoutParams(0,dp(37),1f);
             p.setMargins(dp(2),keyDp(2),dp(2),keyDp(2));modes.addView(v,p);
@@ -2471,7 +2537,8 @@ public class MayMiImeService extends InputMethodService {
         back.setImageResource(R.drawable.ic_keyboard_24);
         back.setColorFilter(ink);
         back.setScaleType(ImageView.ScaleType.CENTER_INSIDE);
-        back.setBackground(createKeyBackground(true));
+        back.setBackground(toolbarKeycapDrawable("handwriting_back"));
+        back.setSelected(false);
         back.setContentDescription(isEnUi?"Return to keyboard":"မြန်မာကီးဘုတ်သို့ ပြန်ရန်");
         LinearLayout.LayoutParams backParams=new LinearLayout.LayoutParams(dp(38),dp(36));
         backParams.setMargins(dp(2),keyDp(2),dp(2),keyDp(2));
