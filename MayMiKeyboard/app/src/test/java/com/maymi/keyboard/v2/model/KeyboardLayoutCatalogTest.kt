@@ -10,7 +10,6 @@ class KeyboardLayoutCatalogTest {
         val catalog = KeyboardLayoutCatalog(KeyboardLayoutProvider { null })
 
         assertEquals(emptyList<KeyboardStyle>(), catalog.availableStyles())
-        assertNull(catalog.layoutFor(KeyboardStyle.BAGAN))
         assertNull(catalog.layoutFor(KeyboardStyle.THANBONE_GYI))
     }
 
@@ -32,7 +31,7 @@ class KeyboardLayoutCatalogTest {
 
         assertEquals(listOf(KeyboardStyle.UNICODE), catalog.availableStyles())
         assertEquals(definition, catalog.layoutFor(KeyboardStyle.UNICODE))
-        assertNull(catalog.layoutFor(KeyboardStyle.BAGAN))
+        assertNull(catalog.layoutFor(KeyboardStyle.THANBONE_GYI))
     }
 
     @Test(expected = IllegalArgumentException::class)
