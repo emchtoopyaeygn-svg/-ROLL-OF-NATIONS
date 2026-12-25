@@ -15,6 +15,7 @@ The existing implementation is retained while V2 is developed alongside it.
 - Kotlin-first Android application code.
 - Platform-independent input-engine contracts and model types.
 - Android IME service and keyboard presentation as separate layers.
+- Layout definitions are data-driven and supplied through a verified-layout catalog.
 - Layout-specific Myanmar input engines: Unicode, Bagan, and သင်ပုန်းကြီး.
 - Feature modules for voice typing, Myanglish, handwriting, Pali, translation,
   clipboard, emoji/sticker/GIF, AI writing, shortcuts, themes, and keycaps.
@@ -26,17 +27,22 @@ Their key maps, ordering, stacking, medial, vowel, and final-consonant behavior
 must be checked against reliable reference implementations and tested with
 real Myanmar typing examples before those modes are exposed to users.
 
-The initial Unicode engine now includes a code-point-safe composing buffer,
-Myanmar block classification, and two narrowly scoped adjacent-sign ordering
-repairs with unit-test coverage. It is still not a complete Myanmar keyboard or
-a replacement for the current IME. Contextual E-vowel composition, grapheme-aware
-delete, key maps, and the Bagan/သင်ပုန်းကြီး input sequences remain unfinished.
+The layout catalog deliberately exposes only definitions supplied by a verified
+provider. No guessed Bagan or သင်ပုန်းကြီး mapping is included.
+
+The initial Unicode engine includes a code-point-safe composing buffer,
+Myanmar block classification, two narrowly scoped adjacent-sign ordering
+repairs, and conservative handling of a directly typed E vowel after a base
+consonant. It is still not a complete Myanmar keyboard or a replacement for the
+current IME. E-vowel input after medials/stacks, full syllable parsing,
+grapheme-aware delete, verified key maps, and Bagan/သင်ပုန်းကြီး input sequences
+remain unfinished.
 
 ## CI policy
 
-A dedicated GitHub Actions workflow runs JVM/Android unit tests only. It does not
-assemble, sign, publish, or upload an APK. Test status must be checked from the
-actual Actions run; adding the workflow does not itself mean tests have passed.
+The dedicated GitHub Actions workflow runs JVM/Android unit tests only. It does
+not assemble, sign, publish, or upload an APK. The latest verified run passed
+after the Android SDK setup step was corrected.
 
 ## Build policy
 
