@@ -5,6 +5,7 @@ on:
   push:
     branches:
       - feature/maymi-screen-translator
+      - fix/mlbb-landscape-native-editor
     paths:
       - 'MayMiKeyboard/**'
       - '.github/workflows/maymi-apk-build.yml'
