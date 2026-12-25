@@ -19,6 +19,19 @@ class UnicodeInputEngineTest {
     }
 
     @Test
+    fun movesDirectlyTypedEVowelBeforeBaseConsonant() {
+        val engine = UnicodeInputEngine()
+        engine.insert("က")
+        assertEquals("ေက", engine.insert("ေ"))
+    }
+
+    @Test
+    fun leavesEAfterMedialUntouchedUntilSyllableParserExists() {
+        val input = "ကြေ"
+        assertEquals(input, MyanmarUnicodeRules.normalizeCommonSignOrder(input))
+    }
+
+    @Test
     fun deleteRemovesLastCodePointAndResetClearsText() {
         val engine = UnicodeInputEngine()
         engine.insert("A😀")
