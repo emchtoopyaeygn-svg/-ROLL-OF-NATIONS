@@ -1620,6 +1620,15 @@ public class MayMiImeService extends InputMethodService {
     }
     private void addSettingsShortcut(LinearLayout row){
         final int toolbarIconTint=ink==Color.WHITE?0xFFE2E8F0:0xFF475569;
+        // Keep the two compact 3D utility keys grouped as the third toolbar item.
+        // This preserves the three-slot toolbar contract in portrait and landscape.
+        LinearLayout tools=new LinearLayout(this);
+        tools.setOrientation(LinearLayout.HORIZONTAL);
+        tools.setGravity(Gravity.CENTER);
+        LinearLayout.LayoutParams toolsParams=new LinearLayout.LayoutParams(dp(73),dp(38));
+        toolsParams.weight=0f;
+        row.addView(tools,toolsParams);
+
         FrameLayout clipboardButton=new FrameLayout(this);
         clipboardToolbarButton=clipboardButton;
         clipboardButton.setBackground(toolbarKeycapDrawable("toolbar_clipboard"));
@@ -1630,10 +1639,13 @@ public class MayMiImeService extends InputMethodService {
         clipboard.setColorFilter(toolbarIconTint);
         clipboard.setScaleType(ImageView.ScaleType.CENTER_INSIDE);
         clipboardButton.addView(clipboard,new FrameLayout.LayoutParams(dp(20),dp(20),Gravity.CENTER));
-        LinearLayout.LayoutParams clipboardParams=new LinearLayout.LayoutParams(dp(38),dp(40));
-        clipboardParams.setMargins(dp(2),0,dp(4),0);
-        row.addView(clipboardButton,clipboardParams);
+        LinearLayout.LayoutParams clipboardParams=new LinearLayout.LayoutParams(dp(36),dp(38));
+        tools.addView(clipboardButton,clipboardParams);
         bindActionKey(clipboardButton,this::showClipboardHistory);
+
+        View divider=new View(this);
+        divider.setBackgroundColor(ink==Color.WHITE?0x44FFFFFF:0x55334155);
+        tools.addView(divider,new LinearLayout.LayoutParams(Math.max(1,dp(0.8f)),-1));
 
         FrameLayout button=new FrameLayout(this);
         button.setBackground(toolbarKeycapDrawable("toolbar_settings"));
@@ -1643,9 +1655,8 @@ public class MayMiImeService extends InputMethodService {
         gear.setColorFilter(toolbarIconTint);
         gear.setScaleType(ImageView.ScaleType.CENTER_INSIDE);
         button.addView(gear,new FrameLayout.LayoutParams(dp(20),dp(20),Gravity.CENTER));
-        LinearLayout.LayoutParams settingsParams=new LinearLayout.LayoutParams(dp(38),dp(40));
-        settingsParams.setMargins(0,0,0,0);
-        row.addView(button,settingsParams);
+        LinearLayout.LayoutParams settingsParams=new LinearLayout.LayoutParams(dp(36),dp(38));
+        tools.addView(button,settingsParams);
         bindActionKey(button,()->{
             try{
                 Intent intent=new Intent(this,MainActivity.class);
