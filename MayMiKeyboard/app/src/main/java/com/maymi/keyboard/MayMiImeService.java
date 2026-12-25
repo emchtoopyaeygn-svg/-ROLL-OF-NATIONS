@@ -2107,12 +2107,12 @@ public class MayMiImeService extends InputMethodService {
         return layers;
     }
 
-    private String toolbarKeycapThemeSignature(){
+    private String currentToolbarThemeSignature(){
         return (liquidGlassTheme?"glass":(ink==Color.WHITE?"dark":"light"))
                 +":"+ink+":"+functionBg+":"+bg;
     }
     private void ensureToolbarKeycapCache(){
-        String signature=toolbarKeycapThemeSignature();
+        String signature=currentToolbarThemeSignature();
         if(signature.equals(toolbarKeycapThemeSignature)&&!toolbarKeycapCache.isEmpty())return;
         toolbarKeycapCache.clear();
         toolbarKeycapThemeSignature=signature;
